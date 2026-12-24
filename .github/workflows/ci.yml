@@ -82,10 +82,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install pinned Android CMake
+      - name: Install pinned Android NDK and CMake
         run: |
           android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root is unavailable}}"
-          "${android_sdk}/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.1"
+          "${android_sdk}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "cmake;3.31.1"
 
       - name: Install Android Vulkan build headers
         run: |
@@ -195,6 +195,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Set up Python for the existing Apple ONNX Runtime preparation task
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install iOS native build tools
+        run: brew install cmake ninja
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0

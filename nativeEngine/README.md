@@ -167,6 +167,8 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
+- Chat and image builds use Android compile SDK 37. Speech is built separately by [plugin-speech](../plugin-speech/README.md) and the iOS app bridge.
+
 - MSVC desktop native targets use Microsoft's mutex-constructor compatibility mode, including engine dependencies, to support host JVMs that preload an older C++ runtime. The relocated native-runtime smoke remains the Windows behavioral check.
 
 - Exposes the selected desktop profile’s `artifact_fs` library through the `desktopArtifactFs` Gradle configuration. App JVM tests resolve that producer output directly, including CPU/engine-specific profiles, instead of loading a possibly stale default build.
@@ -194,7 +196,6 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 - Artifact filesystem JNI callers and recovery tests now live in `composeApp`; native entry-point names remain unchanged after removing the legacy Hugging Face Gradle project.
 
 - CMake reads bridge sources from the engine plugins. Android packages artifact filesystem and dynamically loaded GGML CPU backends; Unicode regression checks execute in Release builds.
-
 
 - Native CMake configuration now resolves host tools only when native tasks run, selects llama/diffusion targets explicitly, and accepts reproducible CPU, Vulkan, or Metal profiles instead of inferring accelerators from installed host tools. Diffusion-only desktop builds use the pinned GGML tree without adding llama inference targets.
 - Opt-in desktop engine/backend profiles now have isolated output directories; CMake rejects profile changes that would reuse a cache containing stale runner outputs. Selected package contents remain an external-consumer gate.

@@ -135,10 +135,4 @@ a sparse 3 GiB tensor field without allocating or reading that payload.
 
 ## Recent Changes
 
-- Reject empty or invalid logits before selecting the final vocabulary row on Java and Apple; cover safe failure and reload with a tiny generated graph. Java input tensors now have an ownership scope spanning preparation and execution, with invalid KV-dimension and native tensor cleanup regressions.
-- Made dated Llama reference checks deterministic using the saved prompt date, without changing production dates or regenerating expected outputs.
-- Buffered Java ONNX metadata reads with an 8 KiB cache and sparse seeks; protobuf bounds and external-data path validation remain unchanged.
-- Added opt-in Android load/session and sampled generation trace sections, including lazy ORT initialization; execution settings and validation behavior are unchanged.
-- Added Android/JVM/iOS ONNX text inference, bounded prefill, native KV reuse and explicit provider diagnostics.
-- Added pinned Apple runtime packaging, simulator lifecycle/reference checks and optional Android WebGPU builds; incompatible Core ML cache graphs explicitly use CPU.
-- Added real tokenizer/template parity checks and device-tested bundle admission, chat, cancellation and reload.
+- Android speech and text share the catalog ONNX Runtime version and override. Apple preparation exposes the thin runtime archive for the iOS speech build.

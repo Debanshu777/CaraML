@@ -9,6 +9,9 @@ This is a navigation guide to notable notices, not a complete binary-distributio
 | llama.cpp | [Pinned submodule license](libraries/llama.cpp/LICENSE) |
 | stable-diffusion.cpp | [Pinned submodule license](libraries/stable-diffusion.cpp/LICENSE) |
 | ONNX Runtime | [Upstream license](https://github.com/microsoft/onnxruntime/blob/main/LICENSE); runtime versions are documented in [plugin-onnx](plugin-onnx/README.md) |
+| sherpa-onnx | [Apache 2.0 license](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.1/LICENSE). Android packages dependency notices in `assets/caraml-speech-notices`. Preserve upstream notices for iOS distribution as well. |
+| Whisper tiny ONNX weights (mobile onboarding) | [Pinned sherpa-onnx export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) and [upstream Whisper MIT license](https://github.com/openai/whisper/blob/main/LICENSE) |
+| Onboarding models and English pronunciation data | [Current models and upstream sources](docs/models.md#android-and-ios-onboarding-models) |
 | Lucide icons | [Bundled license](app/composeApp/src/commonMain/composeResources/files/licenses/lucide-license.txt) |
 | Bricolage Grotesque | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/bricolage_grotesque_OFL.txt) |
 | DM Sans | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/dm_sans_OFL.txt) |

@@ -28,5 +28,5 @@ if (!sdkOnly) {
     include(":app:composeApp", ":app:androidApp", ":app:desktopApp")
     include(":benchmarks:android")
     include(":nativeEngine")
-    include(":plugin-llama", ":plugin-diffusion", ":plugin-onnx")
+    include(":plugin-llama", ":plugin-diffusion", ":plugin-onnx", ":plugin-speech")
 }

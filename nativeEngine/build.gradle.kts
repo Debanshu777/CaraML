@@ -976,7 +976,7 @@ val verifyNativePreflightFixtures by tasks.registering {
 
 android {
     namespace = "com.debanshu777.caraml.nativeengine"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 28
