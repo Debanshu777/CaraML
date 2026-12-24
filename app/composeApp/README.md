@@ -6,6 +6,8 @@ Shared Compose Multiplatform app code targeting **Android**, **iOS (arm64 + simu
 
 ## Platforms
 
+On Android and iOS, setup starts at 209.2 MiB for chat. The [onboarding repository](../../docs/architecture.md#onboarding-setup-and-speech) persists the chosen capabilities, schedules their missing files and enables chat as soon as LFM2.5 verifies. Desktop continues to use Models.
+
 | Target | Entry Point |
 |--------|-------------|
 | Android | `../androidApp/src/main/…/MainActivity.kt` + `CaraMLApplication.kt`; shared actuals in `src/androidMain` |
@@ -216,6 +218,8 @@ The performance budgets are enforced only when both `CARAML_ENFORCE_RECOMMENDATI
 Search cards load author avatars through Coil Compose with SVG decoding and Ktor networking. Android uses OkHttp, iOS Darwin and desktop CIO; dependency versions live in `gradle/libs.versions.toml`. Avatars share the model monogram’s square frame, rounded corners, rotation and task colors. `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept `size: Dp = 36.dp`; pass, for example, `size = 48.dp` to choose the frame dimensions. Artwork fills the frame; initial typography and the 12 dp corner radius retain their existing sizes. The monogram remains visible while loading or after failure. Recommendation metadata acquisition runs independently of image loading.
 
 ## Recent Changes
+
+- [Mobile setup](../../docs/models.md#android-and-ios-onboarding-models) downloads LFM2.5 350M QAD by default. Chat, dictation and read-aloud controls follow their own verified files.
 
 - Setup keeps completed transfers in **Verifying** until SHA-256 validation finishes. Android prompts for notifications at most once per process. iOS validates the pinned chat payload before rebinding its path after a container change.
 - [Shared speech code](../../docs/architecture.md#onboarding-setup-and-speech) splits Whisper recordings and Kitten replies. Android uses `:plugin-speech` and iOS calls the local C bridge.

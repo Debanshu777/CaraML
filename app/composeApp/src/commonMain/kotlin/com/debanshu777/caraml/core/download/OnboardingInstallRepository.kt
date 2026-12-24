@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.debanshu777.caraml.core.storage.catalog.InstalledModelCatalogDao
 import com.debanshu777.caraml.core.download.transfer.DownloadManager
 import com.debanshu777.caraml.core.download.transfer.DownloadMetadataDTO
@@ -62,11 +63,20 @@ data class OnboardingInstallRow(
 data class OnboardingSetupSnapshot(
     val shouldShowWelcome: Boolean,
     val setupDeferred: Boolean,
-    val allReady: Boolean,
+    val requested: Set<OnboardingCapability>,
     val canInstall: Boolean,
     val actionError: String?,
     val rows: List<OnboardingInstallRow>,
-)
+) {
+    fun isReady(capability: OnboardingCapability) =
+        rows.any { it.capability == capability && it.status == OnboardingInstallStatus.READY }
+
+    val chatReady: Boolean get() = isReady(OnboardingCapability.CHAT)
+    val shouldResumeSetup: Boolean get() = !chatReady || requested.any { !isReady(it) }
+}
+
+internal fun selectedCapabilities(ids: Set<String>): Set<OnboardingCapability> =
+    OnboardingCapability.entries.filterTo(mutableSetOf()) { it == OnboardingCapability.CHAT || it.id in ids }
 
 /** Coordinates independent durable model batches and keeps setup intent separate from readiness. */
 class OnboardingInstallRepository(
@@ -132,8 +142,9 @@ class OnboardingInstallRepository(
         for (request in inspect) startPresenceRefresh(request)
     }
 
-    suspend fun installMissing() {
-        if (!OnboardingCapability.entries.all(runtimeSupport::isSupported)) {
+    suspend fun installMissing(selection: Set<OnboardingCapability>) {
+        val selected = selection + OnboardingCapability.CHAT
+        if (!selected.all(runtimeSupport::isSupported)) {
             preferences.edit { prefs ->
                 prefs[OFFERED] = true
                 prefs[DEFERRED] = false
@@ -142,8 +153,8 @@ class OnboardingInstallRepository(
             }
             return
         }
-        try {
-            checkStorageForMissingRows()
+        val missing = try {
+            checkStorageForMissingRows(selected)
         } catch (error: InsufficientStorageException) {
             preferences.edit { prefs ->
                 prefs[OFFERED] = true
@@ -156,6 +167,7 @@ class OnboardingInstallRepository(
         preferences.edit { prefs ->
             prefs[OFFERED] = true
             prefs[DEFERRED] = false
+            prefs[REQUESTED_CAPABILITIES] = missing.map { it.id }.toSet()
             prefs[INSTALL_REQUESTED] = true
             prefs.remove(ACTION_ERROR)
         }
@@ -164,8 +176,8 @@ class OnboardingInstallRepository(
     suspend fun defer() {
         preferences.edit { prefs ->
             prefs[OFFERED] = true
-            prefs[DEFERRED] = true
-            prefs[INSTALL_REQUESTED] = false
+            // Leaving the progress screen must not discard already requested speech downloads.
+            prefs[DEFERRED] = prefs[INSTALL_REQUESTED] != true
             prefs.remove(ACTION_ERROR)
         }
     }
@@ -194,6 +206,9 @@ class OnboardingInstallRepository(
             else -> preferences.edit { prefs ->
                 prefs[OFFERED] = true
                 prefs[DEFERRED] = false
+                prefs[REQUESTED_CAPABILITIES] = if (prefs[INSTALL_REQUESTED] == true) {
+                    prefs[REQUESTED_CAPABILITIES].orEmpty() + capability.id
+                } else setOf(capability.id)
                 prefs[INSTALL_REQUESTED] = true
             }
         }
@@ -279,8 +294,8 @@ class OnboardingInstallRepository(
         batches: List<DownloadBatchSnapshot>,
     ): OnboardingSetupSnapshot {
         val rows = OnboardingCapability.entries.map { capability -> makeRow(capability, batches) }
-        val allReady = rows.all { it.status == OnboardingInstallStatus.READY }
-        val allSupported = OnboardingCapability.entries.all(runtimeSupport::isSupported)
+        val chatSupported = runtimeSupport.isSupported(OnboardingCapability.CHAT)
+        val chatReady = rows.any { it.capability == OnboardingCapability.CHAT && it.status == OnboardingInstallStatus.READY }
         val validationPending = OnboardingCapability.entries.any { capability ->
             val batch = batches.latestFor(capability) ?: return@any false
             batch.state == DownloadBatchState.COMPLETED && readiness[capability]?.let {
@@ -290,10 +305,12 @@ class OnboardingInstallRepository(
         return OnboardingSetupSnapshot(
             // A persisted completed batch is provisionally VERIFYING until its files have been checked.
             // Do not route an existing installation into first-run onboarding during that check.
-            shouldShowWelcome = allSupported && prefs[OFFERED] != true && !allReady && !validationPending,
+            shouldShowWelcome = chatSupported && prefs[OFFERED] != true && !chatReady && !validationPending,
             setupDeferred = prefs[DEFERRED] == true,
-            allReady = allReady,
-            canInstall = allSupported,
+            requested = if (prefs[INSTALL_REQUESTED] == true) {
+                OnboardingCapability.entries.filterTo(mutableSetOf()) { it.id in prefs[REQUESTED_CAPABILITIES].orEmpty() }
+            } else emptySet(),
+            canInstall = chatSupported,
             actionError = prefs[ACTION_ERROR],
             rows = rows,
         )
@@ -408,8 +425,10 @@ class OnboardingInstallRepository(
             val currentPrefs = currentInput.prefs
             val currentBatches = currentInput.batches
             if (currentPrefs[INSTALL_REQUESTED] != true || currentPrefs[DEFERRED] == true) return@withLock
+            // Older requests predate the LFM file. Never turn them into consent for another download.
+            val requested = currentPrefs[REQUESTED_CAPABILITIES] ?: return@withLock
             for (capability in OnboardingCapability.entries) {
-                if (!runtimeSupport.isSupported(capability)) continue
+                if (capability.id !in requested || !runtimeSupport.isSupported(capability)) continue
                 val batch = currentBatches.latestFor(capability)
                 if (batch?.state == DownloadBatchState.COMPLETED) {
                     val entry = stateMutex.withLock { readiness[capability] }
@@ -451,11 +470,11 @@ class OnboardingInstallRepository(
             preferences.edit { it[INSTALL_REQUESTED] = false }
         }
 
-    private suspend fun checkStorageForMissingRows() {
+    private suspend fun checkStorageForMissingRows(selected: Set<OnboardingCapability>): Set<OnboardingCapability> {
         val batches = batchesFlow.first()
         acceptInput(SnapshotInput(preferences.data.first(), batches))
         refreshReadiness()
-        for (capability in OnboardingCapability.entries) {
+        for (capability in selected) {
             val batch = batches.latestFor(capability) ?: continue
             if (batch.state == DownloadBatchState.COMPLETED) {
                 val validation = stateMutex.withLock { validationJobs[capability] }
@@ -467,9 +486,10 @@ class OnboardingInstallRepository(
             makeSnapshot(input.prefs, input.batches)
         }
         val entries = current.rows.filter {
-            runtimeSupport.isSupported(it.capability) && it.status != OnboardingInstallStatus.READY
+            it.capability in selected && it.status != OnboardingInstallStatus.READY
         }.map { OnboardingModelCatalog.entry(it.capability) }
         checkStorageForEntries(entries)
+        return entries.map { it.capability }.toSet()
     }
 
     private suspend fun checkStorageForEntries(entries: List<OnboardingModelEntry>) {
@@ -506,15 +526,16 @@ class OnboardingInstallRepository(
                 repositoryId = entry.storageModelId,
                 revision = entry.revision,
                 file = identities.single { it.path == entryArtifact.path },
-                architecture = "llama",
-                quantization = QuantizationEvidence.Known("Q4_K_M"),
-                parameterCount = 135_000_000L,
-                contextLimit = 8_192,
+                architecture = "lfm2",
+                quantization = QuantizationEvidence.Known("Q4_0"),
+                parameterCount = 354_483_968L,
+                contextLimit = 128_000,
                 transformerShape = TransformerShape(
-                    layerCount = 30,
-                    kvHeadCount = 3,
-                    attentionHeadCount = 9,
-                    hiddenSize = 576,
+                    // Conservative KV estimate for the hybrid stack (six attention blocks).
+                    layerCount = 16,
+                    kvHeadCount = 8,
+                    attentionHeadCount = 16,
+                    hiddenSize = 1_024,
                     headDim = 64,
                 ),
                 ggufVersion = 3,
@@ -523,7 +544,7 @@ class OnboardingInstallRepository(
                     Evidence(
                         reason = AssessmentReason.METADATA_VALIDATED,
                         confidence = Confidence.HIGH,
-                        detail = "Pinned onboarding descriptor; GGUF metadata verified against the bundled artifact.",
+                        detail = "Pinned onboarding descriptor; GGUF metadata verified against the pinned artifact.",
                     ),
                 ),
             )
@@ -678,6 +699,7 @@ class OnboardingInstallRepository(
         val OFFERED = booleanPreferencesKey("starter_setup_offered")
         val DEFERRED = booleanPreferencesKey("starter_setup_deferred")
         val INSTALL_REQUESTED = booleanPreferencesKey("starter_install_requested")
+        val REQUESTED_CAPABILITIES = stringSetPreferencesKey("starter_install_capabilities_v3")
         val ACTION_ERROR = stringPreferencesKey("starter_action_error")
         const val STORAGE_MARGIN_BYTES = 64L * 1024L * 1024L
     }

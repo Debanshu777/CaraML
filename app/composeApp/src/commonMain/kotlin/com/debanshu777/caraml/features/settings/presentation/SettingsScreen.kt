@@ -97,9 +97,9 @@ fun SettingsScreen(
                         SettingsPreferenceRow(
                             title = "Local AI setup",
                             description = if (onboardingSetupReady) {
-                                "Chat, dictation, and read aloud are ready on this device."
+                                "Chat is ready. Add or manage optional dictation and read-aloud models."
                             } else {
-                                "Install or repair the onboarding models for offline chat and speech."
+                                "Install offline chat and choose optional speech models."
                             },
                         ) {
                             BrandButton(

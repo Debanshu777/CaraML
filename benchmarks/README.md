@@ -1,23 +1,40 @@
-# CaraML performance improvement report
+# CaraML performance on Pixel 9
 
-Updated October 26, 2026, Asia/Kolkata.
+## Small chat models on Pixel 9
 
-The largest loading improvements came from removing repeated whole-model hashing and retaining an unchanged model's resident session. Native CPU repacking and buffered ONNX metadata reads reduced additional loading work. Startup profiling helped first display; the scrolling change reduced redundant composition without demonstrating faster frames. Generation speed remains a separate optimization target.
+**24–25 December 2026 · Android 17 · CPU** · [Prompts, outputs and raw samples](android/results/pixel9-chat-models-2026-12-24.json)
 
-This report covers the Android startup, scrolling, GGUF and ONNX work completed on the Pixel 9. It is the current overview; the [Android guide](android/README.md) and [ONNX guide](onnx/README.md) retain detailed methods, historical experiments, commands and per-trial evidence. Earlier iPhone results remain in the ONNX guide and were not rerun during this Android pass.
+**LFM2.5 350M QAD Q4_0 is now the default.** It matched 6/10 instructions, tying Qwen2.5 0.5B with a 209.2 MiB file versus 408.9 MiB. The previous SmolLM2 135M default matched 1/10. The default download is now 26.0 MiB smaller than the previous 235.2 MiB pack. Enabling both speech options brings it to 343.8 MiB. The Setup column includes both options.
 
-The [image-generation suite](diffusion/README.md) adds pinned image-model downloads, foreground JNI measurements, backend attribution, and sampling-step comparisons. Its results use separate timing boundaries from the text-model loading results below.
+| Chat model | File (MiB) | Setup (MiB) | Matches | First token (s) | Tokens/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SmolLM2 135M Q4_K_M | 100.6 | 235.2 | 1/10 | 0.31 | 83.3 |
+| LFM2.5 350M IQ1_S | 102.0 | 236.6 | 0/10 | — | — |
+| LFM2.5 350M IQ2_XS | 126.2 | 260.8 | 0/10 | 0.90 | 33.0 |
+| SmolLM2 135M Q8_0 | 138.1 | 272.7 | 0/10 | 0.15 | 73.0 |
+| LFM2.5 350M IQ3_XXS | 151.1 | 285.7 | 2/10 | 1.43 | 21.1 |
+| LFM2.5 350M QAD Q4_0 | 209.2 | 343.8 | 6/10 | 0.21 | 51.2 |
+| SmolLM2 360M Q4_0 | 219.1 | 353.7 | 1/10 | 0.27 | 52.7 |
+| Gemma 3 270M IT Q4_K_M | 241.4 | 376.0 | 2/10 | 0.25 | 50.0 |
+| Qwen2.5 0.5B Q4_0 | 408.9 | 543.5 | 6/10 | 0.29 | 35.5 |
+
+The setup column combines one chat download with 134.6 MiB of speech files. Matches count ten short tasks with a required answer format. For example, `2+3=5` gets no point when the prompt asks for just `5`. The timing test used a separate prompt with the model already loaded. A dash means the model returned no text. [Timing definitions, RAM and reproduction](android/README.md#small-chat-models-on-pixel-9)
+
+### Speech and image generation on Pixel 9
+
+- [Speech](android/results/pixel9-starter-sherpa-2026-11-16.json) took a median 1.28 s from Stop to draft and 2.28 s from tapping playback to the first audio write in three offline trials on 16 November.
+- [Image generation](diffusion/README.md) needed a separate 1.88 GiB SD-Turbo file. A two-step Vulkan generation took 58 s on the October build.
+- [ONNX and GGUF](onnx/README.md) compares the two text runtimes, CPU and Vulkan placement and different thread counts.
 
 ## Recent Changes
 
-- [Pixel 9 functional checks](android/results/pixel9-onboarding-2026-12-24.json) cover offline chat and speech, the 779-character read-aloud regression and three model comparisons. All three models made a factual error.
-- The onboarding fixture runs Whisper and Kitten with the text ONNX Runtime initialized. Use the [long reply check](../docs/benchmarks.md#android-onboarding-setup-and-offline-journey) to exercise multiple synthesis calls.
+- The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech.
 
-- The previous Android onboarding snapshot checks shared speech runtime packaging and measures chat, dictation, playback, and sampled process memory offline. The acoustic fixture also verifies dictation cancellation; it is not evidence about the newly defaulted iOS runtime. [Run the onboarding journey](android/README.md#onboarding-model-journey)
+- Added a [chat model comparison](#small-chat-models-on-pixel-9) alongside the [offline onboarding and long-reply checks](android/results/pixel9-onboarding-2026-12-24.json).
 
-- Consolidated diffusion benchmarks from 19 files to 12: one named-suite configuration, one model manifest, one supporting-evidence record and one Python test module. Generated trial results remain separate; trial arguments, checksums and recorded evidence are preserved.
+## October 2026 performance improvements
 
-## Measured improvements
+The October 26 report below covers startup, scrolling, GGUF and ONNX. The largest loading improvements came from avoiding repeated whole-model hashing and reusing unchanged resident sessions. [Android methods](android/README.md) · [ONNX details](onnx/README.md)
 
 Each row is a separate experiment with its own baseline. Do not add the savings together or treat successive rows as one continuous measurement.
 
@@ -78,7 +95,7 @@ Added the app startup Baseline Profile and removed shared Android preview toolin
 
 Streaming state now reaches only the active chat row. Diagnostic wrapper compositions fell from 172 to 26, but ordinary frame CPU p95 stayed around 10 ms and showed no improvement. Visual defaults were retained. Speculative `contentType`, broad effects and rendering changes were not adopted on the strength of this pilot.
 
-## Current bottlenecks
+## Bottlenecks observed in October
 
 | Area | Evidence | Current interpretation |
 | --- | --- | --- |
@@ -92,13 +109,13 @@ Streaming state now reaches only the active chat row. Diagnostic wrapper composi
 
 The ONNX operator profile used a different prompt from the short app timing workload and recorded CPU kernels. It does not establish GPU/NPU acceleration or general generation speed. Fresh-process startup does not guarantee cold storage. Current frame tests use synthetic streaming, so generation while scrolling remains a separate workload.
 
-## Validation and last verified state
+## October validation
 
 The final ONNX APK completed load, generation and reload checks for SmolLM2 135M/360M, Qwen2.5 0.5B, Qwen3 0.6B and Llama 3.2 1B Q4. SmolLM2 135M answered “Two plus three equals four”; successful execution is not a quality pass. Llama's previously incompatible INT8 Android export remains excluded; the working Q4 bundle was used.
 
 The latest host verification passed **1,571 JVM tests**, including real ONNX reference checks, and **6,532 native repack equivalence cases**. The Android debug build passed. `verifyProject` excluded only `:nativeEngine:verifyNativeSubmodulePins`: existing SSH remote URLs differ from the exact HTTPS spelling required by that gate. No remotes were changed. A macOS ORT telemetry shutdown hang was captured during one attempt; the fresh retry passed. Dated Llama reference prompts now use the saved fixture date without changing production dates.
 
-The last verified APK is `b0394c238445b51e821cd65a91e6ff47f0688048b673f1b3ebbfe067ef5ccb47`. Device cleanup restored the original 30-second screen timeout, verified unchanged preferences and stopped the benchmark process. [Final validation and device evidence](onnx/results/pixel9-performance-2026-10-24.json) distinguish that APK from earlier measured builds. This cleanup/report update changes no application source and does not constitute a new device benchmark.
+The APK in that validation run was `b0394c238445b51e821cd65a91e6ff47f0688048b673f1b3ebbfe067ef5ccb47`. Device cleanup restored the original 30-second screen timeout, verified unchanged preferences and stopped the benchmark process. [Final validation and device evidence](onnx/results/pixel9-performance-2026-10-24.json) distinguish that APK from earlier measured builds. This cleanup/report update changes no application source and does not constitute a new device benchmark.
 
 ## Files removed and evidence retained
 
@@ -110,7 +127,7 @@ The roughly 9.2 GiB of model fixtures remain because documented optional referen
 
 After cleanup, the ONNX report regenerated with unchanged findings and evidence identities. Local report links resolve, preserved APK hashes match, and the working diff passes whitespace checks.
 
-## Next work in priority order
+## Follow-ups from the October study
 
 1. **ONNX first load:** isolate tokenizer construction and session initialization, then evaluate reusable compiled tokenizer data or supported session preparation with memory and invalidation checks.
 2. **ONNX generation:** test an output-head export/kernel change against fixed prompts, token references, memory use and untraced latency before adopting it.

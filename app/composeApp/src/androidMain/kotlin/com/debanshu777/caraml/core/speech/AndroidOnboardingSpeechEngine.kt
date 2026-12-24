@@ -16,7 +16,7 @@ class AndroidOnboardingSpeechEngine(
     private val installations: OnboardingInstallRepository,
 ) : OfflineSpeechEngine {
     override val isAvailable: Boolean
-        get() = SherpaDictationRecognizer.isAvailable() && KittenVoice.isAvailable()
+        get() = SherpaDictationRecognizer.isAvailable() || KittenVoice.isAvailable()
 
     override suspend fun ensureDictationAvailable() {
         check(dictationFiles() != null) { "Install the local dictation model first" }

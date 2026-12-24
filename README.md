@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Chat with language models and generate images on your own hardware.<br>
+  <strong>Chat, dictate, listen and generate images on your own hardware.<br>
   Built with Kotlin Multiplatform for Android, iOS, and desktop.</strong>
 </p>
 
@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://debanshu777.github.io/CaraML/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
+  <a href="#download-size-and-performance"><strong>Size and speed</strong></a> &nbsp;·&nbsp;
   <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
   <a href="https://debanshu777.github.io/CaraML/demo/"><strong>Watch the demo</strong></a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
@@ -22,20 +23,41 @@
 
 <br>
 
-## At a glance
+## What you can do offline
 
-- **Chat locally.** Stream answers, render reasoning and markdown, and stop a response at any time.
-- **Find your model.** Search Hugging Face with paged results, matching-model counts, and author avatars styled like model monograms; download supported models and manage your library.
-- **Create images.** Run supported diffusion models with model-specific settings on your device.
-- **Build with shared Kotlin.** Explore Compose Multiplatform UI and native inference across three platforms.
+Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
 
-| Engine | What you can run |
-| --- | --- |
-| **llama.cpp** | Local chat with GGUF language models |
-| **ONNX Runtime** | Text generation with supported ONNX bundles |
-| **stable-diffusion.cpp** | Image generation with supported diffusion models |
+## Download size and performance
 
-Model discovery and downloads need a connection; inference runs locally once the model is downloaded. [Formats and compatibility →](docs/models.md)
+**209.2 MiB for chat · 343.8 MiB with both speech options · Works offline after setup**
+
+On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Manage onboarding models**. Choose **Maybe later** to skip setup entirely.
+
+| Feature | Model | Download | Pixel 9 result |
+| --- | --- | ---: | --- |
+| Chat · default | LFM2.5 350M QAD | 209.2 MiB | 0.21 s to first token with the model loaded |
+| Dictation · optional | Whisper tiny, multilingual | +98.8 MiB | 1.28 s from Stop to an editable draft |
+| Read aloud · optional | KittenTTS Nano, English | +35.8 MiB | 2.28 s to the first audio samples queued |
+| Images · separate | SD-Turbo | 1.88 GiB | 58 s for one 512 × 512 image with two Vulkan steps |
+
+With both speech options, model files occupy about **376.1 MiB** after voice preparation. Allow extra space for the [app](app/README.md#mobile-setup-and-performance), caches and temporary files. [Compare all four setup choices](docs/models.md#android-and-ios-onboarding-models).
+
+The [chat test](docs/benchmarks.md#small-chat-models-on-pixel-9) used the CPU in December 2026. [Speech timings](benchmarks/android/results/pixel9-starter-sherpa-2026-11-16.json) are medians from three offline app trials in November. [Image generation](benchmarks/diffusion/README.md) was a single October test. All ran on a Pixel 9 with Android 17.
+
+## Why LFM2.5 for chat?
+
+LFM2.5 matched six of ten short instructions, tying Qwen2.5 at about half the file size. It got two plus three right but missed a simple counting question. Check important answers. The default download is **26.0 MiB smaller** than the previous three-model pack. With both speech models selected, it is **108.6 MiB larger**.
+
+| Chat model | Chat file | Exact replies | First token | Peak app RAM |
+| --- | ---: | ---: | ---: | ---: |
+| **LFM2.5 350M QAD Q4_0** | **209.2 MiB** | **6/10** | **0.21 s** | **636 MiB** |
+| SmolLM2 135M Q4_K_M (previous) | 100.6 MiB | 1/10 | 0.31 s | 383 MiB |
+| LFM2.5 350M IQ3_XXS | 151.1 MiB | 2/10 | 1.43 s | 417 MiB |
+| Qwen2.5 0.5B Q4_0 | 408.9 MiB | 6/10 | 0.29 s | 830 MiB |
+
+Exact replies require the requested format. Generating 96 tokens took a median **2.28 s** with QAD and **1.58 s** with SmolLM2 135M. Timings exclude model loading and UI work. Speed varied between passes. RAM is the highest sampled app memory during those replies. Existing users keep their downloaded models and selection.
+
+[Supported formats and limits](docs/models.md) · [Pixel 9 benchmark details](benchmarks/android/README.md#small-chat-models-on-pixel-9) · [Performance overview](benchmarks/README.md)
 
 ## See it in action
 
@@ -51,7 +73,7 @@ Model discovery and downloads need a connection; inference runs locally once the
 <details>
 <summary>About these screenshots</summary>
 
-Store-style layouts around actual Pixel 9 and iPhone 13 captures. Select a card for its full-size PNG. The iPhone capture shows the initial chat screen; [capture notes and original screenshots](docs/demo.md#product-screenshots) provide the details. The app retains its current appearance in these captures.
+Store-style layouts around actual Pixel 9 and iPhone 13 captures. Select a card for its full-size PNG. The iPhone capture shows the initial chat screen; [capture notes and original screenshots](docs/demo.md#product-screenshots) provide the details. These images show an earlier version of the interface.
 
 The video is edited for readability; measured performance lives in the [benchmark reports](benchmarks/README.md).
 
@@ -70,7 +92,7 @@ git submodule update --init
 ./gradlew :app:desktopApp:run
 ```
 
-Android and iOS offer optional first-run setup for offline chat, dictation and read-aloud. Gradle builds sherpa-onnx against the same ONNX Runtime used for text inference on each platform. See the [Android and iOS prerequisites](docs/getting-started.md#android-and-ios-onboarding-setup) before building. Start with a CPU Android build.
+For an Android CPU build, follow the [mobile prerequisites](docs/getting-started.md#android-and-ios-onboarding-setup) and run the following command.
 
 ```bash
 ./gradlew :app:androidApp:assembleDebug -PcaramlAndroidBackend=cpu
@@ -124,9 +146,14 @@ The SDK does not promise stable APIs. Durable recovery, full app migration, stan
 
 The JVM gate does not replace Android, iOS, packaging, or real-device checks. See [CI](https://github.com/Debanshu777/CaraML/actions) and the [testing guide](docs/development.md) for scope.
 
-### Current Android Benchmarks
+### Inference engines
 
-[Performance overview](benchmarks/README.md) · [ONNX / GGUF](benchmarks/onnx/README.md) · [Diffusion](benchmarks/diffusion/README.md). Each report records its workload, hardware, and limitations.
+| Workload | Runtime |
+| --- | --- |
+| GGUF chat | [llama.cpp](plugin-llama/README.md) |
+| Supported ONNX text bundles | [ONNX Runtime](plugin-onnx/README.md) |
+| Dictation and read-aloud | [sherpa-onnx](plugin-speech/README.md) with the shared ONNX Runtime |
+| Image generation | [stable-diffusion.cpp](plugin-diffusion/README.md) |
 
 </details>
 
@@ -138,51 +165,9 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- [First-run setup](docs/getting-started.md#android-and-ios-onboarding-setup) installs optional chat, dictation and read-aloud models on Android and iOS. Settings can resume setup. Existing model IDs and verified downloads are preserved. The [Pixel 9 checks](docs/benchmarks.md#pixel-9-functional-checks-on-24-december-2026) cover offline use and show where the compact chat model gives incorrect answers.
-- [Offline speech](plugin-speech/README.md) uses Whisper and Kitten with the app’s ONNX Runtime. Long recordings use balanced clips and read-aloud splits replies to fit Kitten’s 400-token limit.
-- [Chat](docs/demo.md#composer-and-reply-controls) keeps model, microphone and Send controls together. Markdown renders during generation, table cells wrap and code blocks support copying.
-- iOS verifies the onboarding model before repairing stale app-container paths. [Storage details](docs/architecture.md#onboarding-setup-and-speech)
-
-- Windows native builds use compatible mutex initialization when the host JVM loads an older Microsoft C++ runtime. The installed-image CI check reports each engine phase and retains JVM crash diagnostics in the job log; see [Windows troubleshooting](docs/troubleshooting.md#windows-native-runtime-crashes-in-msvcp140dll).
-
-- Fixed download startup ordering on iOS, refreshed installation status when reopening retained details, and unified model-card front-matter parsing for article and excerpt. Removed obsolete DAO operations and test-only Model Hub layout plumbing; see [regression coverage](docs/development.md#review-fix-regressions).
-
-- Hardened ONNX output validation and tensor cleanup, made cancellation cleanup durable, restored broken-installation removal and active queue visibility, and fixed SDK revision discovery/client ownership. Recent history now stores compact display fields without blocking details. Removed obsolete Model Hub UI and consolidated duplicated Android/JVM bridge/download code. Desktop tests use the selected native profile; packaged runtime and durable download migrations retain their earlier fixes. See [verification and scope](docs/development.md#review-fix-regressions).
-
-- Model monograms and author avatars accept a caller-provided square size, defaulting to 36 dp. See the [component sizing guidance](docs/development.md#model-hub-migration-checks).
-
-- Model details adds a full Model card tab with images, wrapping tables, and revision-aware relative links. Three swipeable text tabs retain the complete overview and pin below the top bar while scrolling. Switching pinned tabs opens the selected section at its beginning. The header shares search’s frosting and reveals the model name when the expanded title scrolls out of view. Technical facts remain grouped. Screen recreation reuses active requests and loaded data, and tab/scroll state survives changes between compact, rail, and sidebar navigation; the ViewModel prepares Markdown once per fetched document for reuse across tab changes. README retry remains independent of downloads. See the [model details guide](docs/models.md#model-details).
-
-- Dark mode now uses progressively lighter raised surfaces, subtle shared borders, dark button shadows, and a quieter background wash across the app. Light-mode colours are unchanged.
-
-- Models now separates subdued Recently viewed cards from an explicit Explore models or Search results heading, with tighter search spacing and consistent, lightly raised icon buttons. Icon buttons retain a thin 1dp contour and 2dp depth while sharing text buttons’ ink shadow. Both sizes use the shared subtle rim in dark mode.
-
-- Redesigned Model Hub with full-width search, applied filter counts, a four-model recent grid, and verified local-variant counts. Downloads has its own page for transfers and installed models. See the [Model Hub guide](docs/models.md#find-and-manage-models).
-- Unified Model search and Downloads rendering in `ModelRow`, with pure presentation-state mappers and shared selection, repair, recommendation and avatar behavior.
-
-- Centered model-row avatars and selection icons vertically beside the row content.
-
-- Model row dividers start at the title column, after the avatar, and extend through the list’s trailing gutter to the content-pane edge.
-
-- Model rows show compatibility as a tinted icon-and-text tag alongside metrics, wrapping as needed. Details share the same green/amber/red/neutral verdict styling.
-
-- Model rows use accessible status icons and task tags; details retain matching icons with explanatory text.
-
-- Added offline `ModelHubCard` previews for light/dark themes and narrow screens at 200% text size, including metrics, repair and selection states.
-
-- Model search and Downloads share one compact row layout with icon metrics, secondary author/filename text and subtle dividers. Tap a supported row to open it; Downloads retains selection, readiness and “Finish setup” actions without a redundant “Use model” button.
-
-- Migrated language-model search and browse to Hugging Face `/models-json`, with page-based continuation, server match counts and monogram-styled author avatars; recommendations retain independent metadata acquisition.
-
-- Added Compose UI Tooling to `composeApp` `androidMain` dependencies to resolve Android Studio Compose Preview rendering issues (`ComposeViewAdapter` missing class exception).
-- Fixed chat model switching and cancelled media writes, stale Model Hub details and file-list retries, overlapping settings edits, interrupted download commands, and native teardown. See the [state and ownership map](docs/architecture.md#state-and-ownership).
-- Required docs, root README, and affected module README updates alongside every code change through the shared agent and contributor workflow.
-- Fixed the ONNX resident-session test storage layout on Linux CI and enabled complete JVM test failure diagnostics.
-- Published the [documentation and demo on GitHub Pages](https://debanshu777.github.io/CaraML/), with source links pinned to each deployed revision.
-- Simplified the README and docs around a compact blue-flower masthead, project details, and direct setup links.
-- Fixed nested diffusion-model installs and kept image/video models visible alongside frequently used chat models.
-- Added searchable docs, a real-device demo, contribution guides, and noncommercial licensing.
-- Added ONNX text support and Android Vulkan diffusion; [results and limits](benchmarks/README.md).
+- [Pixel 9 model comparison](docs/benchmarks.md#small-chat-models-on-pixel-9) shows download size, response time, memory and example answers for small chat models.
+- [Mobile setup](docs/getting-started.md#android-and-ios-onboarding-setup) defaults to LFM2.5 350M QAD. Dictation and read-aloud are separate opt-ins. See the [Pixel 9 setup and upgrade checks](docs/benchmarks.md#pixel-9-onboarding-checks-on-25-december-2026).
+- [Chat](docs/demo.md#composer-and-reply-controls) renders Markdown during generation, wraps tables and supports copying code. [Offline speech](plugin-speech/README.md) splits long recordings and replies into bounded segments.
 
 ---
 

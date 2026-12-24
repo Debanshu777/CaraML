@@ -141,6 +141,8 @@ fun ChatScreen(
     onNavigateToSearch: () -> Unit,
     onNavigateToOnboardingSetup: () -> Unit = {},
     showOnboardingSetupResume: Boolean = false,
+    dictationReady: Boolean = true,
+    readAloudReady: Boolean = true,
     onNavigateToModelDetail: (modelId: String, mode: ModelHubBrowseMode) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +163,8 @@ fun ChatScreen(
         onSelectModel = viewModel::selectModel,
         onSendMessage = viewModel::sendMessage,
         speechService = speechService,
+        dictationReady = dictationReady,
+        readAloudReady = readAloudReady,
         speechState = speechState,
         requestMicrophonePermission = requestMicrophonePermission,
         onCancelGeneration = viewModel::cancelGeneration,
@@ -198,6 +202,8 @@ fun ChatScreenContent(
     onNavigateToSearch: () -> Unit,
     onNavigateToOnboardingSetup: () -> Unit = {},
     showOnboardingSetupResume: Boolean = false,
+    dictationReady: Boolean = true,
+    readAloudReady: Boolean = true,
     onNavigateToModelDetail: (modelId: String, mode: ModelHubBrowseMode) -> Unit = { _, _ -> },
     contextIndicator: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
@@ -233,7 +239,7 @@ fun ChatScreenContent(
     var capturedDraft by remember { mutableStateOf("") }
     var capturedSelection by remember { mutableStateOf(TextRange.Zero) }
     val speechScope = rememberCoroutineScope()
-    val dictateAction: (() -> Unit)? = if (speechService?.isAvailable == true && generationMode == GenerationMode.Text) {
+    val dictateAction: (() -> Unit)? = if (dictationReady && speechService?.isAvailable == true && generationMode == GenerationMode.Text) {
         {
             speechScope.launch {
                 when (speechState) {
@@ -282,7 +288,7 @@ fun ChatScreenContent(
         is SpeechState.Paused -> speechState.messageId
         else -> null
     }
-    val speakReply: ((String, String) -> Unit)? = if (speechService?.isAvailable == true) ({ id, text ->
+    val speakReply: ((String, String) -> Unit)? = if (readAloudReady && speechService?.isAvailable == true) ({ id, text ->
         speechScope.launch {
             if (speechState == SpeechState.Recording || speechState == SpeechState.Transcribing) speechService.cancelRecording()
             speechService.speak(id, text)

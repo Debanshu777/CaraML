@@ -3,6 +3,16 @@
 All CaraML application code lives here. Reusable SDK modules and the native build
 producer remain at the repository root.
 
+## Mobile setup and performance
+
+Mobile setup starts with **LFM2.5 350M QAD Q4_0** (209.2 MiB). Dictation and read-aloud start unchecked. With both options the transfer is **343.8 MiB** and model files occupy about **376.1 MiB** after preparing the English voice. The app and temporary files require additional space.
+
+For scale, the [December 24 Android benchmark APK](../benchmarks/android/results/pixel9-onboarding-2026-12-24.json) was **147.4 MiB** with arm64 and x86_64 libraries. APK size depends on the build and CPU targets.
+
+[Download and storage breakdown](../docs/models.md#android-and-ios-onboarding-models) · [Pixel 9 response time, memory and sample answers](../docs/benchmarks.md#small-chat-models-on-pixel-9) · [Android benchmark procedure](../benchmarks/android/README.md#small-chat-models-on-pixel-9)
+
+## Application structure
+
 ```text
 app/
 ├── composeApp/   Shared Compose UI, app logic and platform implementations (KMP)
@@ -47,7 +57,8 @@ The shared chat UI uses one compact toolbar for model selection, speech and Send
 
 ## Recent Changes
 
-- [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) installs and verifies three optional models. Android asks about notifications once per process and continues if you decline.
+- Added a [size and performance guide](#mobile-setup-and-performance) for choosing between the onboarding pack and a separate chat model.
+- [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) offers LFM2.5 chat with independently selectable speech downloads. Android asks about notifications once per process and continues if you decline.
 - Android and iOS use sherpa-onnx directly for [dictation and read-aloud](../docs/architecture.md#onboarding-setup-and-speech). iOS also verifies the pinned chat model before repairing an outdated container path.
 - [Chat](../docs/demo.md#composer-and-reply-controls) renders Markdown as replies arrive and keeps the microphone, model picker and Send together. Downloads retains publisher names to distinguish similar models.
 

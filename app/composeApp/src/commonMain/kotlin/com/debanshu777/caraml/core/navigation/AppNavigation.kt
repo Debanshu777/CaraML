@@ -243,7 +243,7 @@ fun NavigationHost(
     val downloadedModelsViewModel: DownloadedModelsViewModel = koinViewModel()
     val settingsViewModel: SettingsViewModel = koinViewModel()
     val onboardingRuntimeSupport: OnboardingRuntimeSupport = org.koin.compose.koinInject()
-    val onboardingModelsSupported = OnboardingCapability.entries.all(onboardingRuntimeSupport::isSupported)
+    val onboardingModelsSupported = onboardingRuntimeSupport.isSupported(OnboardingCapability.CHAT)
     val onboardingInstallRepository = if (onboardingModelsSupported) {
         org.koin.compose.koinInject<OnboardingInstallRepository>()
     } else null
@@ -272,7 +272,9 @@ fun NavigationHost(
                         viewModel = chatViewModel,
                         onNavigateToSearch = { backStack.add(AppScreen.Search) },
                         onNavigateToOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
-                        showOnboardingSetupResume = onboardingModelsSupported && onboardingSetupSnapshot?.allReady == false,
+                        dictationReady = onboardingSetupSnapshot?.isReady(OnboardingCapability.DICTATION) == true,
+                        readAloudReady = onboardingSetupSnapshot?.isReady(OnboardingCapability.READ_ALOUD) == true,
+                        showOnboardingSetupResume = onboardingModelsSupported && onboardingSetupSnapshot?.shouldResumeSetup == true,
                         onNavigateToModelDetail = { modelId, mode ->
                             backStack.add(AppScreen.Search)
                             backStack.add(AppScreen.Details(modelId, mode))
@@ -366,7 +368,7 @@ fun NavigationHost(
                         viewModel = settingsViewModel,
                         onOpenDownloads = { openDownloads(backStack) },
                         onOpenOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
-                        onboardingSetupReady = if (onboardingModelsSupported) onboardingSetupSnapshot?.allReady == true else null,
+                        onboardingSetupReady = if (onboardingModelsSupported) onboardingSetupSnapshot?.chatReady == true else null,
                     )
                 }
             },

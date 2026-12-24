@@ -4,15 +4,74 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 # On-device AI benchmarks
 
-The speech fixture initializes the text ONNX Runtime before running Whisper and Kitten on verified files. The packaging check expects one shared runtime and one sherpa-onnx JNI library in each ABI. [Verification procedure](development.md#offline-speech-verification)
+## Small chat models on Pixel 9
+
+**Android 17 · 24–25 December 2026** · [All prompts, model hashes and measured replies](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-chat-models-2026-12-24.json)
+
+**LFM2.5 350M QAD Q4_0 is now the default.** It matched 6/10 instructions, tying Qwen2.5 0.5B with a 209.2 MiB file versus 408.9 MiB. The previous SmolLM2 135M default matched 1/10. The default download is now 26.0 MiB smaller than the previous 235.2 MiB pack. Enabling both speech options brings it to 343.8 MiB. The Setup column includes both options.
+
+| Chat model | File (MiB) | Setup (MiB) | Matches | First token (s) | Tokens/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SmolLM2 135M Q4_K_M | 100.6 | 235.2 | 1/10 | 0.31 | 83.3 |
+| LFM2.5 350M IQ1_S | 102.0 | 236.6 | 0/10 | — | — |
+| LFM2.5 350M IQ2_XS | 126.2 | 260.8 | 0/10 | 0.90 | 33.0 |
+| SmolLM2 135M Q8_0 | 138.1 | 272.7 | 0/10 | 0.15 | 73.0 |
+| LFM2.5 350M IQ3_XXS | 151.1 | 285.7 | 2/10 | 1.43 | 21.1 |
+| LFM2.5 350M QAD Q4_0 | 209.2 | 343.8 | 6/10 | 0.21 | 51.2 |
+| SmolLM2 360M Q4_0 | 219.1 | 353.7 | 1/10 | 0.27 | 52.7 |
+| Gemma 3 270M IT Q4_K_M | 241.4 | 376.0 | 2/10 | 0.25 | 50.0 |
+| Qwen2.5 0.5B Q4_0 | 408.9 | 543.5 | 6/10 | 0.29 | 35.5 |
+
+A dash means the timing prompt produced no usable text. The setup estimate includes one GGUF plus 134.6 MiB of [speech downloads](models.md#android-and-ios-onboarding-models). If you already installed the pack, choosing a second model adds the entire chat file. Read-aloud also keeps about 32.4 MiB of prepared files on disk.
+
+### What the scores mean
+
+A match means a correct answer in the requested format. The comparison trims whitespace and ignores case except when capitals were explicitly required. The ten prompts test arithmetic, extraction, recall, translation, classification, ordering, missing information and initials. For example, only `5` passes the sum prompt. A correct explanation with extra words fails that exact instruction. This small sample does not predict general factual reliability.
+
+| Request | SmolLM2 135M Q4_K_M | LFM2.5 350M QAD Q4_0 |
+| --- | --- | --- |
+| Give only the sum of two and three | Two plus three is equal to four. | 5 |
+| Extract only the city from the meeting note | Açúbal, a traditional dish in Portugal. | Lisbon |
+| Return the last word of “The cat sat on the mat” | The cat sat on the mat | The |
+| Make a report request polite, keeping the Friday deadline | Rewrite as follows: I would like to receive the report by Friday. | Could you please send the report by Friday? |
+
+QAD still failed the pen-count problem, returning 6 for 9 − 4 + 2. The rewrite and Moon question are unscored. Qwen2.5 called 384,400 km the Moon’s diameter. That figure is its [average distance from Earth](https://science.nasa.gov/moon/facts/). A tie on ten prompts leaves room for different mistakes.
+
+**Trade-offs with smaller files.** LFM2.5 IQ1_S is only 1.4 MiB larger than the previous chat file, but it returned no text twice on six of the ten scored tasks. Gemma returned no text on two. IQ2_XS matched 0/10 and IQ3_XXS matched 2/10. The latter got Lisbon and UNKNOWN right, but answered 2 for two plus three. The new setup leaves both speech options unchecked.
+
+### How the test ran
+
+The Android debug runner stayed in the foreground and used llama.cpp with four CPU threads, a 2,048-token context and temperature zero. Each prompt ran in a new process with one warm-up. If the model returned no text twice, the task counted as a miss. The speed test asked how rain forms and allowed 96 output tokens. First-token time includes prompt processing with the model loaded. Decode speed measures subsequent tokens. Both are medians of six measured replies across two passes in opposite order. IQ2_XS stopped at 60 tokens. The other models with timings reached 96 tokens. The [full table and commands](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/README.md#small-chat-models-on-pixel-9) include separate load time, total reply time and sampled process memory.
+
+This tests the local inference engine. Device temperature, the selected backend, context size and conversation length can change performance. Another benchmark may have overlapped early runs on this phone. All eight models with timings decoded more slowly on the second pass. For QAD, the pass medians were 65.8 and 34.0 tokens/s. Use the timings as a guide. This comparison did not measure battery drain or iPhone performance.
+
+### Why these files
+
+- [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) tests whether keeping more precision or moving to the larger 360M checkpoint improves on the previous 135M download.
+- [LiquidAI’s QAD file](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF) uses quantization-aware distillation. The [smaller community files](https://huggingface.co/mradermacher/LFM2.5-350M-i1-GGUF) use a different quantization process. Review the [LFM Open License](https://huggingface.co/LiquidAI/LFM2.5-350M/blob/b6248156b66a93e5c4581d82953a9df630c582ef/LICENSE) before distribution. Differences cannot be attributed solely to bit width.
+- [Gemma 3 270M IT](https://huggingface.co/google/gemma-3-270m-it) and [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) provide two other small instruction models. The [measured artifact list](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-chat-models-2026-12-24.json) identifies the exact conversion used in each case.
+
+## Pixel 9 onboarding checks on 25 December 2026
+
+On Android 17, a fresh version 3 install offered **209.2 MiB** with both speech options unchecked. We checked all four [download totals](models.md#android-and-ios-onboarding-models) and installed chat alone. After a cold start, LFM2.5 350M QAD replied `5` to the arithmetic prompt. Neither speech control appeared.
+
+In **Settings → Manage onboarding models**, adding read-aloud downloaded **35.8 MiB**. Playback worked while the microphone stayed hidden. The model incorrectly claimed the Moon was the only body in the solar system orbiting a star. Adding dictation separately downloaded **98.8 MiB** and enabled the microphone.
+
+We replaced the isolated test app with a build lacking Android’s internet permission, keeping its data. The first dictation added words. Repeating the same recording with less leading silence matched the reference apart from capitalization. We sent the draft, received a local reply and observed playback start and return to idle. The [test record](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-optional-speech-2026-12-25.json) includes the transcripts, replies and build hashes. These checks cover functionality on one phone. They do not establish speech accuracy or playback quality.
+
+On another clean install, **Maybe later** survived a restart. We reopened setup, selected both options and force-stopped CaraML during the chat download. The app showed **Paused** with both choices retained. Tapping **Resume setup** completed all three downloads. **Start chatting** opened LFM2.5 with the microphone available. We repeated the interruption on the final build with dictation alone selected. Tapping both paused rows left the selection and remaining size unchanged. After resuming, only chat and dictation verified. The reply showed no playback control. A JVM UI test covers the same selection lock.
+
+An in-place upgrade from version 2 kept SmolLM2 selected and both speech models ready. Installing LFM2.5 required an explicit **209.2 MiB** download. Both chat models then appeared in the picker.
 
 ## Pixel 9 functional checks on 24 December 2026
 
-A clean Android 17 install downloaded all three models (235.2 MiB). Declining the optional notification request once was enough. After an in-place update of this isolated test app with Android's internet permission removed, a cold start opened chat with SmolLM2 selected. Dictation, generation and playback worked. The first microphone test matched the reference. The offline test picked up background speech, which was edited out before sending.
+A clean version 2 install on Android 17 downloaded all three models (235.2 MiB). Declining the optional notification request once was enough. After an in-place update of this isolated test app with Android's internet permission removed, a cold start opened chat with SmolLM2 selected. Dictation, generation and playback worked. The first microphone test matched the reference. The offline test picked up background speech, which was edited out before sending.
+
+The [Android benchmark APK](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-onboarding-2026-12-24.json) was **147.4 MiB** with arm64 and x86_64 libraries. Transferring that APK and all three version 2 models totaled **382.6 MiB**. Build settings and CPU targets affect APK size. Installed app storage can differ.
 
 The benchmark APK used the installed models to synthesize a 779-character list into 1,820,864 finite, non-silent samples at 24 kHz, about 76 seconds of audio. This was one functional check. The multi-trial timing results below come from 16 November and apply only to that Android build. Neither run measures iOS.
 
-### Chat model spot check
+### Earlier three-prompt check with different files
 
 The [recorded prompts and outputs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-onboarding-2026-12-24.json) come from separate `OnnxGgufBenchmark` invocations with a fresh context, four CPU threads, temperature zero, a 48-token cap and one measured reply after warm-up. These three examples can expose failures but cannot establish general model quality.
 
@@ -22,9 +81,11 @@ The [recorded prompts and outputs](https://github.com/Debanshu777/CaraML/blob/ma
 | SmolLM2 360M Q8_0 | 369 MiB | Correct sum with extra text | Misidentified the largest moon | Repeated the sentence |
 | Qwen2.5 0.5B Q8_0 | 644 MiB | Returned `5` | Confused distance with diameter | Returned two words |
 
-Keep the existing 135M download for setup checks. Evaluate a broader set of prompts before changing the pinned model or increasing the first-run download.
+The [nine-file comparison](#small-chat-models-on-pixel-9) uses smaller 4-bit files for the SmolLM2 360M and Qwen2.5 0.5B alternatives. Keep these results separate.
 
 ## Android onboarding setup and offline journey
+
+The speech fixture initializes the text ONNX Runtime before running Whisper and Kitten on verified files. The packaging check expects one shared runtime and one sherpa-onnx JNI library in each ABI. [Verification procedure](development.md#offline-speech-verification)
 
 Run `python3 benchmarks/run.py android onboarding --serial SERIAL --trials 3 --reference "Give one short fact about the Moon"` with an unlocked USB device. Speak the reference when the runner reports that recording has started. On macOS, use `--fixture /path/to/utterance.wav` to play a local speech fixture through the host's speaker.
 
@@ -44,11 +105,13 @@ The local-fixture mode can independently verify the packaged model runtimes on a
 
 With manifest version 2, the Pixel 9 finished a clean setup in 57.5 s after online relaunch. The prior preview's chat and read-aloud installations were reusable, and its upgrade downloaded only the 103.6 MB dictation bundle. The shared sherpa-onnx benchmark APK was 1.5 MB smaller than the version 1 APK. The full model download grew from 175.1 MB to 246.6 MB.
 
-Across three cold offline version 2 trials, median Dictate Stop to draft fell from 2.44 s to 1.28 s. Median playback to first PCM write was 2.28 s, and peak sampled memory was 815 MiB PSS. The English clip transcribed exactly from direct PCM and had one substituted word in two microphone trials. A follow-up smoke run had three word errors in the microphone recording of that phrase. A short synthetic Spanish clip had five word errors out of six. A longer Spanish clip had one error out of 23 words. A 29.5-second clip produced text from both decode windows. Cancelling preserved the draft and allowed another recording. SmolLM2 missed the arithmetic and instruction-following gate. [Pixel 9 shared speech runtime record](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-starter-sherpa-2026-11-16.json)
+Across three cold offline version 2 trials, the median launch time to the composer was 2.70 s. Median time from Send to visible text was 504 ms for the first prompt and 426 ms for the second. These times include UI work. Median Dictate Stop to draft fell from 2.44 s to 1.28 s. Median playback to first PCM write was 2.28 s, and peak sampled memory was 815 MiB PSS. The English clip transcribed exactly from direct PCM and had one substituted word in two microphone trials. A follow-up smoke run had three word errors in the microphone recording of that phrase. A short synthetic Spanish clip had five word errors out of six. A longer Spanish clip had one error out of 23 words. A 29.5-second clip produced text from both decode windows. Cancelling preserved the draft and allowed another recording. SmolLM2 missed the arithmetic and instruction-following gate. [Pixel 9 shared speech runtime record](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-starter-sherpa-2026-11-16.json)
 
 With the original version 1 GGML dictation bundle on the Pixel 9, one offline engine fixture measured 172 ms to the first GGUF token and 61 ms on a second empty-context pass. Whisper transcribed a two-second English clip in 1.995 s at 0% word error rate. Kitten produced 24 kHz PCM in 2.150 s. Sampled process memory peaked at approximately 341 MiB PSS. SmolLM2 returned four for two plus three in both passes; the compact onboarding chat model remains a known quality limitation. The fixture used files staged over USB. [Pixel 9 fixture record](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-starter-fixture-2026-11-16.json)
 
 The version 1 Pixel 9 UI journey completed clean setup by queuing offline, restarting, and downloading 175.1 MB after connectivity returned. All three rows were ready 43.1 s after online relaunch. Three cold offline trials sent a typed prompt, inserted and sent a microphone transcript, and played and stopped the second reply. Median time to first visible text was 499 ms for the first prompt and 441 ms for the second. Median Dictate Stop to text in the draft was 2.44 s, playback tap to first PCM write was 2.21 s, and playback Stop to audio track release was 38 ms. The same spoken English phrase had 0% word error rate across the three trials. Sampled process memory peaked at 743 MiB PSS. The chat model missed the single-digit arithmetic check in all three trials, returning two wrong sums and a correct sum in a sentence. [Pixel 9 UI journey record](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-starter-journey-2026-11-16.json)
+
+## Earlier engine benchmarks
 
 Start with the [performance improvement report](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/README.md) for the steps taken, measured gains, current bottlenecks, validation status and cleanup record across startup, scrolling, GGUF and ONNX. The dated comparisons below retain their original workloads and are not interchangeable with the latest measurements.
 

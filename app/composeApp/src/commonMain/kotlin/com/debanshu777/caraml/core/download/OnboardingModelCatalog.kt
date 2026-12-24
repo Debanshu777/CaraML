@@ -78,7 +78,7 @@ data class OnboardingModelEntry(
             logicalRole = artifact.role,
             sizeBytes = artifact.sizeBytes,
             author = when (capability) {
-                OnboardingCapability.CHAT -> "HuggingFaceTB"
+                OnboardingCapability.CHAT -> if (storageModelId == OnboardingModelCatalog.legacyChat.storageModelId) "HuggingFaceTB" else "LiquidAI"
                 OnboardingCapability.DICTATION -> "OpenAI"
                 OnboardingCapability.READ_ALOUD -> "KittenML / sherpa-onnx export"
             },
@@ -96,7 +96,7 @@ data class OnboardingModelEntry(
  * installation does not depend on a mutable Hub listing. Runtime readiness is checked separately.
  */
 object OnboardingModelCatalog {
-    const val VERSION = 2
+    const val VERSION = 3
 
     private const val WHISPER_REPOSITORY = "csukuangfj/sherpa-onnx-whisper-tiny"
     private const val WHISPER_REVISION = "65176e2deb88badc814a94058666cadccc29b61c"
@@ -105,22 +105,22 @@ object OnboardingModelCatalog {
     val entries: List<OnboardingModelEntry> = listOf(
         OnboardingModelEntry(
             capability = OnboardingCapability.CHAT,
-            displayName = "SmolLM2 135M Instruct Q4_K_M",
-            description = "Compact English chat model",
-            sourceRepository = "bartowski/SmolLM2-135M-Instruct-GGUF",
-            storageModelId = "caraml/starter-chat",
-            revision = "09816acd5d99df7be770d85ea30822623dab342c",
-            license = "Apache-2.0",
-            supportedLanguages = listOf("English"),
+            displayName = "LFM2.5 350M QAD Q4_0",
+            description = "Multilingual chat · Liquid AI",
+            sourceRepository = "LiquidAI/LFM2.5-350M-GGUF",
+            storageModelId = "caraml/starter-chat-lfm25-350m",
+            revision = "657e078c94084481950a2d555a941481f715536b",
+            license = "LFM Open License v1.0",
+            supportedLanguages = listOf("English", "Arabic", "Chinese", "French", "German", "Japanese", "Korean", "Spanish"),
             runtime = "llama.cpp GGUF",
             minimumRuntimeRevision = "f46bc30cb6a7f68a67e34a00061e20a4ad1eff43",
             artifacts = listOf(
                 OnboardingArtifact(
-                    path = "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+                    path = "LFM2.5-350M-QAD-Q4_0.gguf",
                     role = "model",
-                    sizeBytes = 105_454_432L,
-                    sha256 = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
-                    sourceUrl = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q4_K_M.gguf?download=true",
+                    sizeBytes = 219_312_832L,
+                    sha256 = "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d",
+                    sourceUrl = "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf?download=true",
                     primary = true,
                 ),
             ),
@@ -220,6 +220,30 @@ object OnboardingModelCatalog {
         ),
     )
 
+    // Versions 1 and 2 keep their original owner, display name and transfer identity.
+    internal val legacyChat = OnboardingModelEntry(
+        capability = OnboardingCapability.CHAT,
+        displayName = "SmolLM2 135M Instruct Q4_K_M",
+        description = "Compact English chat model",
+        sourceRepository = "bartowski/SmolLM2-135M-Instruct-GGUF",
+        storageModelId = "caraml/starter-chat",
+        revision = "09816acd5d99df7be770d85ea30822623dab342c",
+        license = "Apache-2.0",
+        supportedLanguages = listOf("English"),
+        runtime = "llama.cpp GGUF",
+        minimumRuntimeRevision = "f46bc30cb6a7f68a67e34a00061e20a4ad1eff43",
+        artifacts = listOf(
+            OnboardingArtifact(
+                path = "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+                role = "model",
+                sizeBytes = 105_454_432L,
+                sha256 = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+                sourceUrl = "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/09816acd5d99df7be770d85ea30822623dab342c/SmolLM2-135M-Instruct-Q4_K_M.gguf?download=true",
+                primary = true,
+            ),
+        ),
+    )
+
     // Existing version 1 batches retain their exact source and private installation directory.
     private val legacyDictation = OnboardingModelEntry(
         capability = OnboardingCapability.DICTATION,
@@ -260,7 +284,9 @@ object OnboardingModelCatalog {
     )
 
     internal fun entryForStorage(modelId: String): OnboardingModelEntry? =
-        entries.find { it.storageModelId == modelId } ?: legacyDictation.takeIf { it.storageModelId == modelId }
+        entries.find { it.storageModelId == modelId }
+            ?: legacyChat.takeIf { it.storageModelId == modelId }
+            ?: legacyDictation.takeIf { it.storageModelId == modelId }
 
     fun entry(capability: OnboardingCapability): OnboardingModelEntry =
         requireNotNull(entries.singleOrNull { it.capability == capability })

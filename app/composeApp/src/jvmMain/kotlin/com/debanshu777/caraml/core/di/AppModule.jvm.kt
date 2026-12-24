@@ -19,13 +19,12 @@ import org.koin.dsl.module
 import com.debanshu777.caraml.core.speech.SpeechService
 import com.debanshu777.caraml.core.speech.UnavailableSpeechService
 import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
-import com.debanshu777.caraml.core.download.OnboardingCapability
 import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
 import com.debanshu777.caraml.core.download.JavaOnboardingArchivePreparer
 
 actual val platformHuggingFaceModule = module {
     single<OnboardingArchivePreparer> { JavaOnboardingArchivePreparer() }
-    single<OnboardingRuntimeSupport> { OnboardingRuntimeSupport { it == OnboardingCapability.CHAT } }
+    single<OnboardingRuntimeSupport> { OnboardingRuntimeSupport { false } }
     single<SpeechService> { UnavailableSpeechService() }
     single<StoragePathProvider> { JvmStoragePathProvider() }
 

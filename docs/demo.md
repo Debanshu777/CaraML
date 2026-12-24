@@ -18,16 +18,9 @@ The recording shows the earlier app layout. In current CaraML builds, search ope
 directly from **Models**, and transfers and installed models live on **Downloads**.
 See [Find and manage models](models.md#find-and-manage-models) for the current flow.
 
-The current onboarding setup is a short three-stage journey. Welcome introduces the
-offline capabilities beside CaraML’s Pal in separate cards and shows the combined
-download size beside **Install models**. Installation has one aggregate byte progress
-bar and separate capability cards with transfer, verification, ready, and recovery
-states. Completion confirms the models are ready and offers **Start chatting**.
-**Maybe later** before installation and **Continue later** during a transfer both leave setup available in Settings. Chat, model selection, and
-Downloads show **SmolLM2 135M Instruct Q4_K_M** instead of the internal
-`caraml/starter-chat` storage name. The composer uses a concise visible label while its
-picker and accessibility label retain the full model name. The published video
-and screenshots predate this setup flow and do not illustrate its current UI.
+Mobile setup starts with **LFM2.5 350M QAD Q4_0**. Tap **Dictation** or **Read aloud** to include either optional model. Both start unchecked. Check the total under **Install models** before downloading. Each row shows its own transfer, verification and recovery status.
+
+**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Use **Settings → Manage onboarding models** to add speech later. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video and screenshots predate this setup flow and do not illustrate its current UI.
 
 ## Transcript
 

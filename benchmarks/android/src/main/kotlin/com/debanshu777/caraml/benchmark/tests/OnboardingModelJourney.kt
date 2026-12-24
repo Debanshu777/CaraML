@@ -29,18 +29,23 @@ class OnboardingModelJourney {
     @Test
     fun offlineWelcome() {
         launch()
-        await(By.res("onboarding-setup-screen"))
+        await(By.text("Set up local AI"))
         await(By.res("onboarding-install").enabled(true))
-        capabilities.forEach { await(By.res("onboarding-row-$it")) }
+        await(By.text("LFM2.5 350M QAD Q4_0"))
         check(!device.hasObject(By.res("onboarding-ready").enabled(true)))
+        await(By.res("onboarding-total-size").text("209.2 MiB download"))
+        await(By.res("onboarding-row-dictation").checked(false)).click()
+        await(By.res("onboarding-total-size").text("308 MiB download"))
+        await(By.res("onboarding-row-read-aloud").checked(false)).click()
+        await(By.res("onboarding-total-size").text("343.8 MiB download"))
         emit("offlineWelcome")
         await(By.res("onboarding-install").enabled(true)).click()
         device.wait(androidx.test.uiautomator.Until.findObject(
             By.res(Pattern.compile(".+:id/permission_allow_button")),
         ), 3_000)?.click()
         waitFor("durable onboarding transfer intent", 25_000) {
-            val row = device.findObject(By.res("onboarding-row-chat"))?.contentDescription.orEmpty()
-            row.takeIf { "waiting for network" in it || "queued" in it }
+            val state = device.findObject(By.res("onboarding-row-state-chat"))?.text
+            state?.takeIf { it == "Waiting for connection" || it == "Queued" }
         }
         emit("offlineQueued")
     }
@@ -50,36 +55,41 @@ class OnboardingModelJourney {
         val started = now()
         launch()
         waitFor("resume setup after process restart", 30_000) {
-            device.findObject(By.res("onboarding-setup-screen"))?.let { return@waitFor it }
+            device.findObject(By.text("Set up local AI"))?.let { return@waitFor it }
             device.findObject(By.res("chat-resume-onboarding-setup"))?.click()
             null
         }
+        // A process stop during transfer can leave a resumable batch.
+        device.findObject(By.text("Resume setup").hasAncestor(By.res("onboarding-install")))?.click()
         waitFor("all onboarding models to become ready", 480_000) {
             device.findObject(By.res("onboarding-action-error"))?.let { error("Onboarding setup: ${it.text}") }
-            val rows = capabilities.mapNotNull { device.findObject(By.res("onboarding-row-$it"))?.contentDescription }
-            check(rows.none { "failed" in it || "repair required" in it }) { "Onboarding installation failed: $rows" }
-            device.findObject(By.res("onboarding-ready").enabled(true))
+            val rows = capabilities.mapNotNull { device.findObject(By.res("onboarding-row-state-$it"))?.text }
+            check(rows.none { it == "Failed" || it == "Repair required" }) { "Onboarding installation failed: $rows" }
+            if (rows.size == capabilities.size && rows.all { it == "Ready" }) {
+                device.findObject(By.res("onboarding-ready").enabled(true))
+            } else null
         }
-        capabilities.forEach { await(By.res("onboarding-row-$it")) }
+        capabilities.forEach { await(By.res("onboarding-row-state-$it").text("Ready")) }
         emit("installed", "onlineResumeToReadyMs" to elapsed(started))
         await(By.res("onboarding-ready").enabled(true)).click()
         emit("chatHandoff", "usedSaferPlan" to awaitComposer())
     }
 
     @Test
-    fun upgradeDictation() {
+    fun upgradeChat() {
         launch()
         awaitComposer()
         await(By.res("chat-resume-onboarding-setup")).click()
-        await(By.res("onboarding-setup-screen"))
-        val rows = capabilities.associateWith { await(By.res("onboarding-row-$it")).contentDescription.orEmpty() }
-        check(rows.getValue("chat").endsWith(": ready"))
-        check(rows.getValue("read-aloud").endsWith(": ready"))
-        check(rows.getValue("dictation").endsWith(": not installed"))
-        emit("beforeDictationUpgrade", "rows" to JSONObject(rows))
+        await(By.text("Set up local AI"))
+        await(By.text("LFM2.5 350M QAD Q4_0"))
+        for (id in listOf("dictation", "read-aloud")) {
+            await(By.res("onboarding-row-state-$id").text("Ready"))
+        }
+        await(By.res("onboarding-total-size").text("209.2 MiB download"))
+        emit("beforeChatUpgrade")
         await(By.res("onboarding-install").enabled(true)).click()
-        await(By.res("onboarding-ready").enabled(true), 120_000)
-        emit("dictationUpgradeReady")
+        await(By.res("onboarding-ready").enabled(true), 480_000)
+        emit("chatUpgradeReady")
     }
 
     @Test

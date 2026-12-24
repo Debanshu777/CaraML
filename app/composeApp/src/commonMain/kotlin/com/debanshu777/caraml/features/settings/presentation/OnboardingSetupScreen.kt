@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -26,12 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -45,6 +49,8 @@ import com.debanshu777.caraml.core.download.OnboardingInstallRepository
 import com.debanshu777.caraml.core.download.OnboardingInstallRow
 import com.debanshu777.caraml.core.download.OnboardingInstallStatus
 import com.debanshu777.caraml.core.download.OnboardingSetupSnapshot
+import com.debanshu777.caraml.core.download.OnboardingModelCatalog
+import com.debanshu777.caraml.core.download.selectedCapabilities
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.components.BrandButton
 import com.debanshu777.caraml.core.ui.components.BrandButtonStyle
@@ -82,10 +88,10 @@ fun OnboardingSetupScreen(
     OnboardingSetupLayout(
         snapshot = snapshot,
         actionError = localActionError ?: snapshot?.actionError,
-        onInstall = {
+        onInstall = { rows ->
             scope.launch {
                 try {
-                    installOrResumeSetup(repository, snapshot?.rows.orEmpty())
+                    installOrResumeSetup(repository, rows)
                     localActionError = null
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -142,24 +148,34 @@ private suspend fun installOrResumeSetup(
             else -> Unit
         }
     }
-    if (hasUninstalled) repository.installMissing()
+    if (hasUninstalled) repository.installMissing(rows.map { it.capability }.toSet())
 }
 
 @Composable
-private fun OnboardingSetupLayout(
+internal fun OnboardingSetupLayout(
     snapshot: OnboardingSetupSnapshot?,
     actionError: String?,
-    onInstall: () -> Unit,
+    onInstall: (List<OnboardingInstallRow>) -> Unit,
     onDefer: () -> Unit,
     onStartChat: () -> Unit,
     onRetry: (OnboardingCapability, OnboardingInstallStatus) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val phase = onboardingSetupPhase(snapshot)
     val rows = snapshot?.rows.orEmpty()
-    val unsupported = rows.any { it.status == OnboardingInstallStatus.NOT_INSTALLED && it.failureMessage != null }
-    val installLabel = onboardingInstallActionLabel(rows)
-    val totalDownloadBytes = rows.sumOf(OnboardingInstallRow::sizeBytes)
+    var choices by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val requested = snapshot?.requested.orEmpty()
+    // A paused transfer still owns the remaining queue. Resume must show its saved choices.
+    val selected = if (requested.isNotEmpty()) requested + OnboardingCapability.CHAT
+        else selectedCapabilities(choices.orEmpty().toSet())
+    val selectedRows = rows.filter { it.capability in selected || it.status.isActive }
+    val phase = when {
+        snapshot == null -> OnboardingSetupPhase.Loading
+        selectedRows.any { it.status.isActive } -> OnboardingSetupPhase.Installing
+        snapshot.chatReady -> OnboardingSetupPhase.Ready
+        else -> OnboardingSetupPhase.Welcome
+    }
+    val installLabel = onboardingInstallActionLabel(selectedRows)
+    val totalDownloadBytes = selectedRows.remainingDownloadBytes()
 
     FrostedPageScaffold(
         kind = AppContentKind.Settings,
@@ -169,9 +185,9 @@ private fun OnboardingSetupLayout(
                 title = "Set up local AI",
                 subtitle = when (phase) {
                     OnboardingSetupPhase.Loading -> "Getting your offline kit ready"
-                    OnboardingSetupPhase.Welcome -> "Three models. One device."
+                    OnboardingSetupPhase.Welcome -> "Chat first. Add speech if you like."
                     OnboardingSetupPhase.Installing -> "Your offline kit is coming together"
-                    OnboardingSetupPhase.Ready -> "Your offline kit is ready"
+                    OnboardingSetupPhase.Ready -> "Chat is ready offline"
                 },
             )
         },
@@ -191,20 +207,6 @@ private fun OnboardingSetupLayout(
                         color = AppTheme.colors.onSurfaceVariant,
                     )
                 }
-            } else if (phase == OnboardingSetupPhase.Ready) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(
-                        horizontal = AppTheme.spacing.spacing16,
-                        vertical = AppTheme.spacing.spacing8,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
-                ) {
-                    BrandButton(
-                        style = BrandButtonStyle.Primary,
-                        onClick = onStartChat,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("onboarding-ready"),
-                    ) { Text("Start chatting") }
-                }
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(
@@ -217,13 +219,13 @@ private fun OnboardingSetupLayout(
                     if (installLabel != null) {
                         BrandButton(
                             style = BrandButtonStyle.Primary,
-                            enabled = snapshot.canInstall && !unsupported,
-                            onClick = onInstall,
+                            enabled = snapshot.canInstall,
+                            onClick = { onInstall(selectedRows) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("onboarding-install"),
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(installLabel)
-                                if (phase == OnboardingSetupPhase.Welcome) {
+                                if (totalDownloadBytes > 0L) {
                                     Text(
                                         "${formatBytes(totalDownloadBytes)} download",
                                         style = AppTheme.typography.labelSmall,
@@ -233,7 +235,13 @@ private fun OnboardingSetupLayout(
                             }
                         }
                     }
-                    if (!snapshot.allReady) {
+                    if (snapshot.chatReady) {
+                        BrandButton(
+                            style = if (installLabel == null) BrandButtonStyle.Primary else BrandButtonStyle.Secondary,
+                            onClick = onStartChat,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("onboarding-ready"),
+                        ) { Text("Start chatting") }
+                    } else {
                         TextButton(onClick = onDefer, modifier = Modifier.testTag("onboarding-continue-later")) {
                             Text(if (phase == OnboardingSetupPhase.Installing) "Continue later" else "Maybe later")
                         }
@@ -251,9 +259,11 @@ private fun OnboardingSetupLayout(
         ) {
             when (phase) {
                 OnboardingSetupPhase.Loading -> Unit
-                OnboardingSetupPhase.Welcome -> WelcomeJourney(rows)
-                OnboardingSetupPhase.Installing -> InstallingJourney(rows)
-                OnboardingSetupPhase.Ready -> ReadyJourney(rows)
+                OnboardingSetupPhase.Welcome -> WelcomeJourney()
+                OnboardingSetupPhase.Installing -> InstallingJourney(
+                    selectedRows.filter { it.capability in requested || it.status.isActive },
+                )
+                OnboardingSetupPhase.Ready -> ReadyJourney()
             }
             actionError?.let { error ->
                 Text(
@@ -263,15 +273,18 @@ private fun OnboardingSetupLayout(
                     modifier = Modifier.testTag("onboarding-action-error"),
                 )
             }
-            if (unsupported) {
-                Text(
-                    "One or more onboarding runtimes are not available in this app build.",
-                    color = AppTheme.colors.error,
-                    style = AppTheme.typography.bodySmall,
-                )
-            }
-            if (phase == OnboardingSetupPhase.Installing) {
-                rows.forEach { row ->
+            rows.forEach { row ->
+                if (row.status == OnboardingInstallStatus.NOT_INSTALLED && row.failureMessage == null) {
+                    CapabilityWelcomeRow(
+                        row = row,
+                        selected = row.capability in selected,
+                        enabled = requested.isEmpty() && phase != OnboardingSetupPhase.Installing,
+                        onToggle = { checked ->
+                            val updated = if (checked) selected + row.capability else selected - row.capability
+                            choices = updated.map { it.id }
+                        },
+                    )
+                } else {
                     CaraMLPane(modifier = Modifier.fillMaxWidth()) {
                         CapabilityProgressRow(row) { onRetry(row.capability, row.status) }
                     }
@@ -283,25 +296,29 @@ private fun OnboardingSetupLayout(
 
 private enum class OnboardingSetupPhase { Loading, Welcome, Installing, Ready }
 
-private fun onboardingSetupPhase(snapshot: OnboardingSetupSnapshot?): OnboardingSetupPhase = when {
-    snapshot == null -> OnboardingSetupPhase.Loading
-    snapshot.allReady -> OnboardingSetupPhase.Ready
-    snapshot.rows.any { row ->
-        row.status != OnboardingInstallStatus.NOT_INSTALLED || row.failureMessage != null
-    } -> OnboardingSetupPhase.Installing
-    else -> OnboardingSetupPhase.Welcome
-}
+private val OnboardingInstallStatus.isActive: Boolean
+    get() = this == OnboardingInstallStatus.QUEUED || this == OnboardingInstallStatus.WAITING_FOR_NETWORK ||
+        this == OnboardingInstallStatus.DOWNLOADING || this == OnboardingInstallStatus.VERIFYING
+
+internal fun List<OnboardingInstallRow>.remainingDownloadBytes(): Long =
+    sumOf { row ->
+        when (row.status) {
+            OnboardingInstallStatus.READY -> 0L
+            OnboardingInstallStatus.REPAIR_REQUIRED -> row.sizeBytes
+            else -> (row.sizeBytes - row.bytesReceived).coerceAtLeast(0L)
+        }
+    }
 
 internal fun onboardingInstallActionLabel(rows: List<OnboardingInstallRow>): String? = when {
     rows.any { it.status == OnboardingInstallStatus.FAILED || it.status == OnboardingInstallStatus.REPAIR_REQUIRED } -> "Retry setup"
     rows.any { it.status == OnboardingInstallStatus.CANCELLED } -> "Resume setup"
-    rows.any { it.status in setOf(OnboardingInstallStatus.QUEUED, OnboardingInstallStatus.WAITING_FOR_NETWORK, OnboardingInstallStatus.DOWNLOADING, OnboardingInstallStatus.VERIFYING) } -> null
+    rows.any { it.status.isActive } -> null
     rows.any { it.status == OnboardingInstallStatus.NOT_INSTALLED && it.failureMessage == null } -> "Install models"
     else -> null
 }
 
 @Composable
-private fun WelcomeJourney(rows: List<OnboardingInstallRow>) {
+private fun WelcomeJourney() {
     CaraMLPane(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing16),
@@ -314,26 +331,33 @@ private fun WelcomeJourney(rows: List<OnboardingInstallRow>) {
                 appearance = BrandPalAppearance.Imagine,
             )
             Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
-                Text("Meet your offline kit", style = AppTheme.typography.brandTitle)
+                Text("Chat on this device", style = AppTheme.typography.brandTitle)
                 Text(
-                    "Download once. Chat, dictate, and listen on this device.",
+                    "Dictation and read aloud are optional. You can add them later in Settings.",
                     style = AppTheme.typography.bodySmall,
                     color = AppTheme.colors.onSurfaceVariant,
                 )
             }
         }
     }
-    rows.forEach { row ->
-        CapabilityWelcomeRow(row)
-    }
 }
 
 @Composable
-private fun CapabilityWelcomeRow(row: OnboardingInstallRow) {
+private fun CapabilityWelcomeRow(
+    row: OnboardingInstallRow,
+    selected: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
     val (label, icon, tint) = capabilityPresentation(row.capability)
-    CaraMLPane(modifier = Modifier.fillMaxWidth().testTag("onboarding-row-${row.capability.id}")) {
+    val optional = row.capability != OnboardingCapability.CHAT
+    val selection = if (optional) {
+        Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
+    } else Modifier.semantics(mergeDescendants = true) {}
+    CaraMLPane(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing12),
+            modifier = Modifier.fillMaxWidth().testTag("onboarding-row-${row.capability.id}")
+                .then(selection).padding(AppTheme.spacing.spacing12),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
         ) {
@@ -341,9 +365,13 @@ private fun CapabilityWelcomeRow(row: OnboardingInstallRow) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2)) {
                 Text(label, style = AppTheme.typography.sectionTitle)
                 Text(row.title, style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
-                Text(row.details, style = AppTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant)
+                Text(
+                    (if (optional) "Optional · " else "") + formatBytes(row.sizeBytes),
+                    style = AppTheme.typography.labelSmall,
+                    color = AppTheme.colors.onSurfaceVariant,
+                )
             }
-            Text(formatBytes(row.sizeBytes), style = AppTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant)
+            if (optional) Checkbox(checked = selected, enabled = enabled, onCheckedChange = null)
         }
     }
 }
@@ -395,7 +423,7 @@ private fun InstallingJourney(rows: List<OnboardingInstallRow>) {
 }
 
 @Composable
-private fun ReadyJourney(rows: List<OnboardingInstallRow>) {
+private fun ReadyJourney() {
     CaraMLPane(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing16),
@@ -409,27 +437,11 @@ private fun ReadyJourney(rows: List<OnboardingInstallRow>) {
             )
             Text("All set. Let’s chat.", style = AppTheme.typography.brandTitle, textAlign = TextAlign.Center)
             Text(
-                "Your chat, dictation, and read-aloud models are ready offline.",
+                "Start chatting now. You can manage speech models in Settings.",
                 style = AppTheme.typography.bodySmall,
                 color = AppTheme.colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-        }
-    }
-    rows.forEach { row ->
-        CaraMLPane(modifier = Modifier.fillMaxWidth().testTag("onboarding-row-${row.capability.id}")) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing12),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
-            ) {
-                CapabilityIcon(capabilityPresentation(row.capability).second, capabilityPresentation(row.capability).third)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2)) {
-                    Text(capabilityPresentation(row.capability).first, style = AppTheme.typography.sectionTitle)
-                    Text(row.title, style = AppTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant)
-                }
-                Text("Ready", style = AppTheme.typography.labelBase, color = AppTheme.brandColors.positiveText(AppTheme.colors.surface.luminance() < .5f))
-            }
         }
     }
 }
@@ -601,7 +613,7 @@ private fun OnboardingSetupProgressPreview() {
 private fun OnboardingSetupReadyPreview() {
     val base = onboardingPreviewSnapshot()
     OnboardingSetupPreview(
-        base.copy(allReady = true, rows = base.rows.map { it.copy(status = OnboardingInstallStatus.READY, bytesReceived = it.sizeBytes) }),
+        base.copy(rows = base.rows.map { it.copy(status = OnboardingInstallStatus.READY, bytesReceived = it.sizeBytes) }),
     )
 }
 
@@ -622,12 +634,13 @@ private fun OnboardingSetupPreview(snapshot: OnboardingSetupSnapshot) {
 private fun onboardingPreviewSnapshot() = OnboardingSetupSnapshot(
     shouldShowWelcome = true,
     setupDeferred = false,
-    allReady = false,
+    requested = emptySet(),
     canInstall = true,
     actionError = null,
-    rows = listOf(
-        OnboardingInstallRow(OnboardingCapability.CHAT, "SmolLM2 135M Instruct Q4_K_M", "Compact English chat model", 105_454_432L, OnboardingInstallStatus.NOT_INSTALLED, 0L, 105_454_432L),
-        OnboardingInstallRow(OnboardingCapability.DICTATION, "Whisper tiny multilingual INT8 ONNX", "Multilingual speech recognition", 103_609_903L, OnboardingInstallStatus.NOT_INSTALLED, 0L, 103_609_903L),
-        OnboardingInstallRow(OnboardingCapability.READ_ALOUD, "KittenTTS Nano v0.8 INT8", "English read-aloud voice", 29_800_000L, OnboardingInstallStatus.NOT_INSTALLED, 0L, 29_800_000L),
-    ),
+    rows = OnboardingModelCatalog.entries.map { entry ->
+        OnboardingInstallRow(
+            entry.capability, entry.displayName, entry.description, entry.downloadBytes,
+            OnboardingInstallStatus.NOT_INSTALLED, 0L, entry.downloadBytes,
+        )
+    },
 )

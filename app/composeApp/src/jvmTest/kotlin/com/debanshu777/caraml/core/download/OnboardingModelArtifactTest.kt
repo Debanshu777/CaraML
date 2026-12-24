@@ -49,6 +49,23 @@ class OnboardingModelArtifactTest {
     }
 
     @Test
+    fun v3ChatDoesNotReplaceOrAliasTheSmolLm2Transfer() {
+        val current = OnboardingModelCatalog.entry(OnboardingCapability.CHAT)
+        val legacy = OnboardingModelCatalog.legacyChat
+        assertEquals(3, OnboardingModelCatalog.VERSION)
+        assertEquals("caraml/starter-chat", legacy.storageModelId)
+        assertTrue(current.storageModelId != legacy.storageModelId)
+        assertEquals("LFM2.5-350M-QAD-Q4_0.gguf", current.primaryArtifact.path)
+        assertEquals("LiquidAI", current.metadata(current.primaryArtifact).author)
+        assertEquals("HuggingFaceTB", legacy.metadata(legacy.primaryArtifact).author)
+        assertEquals(legacy.primaryArtifact.sourceUrl, OnboardingModelCatalog.sourceUrl(legacy.metadata(legacy.primaryArtifact).artifact))
+        assertNull(OnboardingModelCatalog.sourceUrl(identity(
+            current.storageModelId, legacy.revision, legacy.primaryArtifact.path,
+            legacy.primaryArtifact.sha256, legacy.primaryArtifact.sizeBytes,
+        )))
+    }
+
+    @Test
     fun kittenArchiveAndLexiconShareOnePublishedGeneration() {
         val voice = OnboardingModelCatalog.entry(OnboardingCapability.READ_ALOUD)
         val metadata = voice.artifacts.map(voice::metadata)

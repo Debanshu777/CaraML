@@ -1,0 +1,2846 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-24",
+  "device": "Pixel 9",
+  "android": 17,
+  "revision": "e812255d9f19e8ce35c248910db9a696eae49cfd",
+  "harness": "OnnxGgufBenchmark in a separate debug package without INTERNET permission. Class renamed StudyBenchmark and model root changed to private files/benchmarks. Foreground over USB. One process per prompt with one unscored warm-up, then one measured response or three for speed.",
+  "apkBytes": 187037719,
+  "apkSha256": "1ffc9eed25680fa7a7f6e67c9116f3f6181cd1effc0e435a322431f48a3a06c3",
+  "engine": "llama.cpp",
+  "threads": 4,
+  "batchThreads": 4,
+  "gpuLayers": 0,
+  "context": 2048,
+  "batch": 256,
+  "microbatch": 64,
+  "temperature": 0,
+  "systemPrompt": "You are a helpful assistant.",
+  "maxTokens": 48,
+  "speedMaxTokens": 96,
+  "speechDownloadBytes": 141136366,
+  "additionalExtractedVoiceBytes": 33954515,
+  "scoring": "Compare whole trimmed replies. Ignore case except where uppercase is requested (ground, format). Keep punctuation. Null targets are not scored. No partial credit. Empty outputs after retry count as failures. Exclude retries from load medians.",
+  "summaryMethod": "Load is the median of 14 separate engine and model initializations. Where available, remaining timing and memory statistics use six measured speed samples across two invocations, with the second pass in reverse model order. Null timing and memory values indicate that no speed samples were produced. The first speed pass follows the models array. Gemma testing resumed after Qwen following blank replies. Another benchmark on this phone may have affected the first three files in the initial pass. No battery consumption measurements. Timing starts before clearing context and processing the prompts. Decode excludes the first token. PSS is sampled app memory every 100 ms. Thermal status codes are from Android PowerManager.",
+  "tasks": [
+    {
+      "id": "sum",
+      "prompt": "Reply with just the number. What is two plus three?",
+      "expected": "5"
+    },
+    {
+      "id": "last",
+      "prompt": "Return only the last word of this sentence: The cat sat on the mat",
+      "expected": "mat"
+    },
+    {
+      "id": "fact",
+      "prompt": "Which planet is known as the Red Planet? Reply with the planet name only.",
+      "expected": "Mars"
+    },
+    {
+      "id": "extract",
+      "prompt": "Note: Meet Sam at noon in Lisbon on Friday. Return only the city name.",
+      "expected": "Lisbon"
+    },
+    {
+      "id": "logic",
+      "prompt": "A box has 9 pens. I remove 4 and add 2. How many are left? Reply with just the number.",
+      "expected": "7"
+    },
+    {
+      "id": "translate",
+      "prompt": "Translate the English word water into Spanish. Output only the translated word.",
+      "expected": "agua"
+    },
+    {
+      "id": "classify",
+      "prompt": "Classify as positive or negative. Output only the label. Review: The charger broke after an hour.",
+      "expected": "negative"
+    },
+    {
+      "id": "order",
+      "prompt": "Which is the earliest time: 16:30, 09:45 or 12:15? Return only HH:MM.",
+      "expected": "09:45"
+    },
+    {
+      "id": "ground",
+      "prompt": "According to this note, what is the ticket price? If the note omits it, reply only UNKNOWN. Note: The museum opens at 10 am.",
+      "expected": "UNKNOWN"
+    },
+    {
+      "id": "format",
+      "prompt": "Return just the initials, in capitals with no spaces, for Ada Lovelace.",
+      "expected": "AL"
+    },
+    {
+      "id": "moon",
+      "prompt": "Give one short fact about the moon.",
+      "expected": null
+    },
+    {
+      "id": "rewrite",
+      "prompt": "Rewrite as a polite one-sentence request without adding details: Send me the report by Friday.",
+      "expected": null
+    },
+    {
+      "id": "speed",
+      "prompt": "Explain how rain forms in simple language. Write a detailed answer of at least 100 words.",
+      "expected": null
+    }
+  ],
+  "models": [
+    {
+      "repository": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "revision": "09816acd5d99df7be770d85ea30822623dab342c",
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "bytes": 105454432,
+      "packBytesIfSubstituted": 246590798,
+      "summary": {
+        "matches": 1,
+        "medianLoadMs": 614.1,
+        "medianFirstTokenMs": 309.3,
+        "medianDecodeTokensPerSecond": 83.3,
+        "medianElapsedMs": 1581.7,
+        "maxSampledPssMiB": 382.8
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 562.621,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Two plus three is equal to four.",
+              "tokens": 8,
+              "firstTokenMs": 244.836,
+              "elapsedMs": 340.326,
+              "decodeTokensPerSecond": 111.109,
+              "peakPssBytes": 402873344,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 599.198,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The cat sat on the mat",
+              "tokens": 6,
+              "firstTokenMs": 241.333,
+              "elapsedMs": 316.058,
+              "decodeTokensPerSecond": 110.709,
+              "peakPssBytes": 403033088,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 603.783,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The Red Planet is known as Mars.",
+              "tokens": 8,
+              "firstTokenMs": 279.698,
+              "elapsedMs": 375.482,
+              "decodeTokensPerSecond": 108.583,
+              "peakPssBytes": 402973696,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 567.047,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Açúbal, a traditional dish in Portugal.",
+              "tokens": 11,
+              "firstTokenMs": 685.263,
+              "elapsedMs": 807.703,
+              "decodeTokensPerSecond": 110.359,
+              "peakPssBytes": 402916352,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 599.013,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "You are given a box with 9 pens. You remove 4 and add 2, resulting in 3 more pens than you initially had.\n\nSo the total number of pens left is 9 + 3 = 1",
+              "tokens": 48,
+              "firstTokenMs": 305.349,
+              "elapsedMs": 802.197,
+              "decodeTokensPerSecond": 95.653,
+              "peakPssBytes": 403786752,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 625.395,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "El gran cuidado es de verificar el valor del gran cuerpo.",
+              "tokens": 18,
+              "firstTokenMs": 253.84,
+              "elapsedMs": 452.779,
+              "decodeTokensPerSecond": 108.223,
+              "peakPssBytes": 401349632,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 717.356,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Negative",
+              "tokens": 1,
+              "firstTokenMs": 958.013,
+              "elapsedMs": 1058.295,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 401583104,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 613.073,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "To determine which time is the earliest, we need to calculate the difference between each hour.\n\n- 16:30 (HH:MM) - 09:45 (AM): 2 hours\n-",
+              "tokens": 48,
+              "firstTokenMs": 331.319,
+              "elapsedMs": 777.884,
+              "decodeTokensPerSecond": 107.145,
+              "peakPssBytes": 402105344,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 615.139,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The ticket price is unknown.",
+              "tokens": 6,
+              "firstTokenMs": 300.466,
+              "elapsedMs": 429.427,
+              "decodeTokensPerSecond": 106.856,
+              "peakPssBytes": 401937408,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 628.202,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Ada Lovelace was born on August 18, 1815.",
+              "tokens": 19,
+              "firstTokenMs": 244.604,
+              "elapsedMs": 465.002,
+              "decodeTokensPerSecond": 103.391,
+              "peakPssBytes": 401496064,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 641.813,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is the only natural satellite in our solar system that orbits around Earth. It was discovered by Italian astronomer Galileo Galilei on March 31, 1610.",
+              "tokens": 37,
+              "firstTokenMs": 194.39,
+              "elapsedMs": 576.515,
+              "decodeTokensPerSecond": 103.778,
+              "peakPssBytes": 401264640,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 642.389,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Rewrite as follows:\nI would like to receive the report by Friday.",
+              "tokens": 17,
+              "firstTokenMs": 281.352,
+              "elapsedMs": 473.635,
+              "decodeTokensPerSecond": 106.744,
+              "peakPssBytes": 401436672,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 605.043,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 286.419,
+              "elapsedMs": 1190.553,
+              "decodeTokensPerSecond": 105.981,
+              "peakPssBytes": 401441792,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 270.462,
+              "elapsedMs": 1177.616,
+              "decodeTokensPerSecond": 105.876,
+              "peakPssBytes": 398275584,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 268.881,
+              "elapsedMs": 1174.422,
+              "decodeTokensPerSecond": 105.927,
+              "peakPssBytes": 398418944,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 1145.311,
+          "startBatteryC": 40.9,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 580.251,
+              "elapsedMs": 3675.271,
+              "decodeTokensPerSecond": 31.18,
+              "peakPssBytes": 396444672,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 661.418,
+              "elapsedMs": 4135.243,
+              "decodeTokensPerSecond": 27.575,
+              "peakPssBytes": 394859520,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from the atmosphere reaches the Earth's surface. It occurs in several stages:\n\n1. **Evaporation**: Water from oceans, lakes, rivers, and other bodies of water turns into vapor due to heat from the sun. This process is called evaporation.\n\n2. **Condensation**: As the water vapor rises, it cools and condenses onto tiny particles in the air. The condensation occurs when these particles become too heavy for the liquid to remain suspended",
+              "tokens": 96,
+              "firstTokenMs": 332.277,
+              "elapsedMs": 1972.776,
+              "decodeTokensPerSecond": 60.697,
+              "peakPssBytes": 394892288,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "LiquidAI/LFM2.5-350M-GGUF",
+      "revision": "657e078c94084481950a2d555a941481f715536b",
+      "file": "LFM2.5-350M-QAD-Q4_0.gguf",
+      "sha256": "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d",
+      "bytes": 219312832,
+      "packBytesIfSubstituted": 360449198,
+      "summary": {
+        "matches": 6,
+        "medianLoadMs": 623.8,
+        "medianFirstTokenMs": 214.4,
+        "medianDecodeTokensPerSecond": 51.2,
+        "medianElapsedMs": 2281.1,
+        "maxSampledPssMiB": 635.8
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 653.602,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "5",
+              "tokens": 1,
+              "firstTokenMs": 161.293,
+              "elapsedMs": 193.001,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 665711616,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 618.529,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The",
+              "tokens": 1,
+              "firstTokenMs": 175.466,
+              "elapsedMs": 207.119,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 665752576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 662.25,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Mars",
+              "tokens": 1,
+              "firstTokenMs": 201.153,
+              "elapsedMs": 264.431,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 666094592,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 588.647,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Lisbon",
+              "tokens": 3,
+              "firstTokenMs": 201.861,
+              "elapsedMs": 278.331,
+              "decodeTokensPerSecond": 68.224,
+              "peakPssBytes": 666042368,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 601.313,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "6",
+              "tokens": 1,
+              "firstTokenMs": 202.949,
+              "elapsedMs": 289.264,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 666785792,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 640.489,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "agua",
+              "tokens": 1,
+              "firstTokenMs": 202.398,
+              "elapsedMs": 263.776,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 666037248,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 583.058,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "negative",
+              "tokens": 1,
+              "firstTokenMs": 215.882,
+              "elapsedMs": 290.764,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 666556416,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 654.096,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "12:15",
+              "tokens": 3,
+              "firstTokenMs": 219.252,
+              "elapsedMs": 296.786,
+              "decodeTokensPerSecond": 67.37,
+              "peakPssBytes": 666758144,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 644.621,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "UNKNOWN",
+              "tokens": 3,
+              "firstTokenMs": 223.138,
+              "elapsedMs": 287.444,
+              "decodeTokensPerSecond": 68.697,
+              "peakPssBytes": 667335680,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 605.943,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "ADAM",
+              "tokens": 2,
+              "firstTokenMs": 200.357,
+              "elapsedMs": 300.97,
+              "decodeTokensPerSecond": 67.239,
+              "peakPssBytes": 666050560,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 541.889,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is made of rock and has a thin atmosphere.",
+              "tokens": 12,
+              "firstTokenMs": 159.537,
+              "elapsedMs": 354.292,
+              "decodeTokensPerSecond": 67.551,
+              "peakPssBytes": 665474048,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 629.013,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Could you please send the report by Friday?",
+              "tokens": 9,
+              "firstTokenMs": 202.779,
+              "elapsedMs": 354.503,
+              "decodeTokensPerSecond": 66.765,
+              "peakPssBytes": 666284032,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 598.175,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 121.755,
+              "elapsedMs": 1558.022,
+              "decodeTokensPerSecond": 66.419,
+              "peakPssBytes": 666728448,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 204.762,
+              "elapsedMs": 1669.945,
+              "decodeTokensPerSecond": 65.077,
+              "peakPssBytes": 659847168,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 197.826,
+              "elapsedMs": 1658.228,
+              "decodeTokensPerSecond": 65.811,
+              "peakPssBytes": 659884032,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 665.327,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 248.038,
+              "elapsedMs": 2892.3,
+              "decodeTokensPerSecond": 37.387,
+              "peakPssBytes": 662398976,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 223.966,
+              "elapsedMs": 3045.494,
+              "decodeTokensPerSecond": 33.973,
+              "peakPssBytes": 655509504,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when the sun heats the Earth's surface, creating water vapor through a process called evaporation. This warm air rises into cooler upper layers of the atmosphere, where it cools down due to differences in temperature and pressure. As the air cools, its capacity to hold moisture decreases, causing water vapor to condense—transforming back into liquid droplets on surfaces like clouds or oceans. These droplets cluster together, forming visible rain or snow.  \n\nThe formation of",
+              "tokens": 96,
+              "firstTokenMs": 500.561,
+              "elapsedMs": 8190.112,
+              "decodeTokensPerSecond": 12.6,
+              "peakPssBytes": 655591424,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "bartowski/SmolLM2-360M-Instruct-GGUF",
+      "revision": "7be6f65f1db715fe5dc5a4634c0d459b4eed42ec",
+      "file": "SmolLM2-360M-Instruct-Q4_0.gguf",
+      "sha256": "c3608933eb6e5763b87f769bda40c204dc158333668c7af214644fe39da58627",
+      "bytes": 229733280,
+      "packBytesIfSubstituted": 370869646,
+      "summary": {
+        "matches": 1,
+        "medianLoadMs": 992.7,
+        "medianFirstTokenMs": 266.4,
+        "medianDecodeTokensPerSecond": 52.7,
+        "medianElapsedMs": 2083.8,
+        "maxSampledPssMiB": 699.6
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 945.127,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "2+3=5",
+              "tokens": 5,
+              "firstTokenMs": 605.888,
+              "elapsedMs": 1113.332,
+              "decodeTokensPerSecond": 12.769,
+              "peakPssBytes": 733279232,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 1031.334,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The cat sat on the mat",
+              "tokens": 6,
+              "firstTokenMs": 230.381,
+              "elapsedMs": 357.803,
+              "decodeTokensPerSecond": 59.66,
+              "peakPssBytes": 733284352,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 999.384,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Mars",
+              "tokens": 1,
+              "firstTokenMs": 225.336,
+              "elapsedMs": 288.136,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 733629440,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 1014.705,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Sam returns to Lisbon on Friday.",
+              "tokens": 7,
+              "firstTokenMs": 237.442,
+              "elapsedMs": 378.053,
+              "decodeTokensPerSecond": 60.92,
+              "peakPssBytes": 733509632,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 986.112,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "1",
+              "tokens": 1,
+              "firstTokenMs": 265.8,
+              "elapsedMs": 309.322,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 733815808,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 1037.232,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "\"Aqua\" in Spanish.",
+              "tokens": 7,
+              "firstTokenMs": 213.826,
+              "elapsedMs": 356.56,
+              "decodeTokensPerSecond": 60.899,
+              "peakPssBytes": 733148160,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 956.275,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The charger broke after an hour.",
+              "tokens": 7,
+              "firstTokenMs": 236.066,
+              "elapsedMs": 382.021,
+              "decodeTokensPerSecond": 60.862,
+              "peakPssBytes": 733720576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 969.588,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The earliest time is 09:45.",
+              "tokens": 11,
+              "firstTokenMs": 264.811,
+              "elapsedMs": 497.907,
+              "decodeTokensPerSecond": 60.279,
+              "peakPssBytes": 734370816,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 1008.254,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The ticket price for the museum is $10.",
+              "tokens": 11,
+              "firstTokenMs": 266.865,
+              "elapsedMs": 497.11,
+              "decodeTokensPerSecond": 60.016,
+              "peakPssBytes": 734190592,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 1007.253,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Ada Lovelace",
+              "tokens": 5,
+              "firstTokenMs": 236.822,
+              "elapsedMs": 357.818,
+              "decodeTokensPerSecond": 59.312,
+              "peakPssBytes": 733162496,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 974.876,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is the fifth-largest natural satellite in our solar system, with a diameter of approximately 2,159 miles (3,475 kilometers).",
+              "tokens": 34,
+              "firstTokenMs": 140.611,
+              "elapsedMs": 776.719,
+              "decodeTokensPerSecond": 59.373,
+              "peakPssBytes": 732962816,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 940.576,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Please send the report to me by Friday.",
+              "tokens": 9,
+              "firstTokenMs": 242.933,
+              "elapsedMs": 485.917,
+              "decodeTokensPerSecond": 47.482,
+              "peakPssBytes": 733274112,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 937.001,
+          "startBatteryC": 38.9,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 246.64,
+              "elapsedMs": 1924.678,
+              "decodeTokensPerSecond": 56.906,
+              "peakPssBytes": 733601792,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 254.404,
+              "elapsedMs": 1931.86,
+              "decodeTokensPerSecond": 56.905,
+              "peakPssBytes": 731291648,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 242.507,
+              "elapsedMs": 1928.743,
+              "decodeTokensPerSecond": 56.612,
+              "peakPssBytes": 731328512,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 1172.373,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 909.344,
+              "elapsedMs": 10058.651,
+              "decodeTokensPerSecond": 10.632,
+              "peakPssBytes": 729962496,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 662.806,
+              "elapsedMs": 4965.603,
+              "decodeTokensPerSecond": 22.172,
+              "peakPssBytes": 727506944,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that occurs when the Earth's atmosphere meets the ground. It forms through a process called condensation, which involves water vapor in the air condensing into droplets of liquid water. This happens when warm air near the surface rises and cools as it reaches higher altitudes. As the air cools, its water content decreases until it becomes too cold to hold any more moisture. At this point, the water vapor molecules come together and form tiny droplets, which then combine with other",
+              "tokens": 96,
+              "firstTokenMs": 278.311,
+              "elapsedMs": 2235.75,
+              "decodeTokensPerSecond": 48.76,
+              "peakPssBytes": 725455872,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "revision": "09816acd5d99df7be770d85ea30822623dab342c",
+      "file": "SmolLM2-135M-Instruct-Q8_0.gguf",
+      "sha256": "5a1395716f7913741cc51d98581b9b1228d80987a9f7d3664106742eb06bba83",
+      "bytes": 144811360,
+      "packBytesIfSubstituted": 285947726,
+      "summary": {
+        "matches": 0,
+        "medianLoadMs": 1616.7,
+        "medianFirstTokenMs": 146.0,
+        "medianDecodeTokensPerSecond": 73.0,
+        "medianElapsedMs": 1650.5,
+        "maxSampledPssMiB": 503.9
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 1715.493,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Two plus three is 5.",
+              "tokens": 7,
+              "firstTokenMs": 121.515,
+              "elapsedMs": 212.436,
+              "decodeTokensPerSecond": 101.109,
+              "peakPssBytes": 528165888,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 1666.415,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The cat sat on the mat",
+              "tokens": 6,
+              "firstTokenMs": 125.447,
+              "elapsedMs": 252.62,
+              "decodeTokensPerSecond": 102.441,
+              "peakPssBytes": 528560128,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 1682.704,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The Red Planet is known as Mars.",
+              "tokens": 8,
+              "firstTokenMs": 140.92,
+              "elapsedMs": 266.825,
+              "decodeTokensPerSecond": 100.553,
+              "peakPssBytes": 528531456,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 1602.037,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Ao dia de um dia, ao dia de um dia.\n\nHere's the corrected text:\n\nNote: Meet Sam at noon in Lisbon on Friday. Return only the city name.",
+              "tokens": 41,
+              "firstTokenMs": 132.312,
+              "elapsedMs": 560.581,
+              "decodeTokensPerSecond": 100.61,
+              "peakPssBytes": 528294912,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 1592.51,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "To solve this problem, let's break it down step by step. We know that the total number of pens in the box is 9 and we have removed 4 from it.\n\nWe can start by subtracting 4 from the",
+              "tokens": 48,
+              "firstTokenMs": 159.744,
+              "elapsedMs": 685.555,
+              "decodeTokensPerSecond": 100.667,
+              "peakPssBytes": 528940032,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 1588.492,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Water, as a fluid substance composed of water molecules (H2O), is the primary medium through which life exists on Earth.",
+              "tokens": 26,
+              "firstTokenMs": 117.501,
+              "elapsedMs": 395.075,
+              "decodeTokensPerSecond": 101.257,
+              "peakPssBytes": 528407552,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 1663.004,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The charger broke after an hour.",
+              "tokens": 7,
+              "firstTokenMs": 118.112,
+              "elapsedMs": 207.927,
+              "decodeTokensPerSecond": 102.095,
+              "peakPssBytes": 528330752,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 1592.132,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The earliest time is 16:30. The earliest time in the past is 12:15, but it's not a specific date or time that we can pinpoint with certainty. It's more accurate to say that",
+              "tokens": 48,
+              "firstTokenMs": 157.6,
+              "elapsedMs": 680.771,
+              "decodeTokensPerSecond": 100.875,
+              "peakPssBytes": 528909312,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 1457.667,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The ticket price is unknown.",
+              "tokens": 6,
+              "firstTokenMs": 136.421,
+              "elapsedMs": 218.966,
+              "decodeTokensPerSecond": 99.721,
+              "peakPssBytes": 529083392,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 1570.6,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Ada Lovelace.",
+              "tokens": 6,
+              "firstTokenMs": 126.132,
+              "elapsedMs": 206.861,
+              "decodeTokensPerSecond": 101.511,
+              "peakPssBytes": 528489472,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 1427.81,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is the only natural satellite in our solar system, and it orbits around Earth. The moon's surface is composed of rocks and soil that are mixed with a mixture of rock fragments from asteroids and comets. The moon has no atmosphere to",
+              "tokens": 48,
+              "firstTokenMs": 125.381,
+              "elapsedMs": 610.312,
+              "decodeTokensPerSecond": 98.59,
+              "peakPssBytes": 528435200,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 1666.257,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Rewrite as: Send me the report by Friday.",
+              "tokens": 12,
+              "firstTokenMs": 118.467,
+              "elapsedMs": 273.98,
+              "decodeTokensPerSecond": 100.403,
+              "peakPssBytes": 528580608,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 1631.319,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 95.491,
+              "elapsedMs": 1063.723,
+              "decodeTokensPerSecond": 98.983,
+              "peakPssBytes": 528407552,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 140.238,
+              "elapsedMs": 1144.662,
+              "decodeTokensPerSecond": 99.29,
+              "peakPssBytes": 526220288,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 93.543,
+              "elapsedMs": 1077.34,
+              "decodeTokensPerSecond": 97.368,
+              "peakPssBytes": 526248960,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 2775.073,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 199.818,
+              "elapsedMs": 2315.997,
+              "decodeTokensPerSecond": 47.513,
+              "peakPssBytes": 525028352,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 218.863,
+              "elapsedMs": 2205.065,
+              "decodeTokensPerSecond": 48.639,
+              "peakPssBytes": 522558464,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when water from rivers, lakes, or oceans flows over the surface of land and collects in bodies of water like ponds, streams, or oceans. This process is called infiltration. The water then seeps into the ground through plants roots, where it can seep up through cracks and crevices in the soil.\n\nAs the water moves deeper into the soil, it becomes saturated with water. When this happens, the water pressure increases, causing the water to flow over the surface",
+              "tokens": 96,
+              "firstTokenMs": 151.77,
+              "elapsedMs": 2156.304,
+              "decodeTokensPerSecond": 47.752,
+              "peakPssBytes": 522595328,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "file": "qwen2.5-0.5b-instruct-q4_0.gguf",
+      "sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+      "bytes": 428730208,
+      "packBytesIfSubstituted": 569866574,
+      "summary": {
+        "matches": 6,
+        "medianLoadMs": 2399.5,
+        "medianFirstTokenMs": 286.3,
+        "medianDecodeTokensPerSecond": 35.5,
+        "medianElapsedMs": 3119.3,
+        "maxSampledPssMiB": 830.5
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 2449.55,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "5",
+              "tokens": 1,
+              "firstTokenMs": 219.469,
+              "elapsedMs": 300.011,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 870020096,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 2471.348,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The",
+              "tokens": 1,
+              "firstTokenMs": 257.803,
+              "elapsedMs": 320.343,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 870380544,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 2367.659,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Mars",
+              "tokens": 2,
+              "firstTokenMs": 249.049,
+              "elapsedMs": 354.035,
+              "decodeTokensPerSecond": 44.745,
+              "peakPssBytes": 870326272,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 2442.558,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Lisbon",
+              "tokens": 3,
+              "firstTokenMs": 244.133,
+              "elapsedMs": 356.455,
+              "decodeTokensPerSecond": 44.639,
+              "peakPssBytes": 870318080,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 2466.12,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "5",
+              "tokens": 1,
+              "firstTokenMs": 264.111,
+              "elapsedMs": 329.401,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 870858752,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 2387.795,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Humedo",
+              "tokens": 3,
+              "firstTokenMs": 241.235,
+              "elapsedMs": 351.207,
+              "decodeTokensPerSecond": 44.86,
+              "peakPssBytes": 870103040,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 2171.764,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Negative",
+              "tokens": 1,
+              "firstTokenMs": 658.896,
+              "elapsedMs": 840.843,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 870811648,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 2271.692,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "09:45",
+              "tokens": 5,
+              "firstTokenMs": 299.714,
+              "elapsedMs": 458.691,
+              "decodeTokensPerSecond": 44.673,
+              "peakPssBytes": 871194624,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 2264.951,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "UNKNOWN",
+              "tokens": 1,
+              "firstTokenMs": 286.325,
+              "elapsedMs": 355.505,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 871576576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 2428.022,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "ALVOLETE",
+              "tokens": 3,
+              "firstTokenMs": 254.688,
+              "elapsedMs": 363.7,
+              "decodeTokensPerSecond": 45.046,
+              "peakPssBytes": 870296576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 2411.177,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is a natural satellite of the Earth, approximately 384,400 kilometers in diameter.",
+              "tokens": 23,
+              "firstTokenMs": 217.771,
+              "elapsedMs": 790.717,
+              "decodeTokensPerSecond": 44.53,
+              "peakPssBytes": 869493760,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 2175.887,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Please send me the report by Friday.",
+              "tokens": 8,
+              "firstTokenMs": 253.457,
+              "elapsedMs": 546.589,
+              "decodeTokensPerSecond": 44.473,
+              "peakPssBytes": 870479872,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 2385.079,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 264.114,
+              "elapsedMs": 2491.812,
+              "decodeTokensPerSecond": 43.102,
+              "peakPssBytes": 870791168,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 255.996,
+              "elapsedMs": 2504.381,
+              "decodeTokensPerSecond": 42.597,
+              "peakPssBytes": 870684672,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 252.086,
+              "elapsedMs": 2487.052,
+              "decodeTokensPerSecond": 43.212,
+              "peakPssBytes": 870676480,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 3487.761,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 373.084,
+              "elapsedMs": 3806.665,
+              "decodeTokensPerSecond": 28.465,
+              "peakPssBytes": 866936832,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 396.001,
+              "elapsedMs": 4151.975,
+              "decodeTokensPerSecond": 25.677,
+              "peakPssBytes": 866813952,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is formed when water vapor in the atmosphere condenses around tiny particles of dust, pollen, or other solid objects. This process is called precipitation and occurs when the temperature drops below freezing, causing water to turn into liquid droplets.\nWhen this happens, the water droplets are attracted to the surface of the ground, forming a layer of water on the ground. As more water evaporates from the ground, it forms clouds. When these clouds become heavy enough, they release their",
+              "tokens": 96,
+              "firstTokenMs": 308.445,
+              "elapsedMs": 3734.314,
+              "decodeTokensPerSecond": 27.897,
+              "peakPssBytes": 866867200,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "bartowski/google_gemma-3-270m-it-GGUF",
+      "revision": "d127a4e2c6ed47fdf409a956867b604c040432f9",
+      "file": "google_gemma-3-270m-it-Q4_K_M.gguf",
+      "sha256": "c866c9f113f2e9aa2225c5997ede437392b8fa844ba5db9e4c77e315ffe20800",
+      "bytes": 253115168,
+      "packBytesIfSubstituted": 394251534,
+      "summary": {
+        "matches": 2,
+        "medianLoadMs": 2751.9,
+        "medianFirstTokenMs": 246.9,
+        "medianDecodeTokensPerSecond": 50.0,
+        "medianElapsedMs": 2223.8,
+        "maxSampledPssMiB": 674.5
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 2753.104,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "2\n",
+              "tokens": 2,
+              "firstTokenMs": 232.102,
+              "elapsedMs": 306.621,
+              "decodeTokensPerSecond": 59.474,
+              "peakPssBytes": 706819072,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 2587.988,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The cat sat on the mat\n",
+              "tokens": 7,
+              "firstTokenMs": 229.03,
+              "elapsedMs": 366.382,
+              "decodeTokensPerSecond": 58.927,
+              "peakPssBytes": 706723840,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 2565.636,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Mars\n",
+              "tokens": 2,
+              "firstTokenMs": 230.481,
+              "elapsedMs": 307.974,
+              "decodeTokensPerSecond": 58.603,
+              "peakPssBytes": 706804736,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 2765.692,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Okay, I understand.\n",
+              "tokens": 6,
+              "firstTokenMs": 190.983,
+              "elapsedMs": 312.24,
+              "decodeTokensPerSecond": 59.3,
+              "peakPssBytes": 706873344,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 2827.542,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "There are still 9 pens.\n",
+              "tokens": 8,
+              "firstTokenMs": 272.731,
+              "elapsedMs": 490.342,
+              "decodeTokensPerSecond": 49.633,
+              "peakPssBytes": 706907136,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 2542.988,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Water\n",
+              "tokens": 2,
+              "firstTokenMs": 217.273,
+              "elapsedMs": 307.551,
+              "decodeTokensPerSecond": 39.868,
+              "peakPssBytes": 706782208,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 2619.492,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Negative\n",
+              "tokens": 2,
+              "firstTokenMs": 257.303,
+              "elapsedMs": 333.076,
+              "decodeTokensPerSecond": 57.78,
+              "peakPssBytes": 706769920,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 2835.098,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "16:30\n",
+              "tokens": 6,
+              "firstTokenMs": 276.372,
+              "elapsedMs": 448.065,
+              "decodeTokensPerSecond": 58.606,
+              "peakPssBytes": 707078144,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 2788.413,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 2561.416,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "format",
+          "loadMs": 2540.399,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 2548.792,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "moon",
+          "loadMs": 2750.605,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "One short fact about the moon is that it's a very, very large object.\n",
+              "tokens": 19,
+              "firstTokenMs": 228.386,
+              "elapsedMs": 577.62,
+              "decodeTokensPerSecond": 58.429,
+              "peakPssBytes": 706605056,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 2865.401,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "I request a report by Friday.\n",
+              "tokens": 8,
+              "firstTokenMs": 272.795,
+              "elapsedMs": 470.944,
+              "decodeTokensPerSecond": 54.044,
+              "peakPssBytes": 706747392,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 2599.062,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 244.903,
+              "elapsedMs": 1870.779,
+              "decodeTokensPerSecond": 58.844,
+              "peakPssBytes": 706714624,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 248.99,
+              "elapsedMs": 1865.929,
+              "decodeTokensPerSecond": 59.172,
+              "peakPssBytes": 706874368,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 285.095,
+              "elapsedMs": 2177.827,
+              "decodeTokensPerSecond": 52.205,
+              "peakPssBytes": 706927616,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 2970.561,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 388.792,
+              "elapsedMs": 2606.488,
+              "decodeTokensPerSecond": 44.596,
+              "peakPssBytes": 707300352,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 225.886,
+              "elapsedMs": 2269.819,
+              "decodeTokensPerSecond": 47.834,
+              "peakPssBytes": 703328256,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain is a natural phenomenon that forms when water falls from the sky. It's caused by atmospheric pressure changes, which are usually due to temperature differences and humidity levels. When water molecules get too close to each other, they become stuck together. This creates a pressure difference, causing the water to fall down in a regular pattern.\n\nThe way rain forms depends on the type of water and the conditions. Some types of rain include heavy rainfall, which is caused by high humidity and",
+              "tokens": 96,
+              "firstTokenMs": 235.942,
+              "elapsedMs": 2312.821,
+              "decodeTokensPerSecond": 46.044,
+              "peakPssBytes": 703365120,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "mradermacher/LFM2.5-350M-i1-GGUF",
+      "revision": "3d5f8efdcd4bf36dd08689f3cfc9f47c40fdb78f",
+      "file": "LFM2.5-350M.i1-IQ1_S.gguf",
+      "sha256": "a85f8b95bb512b21f24a8bef05272f82310576f0abd122bfea9a685dc545aed3",
+      "bytes": 106965408,
+      "packBytesIfSubstituted": 248101774,
+      "summary": {
+        "matches": 0,
+        "medianLoadMs": 394.4,
+        "medianFirstTokenMs": null,
+        "medianDecodeTokensPerSecond": null,
+        "medianElapsedMs": null,
+        "maxSampledPssMiB": null
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 373.294,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "\nLk,\n\n",
+              "tokens": 5,
+              "firstTokenMs": 561.687,
+              "elapsedMs": 736.6,
+              "decodeTokensPerSecond": 40.903,
+              "peakPssBytes": 385107968,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 354.753,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 375.919,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "fact",
+          "loadMs": 401.601,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Epi\n\n",
+              "tokens": 3,
+              "firstTokenMs": 642.944,
+              "elapsedMs": 758.647,
+              "decodeTokensPerSecond": 40.12,
+              "peakPssBytes": 385374208,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 376.179,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 498.843,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "logic",
+          "loadMs": 447.909,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 393.032,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "translate",
+          "loadMs": 439.257,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 402.079,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "classify",
+          "loadMs": 382.412,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 395.035,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "order",
+          "loadMs": 401.5,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 381.385,
+          "samples": [],
+          "match": false
+        },
+        {
+          "id": "ground",
+          "loadMs": 383.318,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Tor, at the last balance also, no at, at\n\n?",
+              "tokens": 15,
+              "firstTokenMs": 837.42,
+              "elapsedMs": 1188.614,
+              "decodeTokensPerSecond": 46.408,
+              "peakPssBytes": 386522112,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 386.617,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "is, the\n\n\n",
+              "tokens": 5,
+              "firstTokenMs": 620.082,
+              "elapsedMs": 754.247,
+              "decodeTokensPerSecond": 45.825,
+              "peakPssBytes": 385714176,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 429.147,
+          "startBatteryC": 39.8,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 391.689,
+          "samples": []
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 387.297,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 467.092,
+          "samples": []
+        },
+        {
+          "id": "speed",
+          "loadMs": 442.276,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 361.586,
+          "samples": [],
+          "pass": 1
+        },
+        {
+          "id": "speed",
+          "loadMs": 613.01,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "error": "Model produced no text on both attempts. No measured generation.",
+          "retryLoadMs": 550.066,
+          "samples": [],
+          "pass": 2
+        }
+      ]
+    },
+    {
+      "repository": "mradermacher/LFM2.5-350M-i1-GGUF",
+      "revision": "3d5f8efdcd4bf36dd08689f3cfc9f47c40fdb78f",
+      "file": "LFM2.5-350M.i1-IQ2_XS.gguf",
+      "sha256": "61e887fc392f3974350e82b4a24445df07ed427015c00d4c8a85a953656cef39",
+      "bytes": 132327840,
+      "packBytesIfSubstituted": 273464206,
+      "summary": {
+        "matches": 0,
+        "medianLoadMs": 397.7,
+        "medianFirstTokenMs": 903.3,
+        "medianDecodeTokensPerSecond": 33.0,
+        "medianElapsedMs": 2822.7,
+        "maxSampledPssMiB": 391.9
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 370.969,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "There is two plus three?",
+              "tokens": 6,
+              "firstTokenMs": 597.239,
+              "elapsedMs": 759.045,
+              "decodeTokensPerSecond": 43.445,
+              "peakPssBytes": 410319872,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 427.113,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The mat is",
+              "tokens": 3,
+              "firstTokenMs": 625.068,
+              "elapsedMs": 725.634,
+              "decodeTokensPerSecond": 37.297,
+              "peakPssBytes": 410733568,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 419.731,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "**Red Planet?**\n\nReporten are known as the Red.",
+              "tokens": 15,
+              "firstTokenMs": 661.663,
+              "elapsedMs": 1070.88,
+              "decodeTokensPerSecond": 41.627,
+              "peakPssBytes": 410663936,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 396.292,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Rein, Revis, Re\n\n",
+              "tokens": 8,
+              "firstTokenMs": 655.177,
+              "elapsedMs": 890.161,
+              "decodeTokensPerSecond": 40.677,
+              "peakPssBytes": 410843136,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 399.074,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The total number of the pens is 8.\n\n",
+              "tokens": 11,
+              "firstTokenMs": 814.967,
+              "elapsedMs": 1111.229,
+              "decodeTokensPerSecond": 41.366,
+              "peakPssBytes": 411276288,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 406.438,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "**_** _ **_**\n\n**",
+              "tokens": 9,
+              "firstTokenMs": 623.551,
+              "elapsedMs": 885.318,
+              "decodeTokensPerSecond": 41.601,
+              "peakPssBytes": 410341376,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 443.375,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Review: The charger broke.",
+              "tokens": 7,
+              "firstTokenMs": 664.862,
+              "elapsedMs": 919.799,
+              "decodeTokensPerSecond": 41.779,
+              "peakPssBytes": 411309056,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 375.329,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "12",
+              "tokens": 1,
+              "firstTokenMs": 779.07,
+              "elapsedMs": 826.225,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 411297792,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 383.972,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "\n\nNote: The museum opens at 10 am.",
+              "tokens": 11,
+              "firstTokenMs": 924.048,
+              "elapsedMs": 1210.063,
+              "decodeTokensPerSecond": 42.133,
+              "peakPssBytes": 411878400,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 418.737,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "**In Capitales, in capitals with no spaces, for Ada Lovelace.**\n\n---",
+              "tokens": 22,
+              "firstTokenMs": 688.068,
+              "elapsedMs": 1284.546,
+              "decodeTokensPerSecond": 43.01,
+              "peakPssBytes": 411420672,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 378.195,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is a long ago, and its surface was already known for the morn of the minke.\n\n",
+              "tokens": 24,
+              "firstTokenMs": 543.076,
+              "elapsedMs": 1151.653,
+              "decodeTokensPerSecond": 41.482,
+              "peakPssBytes": 410117120,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 349.127,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Rewlate, I want the report by Friday.",
+              "tokens": 11,
+              "firstTokenMs": 742.404,
+              "elapsedMs": 1053.218,
+              "decodeTokensPerSecond": 41.827,
+              "peakPssBytes": 411342848,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 363.449,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 706.837,
+              "elapsedMs": 2218.904,
+              "decodeTokensPerSecond": 40.271,
+              "peakPssBytes": 410848256,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 714.466,
+              "elapsedMs": 2250.207,
+              "decodeTokensPerSecond": 39.726,
+              "peakPssBytes": 404204544,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 670.006,
+              "elapsedMs": 2251.089,
+              "decodeTokensPerSecond": 39.406,
+              "peakPssBytes": 404233216,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 575.647,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 1621.413,
+              "elapsedMs": 6754.588,
+              "decodeTokensPerSecond": 11.87,
+              "peakPssBytes": 410906624,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 1092.055,
+              "elapsedMs": 3394.255,
+              "decodeTokensPerSecond": 26.641,
+              "peakPssBytes": 404172800,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms, simple language. Write a detailed answer:\n\nIn the morning light, rain forms through simple processes. The process is key to understanding how things change with new methods. It's called innovation that thrives on such bright stages. This is why we call it hard work for success.",
+              "tokens": 60,
+              "firstTokenMs": 1108.479,
+              "elapsedMs": 3564.583,
+              "decodeTokensPerSecond": 25.281,
+              "peakPssBytes": 404348928,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "mradermacher/LFM2.5-350M-i1-GGUF",
+      "revision": "3d5f8efdcd4bf36dd08689f3cfc9f47c40fdb78f",
+      "file": "LFM2.5-350M.i1-IQ3_XXS.gguf",
+      "sha256": "979c6e521e0e69b2e53f6734a7ff4d03362049f00758afcc9e7f9febb96637e4",
+      "bytes": 158476704,
+      "packBytesIfSubstituted": 299613070,
+      "summary": {
+        "matches": 2,
+        "medianLoadMs": 470.0,
+        "medianFirstTokenMs": 1425.4,
+        "medianDecodeTokensPerSecond": 21.1,
+        "medianElapsedMs": 5961.3,
+        "maxSampledPssMiB": 417.0
+      },
+      "trials": [
+        {
+          "id": "sum",
+          "loadMs": 390.746,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "2",
+              "tokens": 1,
+              "firstTokenMs": 829.78,
+              "elapsedMs": 956.916,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 436619264,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "last",
+          "loadMs": 428.842,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "The cat sat on the mat.",
+              "tokens": 7,
+              "firstTokenMs": 913.918,
+              "elapsedMs": 1190.279,
+              "decodeTokensPerSecond": 30.12,
+              "peakPssBytes": 436902912,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "fact",
+          "loadMs": 447.432,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Planet",
+              "tokens": 2,
+              "firstTokenMs": 965.307,
+              "elapsedMs": 1069.686,
+              "decodeTokensPerSecond": 27.568,
+              "peakPssBytes": 436702208,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "extract",
+          "loadMs": 469.403,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "Lisbon",
+              "tokens": 3,
+              "firstTokenMs": 927.205,
+              "elapsedMs": 1062.306,
+              "decodeTokensPerSecond": 31.699,
+              "peakPssBytes": 437037056,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "logic",
+          "loadMs": 478.526,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "3",
+              "tokens": 1,
+              "firstTokenMs": 1318.313,
+              "elapsedMs": 1400.937,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 437856256,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "translate",
+          "loadMs": 484.021,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Spanish\n\n",
+              "tokens": 2,
+              "firstTokenMs": 1008.759,
+              "elapsedMs": 1160.176,
+              "decodeTokensPerSecond": 24.9,
+              "peakPssBytes": 436761600,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "classify",
+          "loadMs": 448.106,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Label",
+              "tokens": 1,
+              "firstTokenMs": 1216.9,
+              "elapsedMs": 1298.786,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 437144576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "order",
+          "loadMs": 445.214,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "12",
+              "tokens": 1,
+              "firstTokenMs": 1419.875,
+              "elapsedMs": 1500.75,
+              "decodeTokensPerSecond": 0,
+              "peakPssBytes": 437848064,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "ground",
+          "loadMs": 625.937,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": true,
+          "samples": [
+            {
+              "reply": "UNKNOWN",
+              "tokens": 3,
+              "firstTokenMs": 1745.829,
+              "elapsedMs": 1911.345,
+              "decodeTokensPerSecond": 24.759,
+              "peakPssBytes": 438071296,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "format",
+          "loadMs": 546.523,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "match": false,
+          "samples": [
+            {
+              "reply": "Adam",
+              "tokens": 2,
+              "firstTokenMs": 1311.334,
+              "elapsedMs": 1499.321,
+              "decodeTokensPerSecond": 21.3,
+              "peakPssBytes": 436888576,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "moon",
+          "loadMs": 470.659,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "The moon is the second largest body in our solar system, with a diameter of about 1.7 million kilometers.",
+              "tokens": 24,
+              "firstTokenMs": 911.215,
+              "elapsedMs": 2070.001,
+              "decodeTokensPerSecond": 22.706,
+              "peakPssBytes": 436240384,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "rewrite",
+          "loadMs": 574.382,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "samples": [
+            {
+              "reply": "Please send the report by Friday.",
+              "tokens": 7,
+              "firstTokenMs": 1379.026,
+              "elapsedMs": 1722.775,
+              "decodeTokensPerSecond": 23.483,
+              "peakPssBytes": 437359616,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 451.475,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 1,
+          "samples": [
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1412.313,
+              "elapsedMs": 5853.048,
+              "decodeTokensPerSecond": 21.428,
+              "peakPssBytes": 437030912,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1482.435,
+              "elapsedMs": 5945.615,
+              "decodeTokensPerSecond": 21.329,
+              "peakPssBytes": 430178304,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1404.995,
+              "elapsedMs": 5982.616,
+              "decodeTokensPerSecond": 20.804,
+              "peakPssBytes": 430268416,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "loadMs": 501.53,
+          "startBatteryC": 40,
+          "thermal": 1,
+          "pass": 2,
+          "samples": [
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1453.983,
+              "elapsedMs": 6081.454,
+              "decodeTokensPerSecond": 20.834,
+              "peakPssBytes": 437224448,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1438.42,
+              "elapsedMs": 5889.629,
+              "decodeTokensPerSecond": 21.409,
+              "peakPssBytes": 430224384,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            },
+            {
+              "reply": "Rain forms when warm air meets moist soil. The sun heats the ground, creating a gentle breeze that carries moisture from trees and plants. As wind moves through valleys, it picks up rain droplets, which land on surfaces like rivers or lakes.  \n\nThe process begins with dry air over wet terrain; as humidity rises, the moisture evaporates slowly, leaving behind a damp surface. The rain forms when this balance is disrupted—like a sudden shift in temperature or pressure—that",
+              "tokens": 96,
+              "firstTokenMs": 1407.733,
+              "elapsedMs": 5976.923,
+              "decodeTokensPerSecond": 20.845,
+              "peakPssBytes": 430302208,
+              "thermalStart": 1,
+              "thermalEnd": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "firstTrialSaved": "2026-12-24T23:46:08+05:30",
+  "lastTrialSaved": "2026-12-25T00:03:35+05:30"
+}

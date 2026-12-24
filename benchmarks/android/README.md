@@ -1,6 +1,121 @@
-# Android startup and scrolling benchmarks
+# Android benchmarks on Pixel 9
 
-See the [performance improvement report](../README.md) for the current cross-engine results, steps taken, remaining work and cleanup inventory. This guide retains detailed Android methods and dated experiment evidence.
+## Small chat models on Pixel 9
+
+**24–25 December 2026 · Android 17 · llama.cpp · CPU only** · [Source data with exact filenames, revisions, SHA-256 hashes, prompts and replies](results/pixel9-chat-models-2026-12-24.json)
+
+**LFM2.5 350M QAD Q4_0 is now the default.** It matched 6/10 instructions, tying Qwen2.5 0.5B with a 209.2 MiB file versus 408.9 MiB. The previous SmolLM2 135M default matched 1/10. The default download is now 26.0 MiB smaller than the previous 235.2 MiB pack. Enabling both speech options brings it to 343.8 MiB. The Setup column includes both options.
+
+| GGUF | File (MiB) | Setup (MiB) | Matches | Load (s) | First token (s) | Decode (tok/s) | Reply (s) | RAM (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SmolLM2 135M Q4_K_M | 100.6 | 235.2 | 1/10 | 0.61 | 0.31 | 83.3 | 1.58 | 383 |
+| LFM2.5 350M IQ1_S | 102.0 | 236.6 | 0/10 | 0.39 | — | — | — | — |
+| LFM2.5 350M IQ2_XS | 126.2 | 260.8 | 0/10 | 0.40 | 0.90 | 33.0 | 2.82 | 392 |
+| SmolLM2 135M Q8_0 | 138.1 | 272.7 | 0/10 | 1.62 | 0.15 | 73.0 | 1.65 | 504 |
+| LFM2.5 350M IQ3_XXS | 151.1 | 285.7 | 2/10 | 0.47 | 1.43 | 21.1 | 5.96 | 417 |
+| LFM2.5 350M QAD Q4_0 | 209.2 | 343.8 | 6/10 | 0.62 | 0.21 | 51.2 | 2.28 | 636 |
+| SmolLM2 360M Q4_0 | 219.1 | 353.7 | 1/10 | 0.99 | 0.27 | 52.7 | 2.08 | 700 |
+| Gemma 3 270M IT Q4_K_M | 241.4 | 376.0 | 2/10 | 2.75 | 0.25 | 50.0 | 2.22 | 674 |
+| Qwen2.5 0.5B Q4_0 | 408.9 | 543.5 | 6/10 | 2.40 | 0.29 | 35.5 | 3.12 | 830 |
+
+IQ1_S returned no usable text for the speed prompt. Dashes mark missing measurements. Its load time only indicates that the runtime opened the file.
+
+### Reading the numbers
+
+- **File** is the GGUF transfer. **Setup** is the projected download for a fresh install if the catalog substituted that file and kept Whisper and Kitten (141,136,366 bytes combined). Installing another file through Models instead adds its full size to the files already on the device.
+- **Matches** require the entire trimmed reply to match the target. Letter case is ignored except for the two uppercase instructions. Punctuation and extra explanation count against the result. Ten tasks cover arithmetic, extraction, recall, classification, translation, ordering, missing information and formatting. The two open-ended prompts and the speed prompt carry no points. If a prompt produced no text, we retried it once. Two empty attempts count as a miss on a scored task.
+- **Load** is median engine initialization plus model loading across 14 fresh process launches per file, excluding retries. The OS may cache weights. It excludes app startup, downloads, hashing and the model picker.
+- **First token** includes context reset, prompt processing and sampling the first token. **Decode** excludes this initial delay. **Reply** includes both. The figures are medians of six generations of the same rain prompt with a 96-token limit. Each of two passes starts a fresh process, discards one warm-up and measures three replies. IQ2_XS stopped after 60 tokens. The other files with usable timings reached the cap, so a short reply time can reflect a shorter answer. Token length also depends on the model.
+- **RAM** is the largest sampled process PSS during the six timed replies. Android counts shared pages proportionally. The 100 ms sampling interval can miss peaks. This includes the debug app and does not specify minimum device RAM.
+- The phone was plugged in. Android reported light thermal status at model load. Battery temperatures at load ranged from 38.9 to 40.9 °C. The second speed pass reversed the file order. Another benchmark may have overlapped the first three files in the initial pass. All eight models with timings decoded more slowly on the second pass. QAD went from 65.8 to 34.0 tokens/s and SmolLM2 135M Q4_K_M went from 105.9 to 31.2. The experiment cannot isolate the cause. Use the two passes below to judge variability. This comparison does not measure battery drain, sustained use, GPU performance, end-to-end UI latency or other devices.
+
+<details>
+<summary>Timing by pass</summary>
+
+Each cell gives median milliseconds to first token followed by decode tokens per second. Each pass contains three measured replies per file.
+
+| Model | Pass 1 (ms / tok/s) | Pass 2 (ms / tok/s) |
+| --- | ---: | ---: |
+| SmolLM2 135M Q4_K_M | 270 / 105.9 | 580 / 31.2 |
+| LFM2.5 350M IQ2_XS | 707 / 39.7 | 1108 / 25.3 |
+| SmolLM2 135M Q8_0 | 95 / 99.0 | 200 / 47.8 |
+| LFM2.5 350M IQ3_XXS | 1412 / 21.3 | 1438 / 20.8 |
+| LFM2.5 350M QAD Q4_0 | 198 / 65.8 | 248 / 34.0 |
+| SmolLM2 360M Q4_0 | 247 / 56.9 | 663 / 22.2 |
+| Gemma 3 270M IT Q4_K_M | 249 / 58.8 | 236 / 46.0 |
+| Qwen2.5 0.5B Q4_0 | 256 / 43.1 | 373 / 27.9 |
+
+</details>
+
+### Reproduction
+
+Use the debug [OnnxGgufBenchmark](../../app/androidApp/src/debug/kotlin/com/debanshu777/caraml/benchmark/OnnxGgufBenchmark.kt) and an unlocked test device. The recorded run used a temporary installation with a distinct package, no internet permission, a renamed instrumentation class and the model directory under private app files. Inference code and timing boundaries were unchanged. The standard debug harness reads from its external files directory. Launch the app once before copying weights so Android creates the app-owned directory. The example below uses the standard package on a dedicated test device with the debug app installed. Substitute the serial and the local file from the [result manifest](results/pixel9-chat-models-2026-12-24.json).
+
+```sh
+MODEL=LFM2.5-350M-QAD-Q4_0.gguf
+ROOT=/sdcard/Android/data/com.debanshu777.caraml/files/benchmarks
+adb -s "$SERIAL" shell mkdir -p "$ROOT"
+adb -s "$SERIAL" push "$MODEL" "$ROOT/"
+adb -s "$SERIAL" shell sha256sum "$ROOT/$MODEL"
+```
+
+If the app cannot read an adb-created directory, use a dedicated debug build with `File(targetContext.filesDir, "benchmarks")` as the runner's root. Copy the file as the app user in that case.
+
+```sh
+PKG=com.debanshu777.caraml
+adb -s "$SERIAL" shell run-as "$PKG" mkdir -p files/benchmarks
+adb -s "$SERIAL" shell -T run-as "$PKG" sh -c "'cat > files/benchmarks/$MODEL'" < "$MODEL"
+adb -s "$SERIAL" shell run-as "$PKG" sha256sum "files/benchmarks/$MODEL"
+```
+
+Compare the device hash to the pinned value before running inference. Launch a fresh instrumentation process per prompt. Repeat the speed test with the models in reverse order after completing all files. For each short task use `-e runs 1 -e tokens 48` and replace the prompt with the exact text from the record.
+
+```sh
+adb -s "$SERIAL" shell "am instrument -w -e model '$MODEL' -e threads 4 -e gpu 0 -e runs 3 -e tokens 96 -e prompt 'Explain how rain forms in simple language. Write a detailed answer of at least 100 words.' com.debanshu777.caraml/com.debanshu777.caraml.benchmark.OnnxGgufBenchmark"
+```
+
+The runner uses a 2,048-token context, batch 256, microbatch 64, four batch threads, temperature zero and the system prompt `You are a helpful assistant.` Check for a passing outcome with foreground focus. Discard iteration zero on each invocation and retain all measured replies, including incorrect ones.
+
+<details>
+<summary>Recalculate the scores and response times from the saved replies</summary>
+
+Run this from the repository root with Python 3. A dash indicates missing timing data.
+
+```sh
+python3 - <<'PYTHON'
+import json
+from pathlib import Path
+from statistics import median
+
+study = json.loads(Path("benchmarks/android/results/pixel9-chat-models-2026-12-24.json").read_text())
+targets = {t["id"]: t["expected"] for t in study["tasks"] if t["expected"] is not None}
+for model in study["models"]:
+    matches = 0
+    times = []
+    for trial in model["trials"]:
+        task = trial["id"]
+        if task == "speed":
+            times.extend(s["firstTokenMs"] for s in trial["samples"])
+        elif task in targets and trial["samples"]:
+            reply = trial["samples"][0]["reply"].strip()
+            expected = targets[task]
+            if task not in ("ground", "format"):
+                reply, expected = reply.casefold(), expected.casefold()
+            matches += reply == expected
+    assert matches == model["summary"]["matches"]
+    delay = f"{median(times):.0f} ms" if times else "—"
+    print(model["file"], f"{matches}/{len(targets)}", delay)
+PYTHON
+```
+
+</details>
+
+## Recent Changes
+
+- The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech. [Pixel 9 functional checks](results/pixel9-optional-speech-2026-12-25.json) cover chat-only setup, adding speech in Settings, resuming interrupted downloads with one or both speech options, offline use and a version 2 upgrade.
+- Added [chat model size and inference measurements](#small-chat-models-on-pixel-9). The earlier [version 2 check](results/pixel9-onboarding-2026-12-24.json) covers offline use and long-reply playback.
+
+## Startup and scrolling
 
 CaraML uses AndroidX Macrobenchmark for Android UI performance. The controller
 (`:benchmarks:android`) runs in a separate process against a non-debuggable,
@@ -8,14 +123,7 @@ profileable `benchmark` variant of `:app:androidApp`. It inherits the current
 release build settings (including **minification off**), uses local debug signing,
 and installs as `com.debanshu777.caraml.benchmark` beside the normal app.
 
-## Recent Changes
-
-- [Pixel 9 functional checks](results/pixel9-onboarding-2026-12-24.json) cover offline chat and speech, the 779-character read-aloud regression and three model comparisons. All three models made a factual error.
-- The onboarding fixture runs Whisper and Kitten with the text ONNX Runtime initialized. Use the [long reply check](../../docs/benchmarks.md#android-onboarding-setup-and-offline-journey) to exercise multiple synthesis calls.
-
-- Previous Android-only onboarding snapshot: verified manifest version 2 on Pixel 9 through clean setup, upgrade, three cold offline runs, cancellation, and direct speech fixtures. The pinned SmolLM2 missed the arithmetic and instruction-following quality gate. These results do not cover the newer default iOS build. [Shared runtime measurements](results/pixel9-starter-sherpa-2026-11-16.json) · [Version 1 baseline](results/pixel9-starter-journey-2026-11-16.json)
-
-## Current findings — October 24, 2026
+## Startup and scrolling findings from October 24, 2026
 
 These are separate Pixel 9 experiments, not interchangeable scores. Full model
 loading, UI readiness and first-token latency have different measurement boundaries.
@@ -28,14 +136,14 @@ loading, UI readiness and first-token latency have different measurement boundar
 | Empty-catalog startup | Median readiness is 214 ms with caches preserved versus 485 ms with cold caches. Cold launches compile 27 graphics pipelines. | Keep visual defaults; investigate individual cold rendering and DEX costs. [Startup measurements](results/pixel9-startup-readiness-2026-10-24.json). |
 | Streaming scroll | Active-row isolation removes 85% of wrapper compositions but demonstrates no frame-time gain. A 120 Hz run also exposes a short queued-frame delay. | Keep the small state-isolation change; investigate rendering completion around fling transitions. [Scroll measurements](results/pixel9-streaming-row-isolation-2026-10-24.json). |
 
-The new measurements check raw result completeness, lost trace data, effective
+The October measurements check raw result completeness, lost trace data, effective
 runtime configuration, refresh cadence, thermal state, APK identity and preference
 restoration. These benchmark checks do not add whole-model validation to app loads.
 Real inference plus scrolling, long-output quality, heap allocations and complete
 GPU pipeline attribution remain separate follow-ups.
 
-Validation passed for 1,552 JVM tests, 34 benchmark-tool tests and 6,532 native
-repack equivalence cases. The full `verifyProject` gate still rejects the existing
+October validation passed for 1,552 JVM tests, 34 benchmark-tool tests and 6,532 native
+repack equivalence cases. At that revision the full `verifyProject` gate rejected the existing
 SSH submodule remote URLs because its policy requires exact HTTPS URLs; the
 remaining gate passes with only `:nativeEngine:verifyNativeSubmodulePins` excluded.
 No remotes were changed. [Validation record](results/pixel9-measurement-validation-2026-10-24.json).
@@ -116,17 +224,17 @@ python3 benchmarks/run.py android onboarding --serial SERIAL --trials 3 \
 
 Speak the exact reference after the runner reports `recording`. On macOS, an optional `--fixture /path/to/utterance.wav` plays a 16 kHz, mono, 16-bit PCM clip through the host speakers so the phone still captures it through its microphone. Adjust `--recording-ms` for the clip. The same clip runs directly through installed Whisper inside the benchmark APK for a separate word error rate, alongside a Kitten synthesis check. The fixture run also cancels a transcription, checks the draft, and starts a new recording to verify that the speech worker released its resources. Running without a reference uses a typed warm prompt and records a partial offline journey.
 
-The controller checks that each APK ABI packages one sherpa-onnx JNI library and one shared ONNX Runtime. It waits for the initial setup screen offline, downloads and publishes the three models online, then verifies the default network is absent for each cold launch. It sends a short arithmetic prompt, dictates and sends a second prompt when a reference is available, then starts and stops reply playback. Each trial archives its exact reply, accessibility event timings, sampled PSS/RSS, and thermal state under `build/benchmark-results/onboarding`. UI timings include accessibility observation latency. An arithmetic mismatch fails the quality gate even if inference completes. A single English fixture can verify integration and gives a WER for that recording.
+The controller checks that each APK ABI packages one sherpa-onnx JNI library and one shared ONNX Runtime. It checks the default size offline, selects both speech options, checks the new total, downloads and verifies all three models online, then verifies the default network is absent for each cold launch. It sends a short arithmetic prompt, dictates and sends a second prompt when a reference is available, then starts and stops reply playback. Each trial archives its exact reply, accessibility event timings, sampled PSS/RSS, and thermal state under `build/benchmark-results/onboarding`. UI timings include accessibility observation latency. An arithmetic mismatch fails the quality gate even if inference completes. A single English fixture can verify integration and gives a WER for that recording.
 
 Use `--skip-build` only with fresh `-PonboardingSpeechTrace=true` benchmark and instrumentation APKs. Keep the device unlocked, its audio output available, and its network enabled before starting.
 
-If the device cannot reach the download sources, use `--local-models DIRECTORY` with `--fixture` and `--reference` for an independent offline engine check. Supply the pinned GGUF, `tiny-encoder.int8.onnx`, `tiny-decoder.int8.onnx`, `tiny-tokens.txt`, and the Kitten graph, voices, tokens, and lexicon in that directory. The benchmark activity checks their lengths and SHA-256 digests against the app catalog before running both chat generations and both speech operations. This mode leaves setup and audio UI coverage pending.
+If the device cannot reach the download sources, use `--local-models DIRECTORY` with `--fixture` and `--reference` for an independent offline engine check. Supply `LFM2.5-350M-QAD-Q4_0.gguf`, `tiny-encoder.int8.onnx`, `tiny-decoder.int8.onnx`, `tiny-tokens.txt`, and the Kitten graph, voices, tokens, and lexicon in that directory. The benchmark activity checks their lengths and SHA-256 digests against the app catalog before running both chat generations and both speech operations. This mode leaves setup and audio UI coverage pending.
 
-To check migration, start with the version 1 benchmark pack installed and replace the app and instrumentation APKs using `adb install -r -t`. Keep the existing benchmark app data. The upgrade test checks that chat and read-aloud are ready, then installs the ONNX dictation bundle.
+To check migration, start with the version 2 benchmark pack installed and replace the app and instrumentation APKs using `adb install -r -t`. Keep the existing benchmark app data. The upgrade test checks that dictation and read-aloud remain ready, then downloads only the LFM2.5 chat file.
 
 ```bash
 adb -s SERIAL shell am instrument -w -r \
-  -e class 'com.debanshu777.caraml.benchmark.tests.OnboardingModelJourney#upgradeDictation' \
+  -e class 'com.debanshu777.caraml.benchmark.tests.OnboardingModelJourney#upgradeChat' \
   -e journeyRun upgrade \
   com.debanshu777.caraml.benchmark.tests/androidx.test.runner.AndroidJUnitRunner
 ```

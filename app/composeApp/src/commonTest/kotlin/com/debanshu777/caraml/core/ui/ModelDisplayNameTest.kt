@@ -16,6 +16,13 @@ class ModelDisplayNameTest {
     }
 
     @Test
+    fun newChatHasItsOwnCatalogIdentityAndPickerLabel() {
+        val model = localModel("caraml/starter-chat-lfm25-350m")
+        assertEquals("LFM2.5 350M QAD Q4_0", model.modelDisplayName())
+        assertEquals("LFM2.5 350M", model.modelPickerLabel())
+    }
+
+    @Test
     fun nonOnboardingUsesLastRepositorySegment() {
         val model = localModel("Qwen/Qwen2.5-3B")
         assertEquals("Qwen2.5-3B", model.modelDisplayName())

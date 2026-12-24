@@ -67,6 +67,8 @@ If admission reports insufficient memory, try a smaller model or shorter context
 
 ## Onboarding setup needs attention
 
+If **Dictate** or **Read aloud** is missing, open **Settings → Manage onboarding models** and select that option. Wait until its row says **Ready**. Chat works independently.
+
 If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Manage onboarding models** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.

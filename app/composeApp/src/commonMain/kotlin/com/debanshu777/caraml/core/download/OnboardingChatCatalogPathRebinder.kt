@@ -17,8 +17,9 @@ class OnboardingChatCatalogPathRebinder(
     private val enabled: Boolean,
 ) {
     suspend fun rebindIfNeeded(modelId: String): Boolean {
-        val entry = OnboardingModelCatalog.entry(OnboardingCapability.CHAT)
-        if (!enabled || modelId != entry.storageModelId) return false
+        if (!enabled) return false
+        val entry = OnboardingModelCatalog.entryForStorage(modelId) ?: return false
+        if (entry.capability != OnboardingCapability.CHAT) return false
 
         return publicationCoordinator.withOwnerPublication(modelId) {
             val snapshot = catalog.snapshotReady(modelId) ?: return@withOwnerPublication false

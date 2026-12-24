@@ -64,7 +64,7 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
     val loadSessionCoordinator: LoadSessionCoordinator = koinInject()
     val onboardingRuntimeSupport: OnboardingRuntimeSupport = koinInject()
     val onboardingModelsSupported = remember(onboardingRuntimeSupport) {
-        OnboardingCapability.entries.all(onboardingRuntimeSupport::isSupported)
+        onboardingRuntimeSupport.isSupported(OnboardingCapability.CHAT)
     }
     val onboardingInstallRepository = if (onboardingModelsSupported) koinInject<OnboardingInstallRepository>() else null
     var recoveryComplete by remember { mutableStateOf(false) }

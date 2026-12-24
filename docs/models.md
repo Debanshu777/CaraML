@@ -14,17 +14,22 @@ CaraML discovers models through Hugging Face Hub. Being visible in search does n
 
 ## Android and iOS onboarding models
 
-The standard Android and iOS app builds include the speech runtime and offer a first-run setup for three local capabilities. The setup screen calculates the remaining download size from the pinned artifact lengths. This does not require a Gradle opt-in. The [Pixel 9 checks](benchmarks.md#pixel-9-functional-checks-on-24-december-2026) cover Android. Physical iOS speech quality remains unverified for this build.
+On Android and iOS, **Install models** starts with [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf) under the [LFM Open License v1.0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LICENSE). Both speech options are off by default. Choose **Maybe later** to skip the downloads or use **Models** for another GGUF. [Compare sample answers and speed](benchmarks.md#small-chat-models-on-pixel-9).
 
-| Capability | Pinned model | Language |
-| --- | --- | --- |
-| Chat | SmolLM2-135M-Instruct GGUF Q4_K_M | Primarily English |
-| Dictation | Whisper tiny multilingual INT8 ONNX (sherpa-onnx) | Multilingual |
-| Read aloud | KittenTTS Nano v0.8 INT8 with the sherpa English lexicon | English |
+| Setup choice | Download | Model files on disk |
+| --- | ---: | ---: |
+| **Chat only (default)** | **209.2 MiB** | **209.2 MiB** |
+| Chat and multilingual dictation | 308.0 MiB | 308.0 MiB |
+| Chat and English read-aloud | 244.9 MiB | 277.3 MiB |
+| All three | 343.8 MiB | 376.1 MiB |
 
-The model downloads total 246,590,798 bytes (235.2 MiB). Manifest version 2 pins the multilingual Whisper encoder, decoder, and token table as a single 103,609,903-byte dictation bundle. Whisper and Kitten run through sherpa-onnx. CaraML decodes long recordings in balanced clips of at most 29 seconds (Android capture cap: 120 seconds; iOS: 60 seconds). Clips have no overlap or VAD; boundary words can affect transcription quality. Existing model pins and downloads are unchanged. The Kitten download includes the upstream voice archive and a separate English pronunciation lexicon. Android and iOS store verified speech files separately from the chat inventory. Setup checks each capability independently and offers repair if a required file goes missing. The microphone action, announced as **Dictate** and identified by a tooltip, requests microphone permission. The pinned SmolLM2 onboarding chat model failed the measured arithmetic and instruction-following quality gate, so treat its answers as a setup demonstration and select a better-suited model before relying on responses. [Pinned Whisper ONNX export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) · [Original model research](research/onboarding-models.md#model-selection)
+The version 3 [catalog](https://github.com/Debanshu777/CaraML/blob/main/app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/download/OnboardingModelCatalog.kt) pins 219,312,832 bytes for chat. Whisper tiny INT8 adds 103,609,903 bytes. KittenTTS Nano v0.8 INT8 adds 37,526,463 bytes, plus 33,954,515 bytes of prepared voice files on disk. Totals use exact bytes before rounding. Allow extra space for the app, temporary files, metadata and other models.
 
-If you installed the original preview, open **Settings → Manage onboarding models** to download the ONNX dictation bundle. Setup reuses the verified chat and read-aloud installations. The original dictation download retains its own storage identity.
+**Start chatting** is available once chat verifies. To add speech later, open **Settings → Manage onboarding models**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Set up local AI** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
+
+Whisper and Kitten run through sherpa-onnx. The [Whisper bundle](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) includes the encoder, decoder and token table. **Dictate** asks for microphone access. Recordings are limited to 120 seconds on Android and 60 seconds on iOS. CaraML splits them into balanced clips of at most 29 seconds without overlap or voice activity detection. Words near the cuts can be missed. Setup checks each capability separately and offers repair if files go missing. [Original model research](research/onboarding-models.md#model-selection)
+
+The original preview’s GGML dictation file has its own storage identity. Select **Dictation** in setup to install the current ONNX bundle.
 
 Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Within those limits, CaraML splits English text into passages that fit Kitten’s 400-token input and joins their audio for playback. Both platforms limit generated audio to three minutes.
 

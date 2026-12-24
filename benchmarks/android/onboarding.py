@@ -379,7 +379,7 @@ def upload_fixture(pixel, output, pcm, local_models=None):
     if local_models:
         destination = f"{device_root}/onboarding-models-fixture"
         pixel.shell("mkdir", "-p", destination)
-        for filename in ("SmolLM2-135M-Instruct-Q4_K_M.gguf",
+        for filename in ("LFM2.5-350M-QAD-Q4_0.gguf",
                          "tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx", "tiny-tokens.txt",
                          "model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-en-us.txt"):
             file = local_models / filename
