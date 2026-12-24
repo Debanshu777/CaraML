@@ -4,6 +4,8 @@ description: Watch CaraML run local Qwen2.5 chat and SD-Turbo image generation o
 
 # CaraML demo
 
+## Published walkthrough
+
 <video controls playsinline preload="none" poster="../assets/demo-poster.jpg" aria-label="CaraML local AI product walkthrough; text transcript follows">
   <source src="../assets/caraml-demo.mp4" type="video/mp4">
   <track kind="captions" src="../assets/caraml-demo.vtt" srclang="en" label="English" default>
@@ -15,6 +17,17 @@ description: Watch CaraML run local Qwen2.5 chat and SD-Turbo image generation o
 The recording shows the earlier app layout. In current CaraML builds, search opens
 directly from **Models**, and transfers and installed models live on **Downloads**.
 See [Find and manage models](models.md#find-and-manage-models) for the current flow.
+
+The current onboarding setup is a short three-stage journey. Welcome introduces the
+offline capabilities beside CaraML’s Pal in separate cards and shows the combined
+download size beside **Install models**. Installation has one aggregate byte progress
+bar and separate capability cards with transfer, verification, ready, and recovery
+states. Completion confirms the models are ready and offers **Start chatting**.
+**Maybe later** before installation and **Continue later** during a transfer both leave setup available in Settings. Chat, model selection, and
+Downloads show **SmolLM2 135M Instruct Q4_K_M** instead of the internal
+`caraml/starter-chat` storage name. The composer uses a concise visible label while its
+picker and accessibility label retain the full model name. The published video
+and screenshots predate this setup flow and do not illustrate its current UI.
 
 ## Transcript
 
@@ -30,6 +43,8 @@ See [Find and manage models](models.md#find-and-manage-models) for the current f
 The generated answer was **BotTend**, **GreenBot**, and **SoilMate**. No voiceover or music is included; all explanatory copy is on screen and in this transcript.
 
 ## Capture details
+
+The published demo was captured before the default Android and iOS onboarding setup. To exercise the current Android first-run setup, dictation, and reply playback, build the Android app and use the [physical-device journey](benchmarks.md#android-onboarding-setup-and-offline-journey). No iOS device journey has been recorded yet.
 
 - Captured **7 November 2026** from the installed CaraML Android app on a physical **Google Pixel 9, Android 17**.
 - Chat model: **Qwen/Qwen2.5-3B-Instruct-GGUF**, `qwen2.5-3b-instruct-q4_k_m.gguf`, already downloaded.
@@ -58,7 +73,7 @@ Model search and Downloads share compact rows. Search shows author avatars, serv
 
 ![CaraML Models in dark mode with contrasting raised-button rims](assets/screenshots/model-search-pixel-dark.webp){ width="320" }
 
-Captured in light and dark mode on a physical Pixel 9 running Android 17 on 14 November 2026. The four Recently viewed cards come from opening the corresponding Hugging Face models in the app. The refined hierarchy uses subdued history cards, a stronger Explore models heading, a shorter gap below search, lightly raised icon controls with 48dp touch targets, consistent dark shadows and subtle dark-mode rims, and a small active-filter dot in place of a numeric badge. The dark capture also shows the app-wide elevation palette: brighter raised containers over a quieter background. The captures below verify that the same rule applies to the Chat composer, Settings controls, filter sheet, and Device cards.
+Captured in light and dark mode on a physical Pixel 9 running Android 17 on 14 November 2026. The four Recently viewed cards come from opening the corresponding Hugging Face models in the app. The refined hierarchy uses subdued history cards, a stronger Explore models heading, a shorter gap below search, lightly raised icon controls with 48dp touch targets, consistent dark shadows and subtle dark-mode rims, and a small active-filter dot in place of a numeric badge. The dark capture also shows the app-wide elevation palette: brighter raised containers over a quieter background. These historical captures show the earlier raised controls; the current composer and divider treatment is documented below.
 
 ![Dark Chat raised composer](assets/screenshots/dark-chat.webp){ width="240" }
 ![Dark Settings controls](assets/screenshots/dark-settings.webp){ width="240" }
@@ -131,3 +146,63 @@ Capture the actual app after opening a model from search. Check that the title s
 Obsolete Model Hub toolbar/context/summary components were removed from production sources, and their tests now target current controls. This cleanup does not introduce a new screen design; the captures above remain historical evidence, not captures of this change. Recently viewed still shows the same compact cards while storing only display fields, and history persistence no longer delays the file list. Cancellation may show **Cancellation cleanup pending** until staged files are removed; verify retry and restart recovery in the download regressions. No new device screenshots or performance measurements are claimed for this maintenance change.
 
 Retained-details regression checks simulate removal between visits to the same model: installation actions refresh while the retained README and remote request counts stay unchanged. Legacy layout fixtures now pass header/context/snackbar content explicitly. These are automated maintenance checks; no new device captures are included.
+
+## Composer and reply controls
+
+Chat uses a compact model/microphone/Send toolbar. At normal text size the model is a quiet text action, while enlarged text and recording use a model icon with the full name in its accessibility label and picker. Every icon has a 48dp target, tooltip and visible keyboard focus. Recording keeps Stop and Discard; transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Token count, speed and elapsed seconds are visible directly below the answer, without a Reply details button or per-metric icon decoration.
+
+Conversation headers omit the privacy subtitle. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. Conversation backgrounds are neutral; the empty-state Pal and headline use ordinary flow layout and stack at enlarged text, removing their earlier overlap. DM Sans and limited Bricolage 600 remain.
+
+Fresh images below use production Compose components and the complete `ChatScreenContent` under `CaraMLTheme`, with fixture data and inert speech callbacks. They were rendered on **22 November 2026**; widths/text scales are in the captions. They do not represent a microphone session or validate speech inference.
+
+![Complete light conversation at 376dp and 100% text with compact composer and default-visible metrics](assets/screenshots/chat-window-376-100.png){ width="280" }
+![Complete dark conversation at 320dp and 200% text with named model icon, speaker playback and wrapping metrics](assets/screenshots/chat-window-320-200.png){ width="280" }
+![Empty chat at 320dp and 200% text with the Pal above a non-overlapping headline](assets/screenshots/chat-empty-320-200.png){ width="280" }
+![Dark one-row composer controls at 320dp and 200% text](assets/screenshots/composer-idle-320-200.png){ width="240" }
+![Light recording controls at 320dp and 200% text with separate Stop, Discard and Send icons](assets/screenshots/composer-recording-320-200.png){ width="240" }
+![Speaker icon beside visible reply metrics at 320dp and 100% text](assets/screenshots/reply-actions-320-100.png){ width="240" }
+![Pause and Stop playback icons beside wrapping metrics at 320dp and 200% text](assets/screenshots/reply-playback-320-200.png){ width="240" }
+
+The component matrix covers 320/376dp, both themes, 100/200% text, initial/conversation composers, and idle/playing/paused/preparing playback. The full-screen matrix includes empty/answer/generating/error states and a short viewport. [Reproduce the renders](development.md#composer-and-reply-control-regressions). The Android activity now explicitly uses `adjustResize` with Compose IME padding after a physical 320dp/200% capture exposed native window panning. See the [native capture regression check](development.md#native-chat-keyboard-bounds). A short JVM viewport does not establish Android keyboard behavior, and these renders do not constitute TalkBack or VoiceOver validation.
+
+This pass applies [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop/blob/main/skills/unslop/SKILL.md), CC BY 4.0, to chat spacing, copy, hierarchy and controls. The compact model/action placement follows the documented interaction pattern in [Claude's model menu](https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings) and [ChatGPT's mobile message actions](https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app), adapted to CaraML's local model identity and runtime states.
+
+The keyboard fix was recaptured on a physical Pixel 9 with APK SHA-256 `bda52eba1cc1a8b27a8eab820f6ead330934dc5ae94a33b415bb967b7d921d0d` on 22 November 2026. At 320dp/200% text, opening the native keyboard and editing a draft kept the field and model/microphone/Send controls within the usable window. Keyboard-open, editing and repeated settled-reopen native JSON captures pass the bounds checker; the scrolling message viewport deliberately continues behind the fixed header. The settled reopen and restored normal-size reply were also inspected. The primary capture operator restored the original density, text scale and theme, and cleared the sample draft. The system refresh-rate overlay is visible in this debug capture and is not a performance measurement.
+
+![Physical Pixel 9, dark chat at 320dp and 200% text while editing with the native keyboard open](assets/screenshots/chat-keyboard-320-200.png){ width="280" }
+
+## Screen-by-screen visual audit
+
+The [22 November visual audit](research/unslop-design-audit.md) includes physical Pixel screenshots across the original and revised builds, controlled onboarding/speech previews, exact redundancy/divider decisions, and bundled-font specimens. It distinguishes real Hub/model data from fixtures and historical output. The compact-chat direction and native enlarged-keyboard correction were independently reviewed by both councils; remaining recommendations cover Settings, onboarding, model metadata and presentation. [Capture hashes and provenance](assets/review/unslop-20261122/provenance.json) identify every included image and build.
+
+The subsequent [rotation checks](research/unslop-design-audit.md#rotation-both-cutout-edges-and-navigation-state) cover both camera-cutout edges and sidebar states. They found additional landscape keyboard and panel-geometry issues; the earlier portrait pass does not establish rotation acceptance.
+
+The landscape update adds a short-IME draft/control row, cutout-aware modal navigation and a height-bounded Models filter panel. Its final conversation checks used APK SHA-256 `141a20fa50e528f1021e6fafc2a6778182b32591a6fb2bf10e32a8e7377e180c` on the physical Pixel 9. At 100% and 200% text, landscape editing retained the draft and complete controls above the keyboard; native Back kept the IME dismissed, and compact navigation hid it before revealing destinations. Enlarged navigation was checked on both cutout edges, including scrolling to Device. The header collapses in short IME windows, navigation moves into the composer, and focused editor options remain single-line until editing focus ends. Closing the IME restores the normal surrounding layout without restarting input.
+
+Acceptance is qualified. In **initial empty chat**, rotation into persistent navigation retains the draft but drops editor focus and the keyboard. When an **enlarged, scrolled drawer returns to portrait**, it stays open and routes remain reachable, but its retained offset can partly clip the header/Close at the top; Close remains operable. Source and APK remain frozen for this audit. The [audit's rotation evidence](research/unslop-design-audit.md#rotation-both-cutout-edges-and-navigation-state) distinguishes these findings from the passing conversation/IME states. Earlier portrait captures above document `bda52eba…`, rather than the final rotation build.
+
+## Chat Markdown rendering
+
+Chat renders Markdown while tokens arrive as well as after generation. Headings, emphasis, lists, quotes and links retain their semantic styles. Table headers and cells wrap instead of truncating their contents. Code blocks retain literal code and indentation, with a language label (or Code), a 48dp Copy action and a horizontal-scroll cue only when lines overflow. The cue makes long code discoverable; it does not imply syntax highlighting or executing generated code.
+
+A model can put an entire answer inside a Python fence. In that case, `# Garden plan` is a code comment, and the renderer must not reinterpret it as a Markdown heading. The earlier device example did this, so it was not an adequate demonstration of headings/lists. A separate valid fixture reproduced real one-line table truncation, which the current chat components correct. See the [Markdown regression checks](development.md#chat-markdown-regressions).
+
+### Observed before and after
+
+These are actual production Compose renders with known-valid sample Markdown, rather than model output. At 376dp/100% text, the old table cut off “Check each morning”; the updated cell wraps and retains the complete action. At 320dp/200% text, the same content remains available in both themes. Table content can still require horizontal scrolling on narrow screens.
+
+| Before, 376dp/100% | After, 376dp/100% |
+| --- | --- |
+| ![Controlled Compose before: table action truncated](assets/review/markdown-20261122/table-before-376.webp){ width="240" } | ![Controlled Compose after: complete table action wraps](assets/review/markdown-20261122/table-after-376.webp){ width="240" } |
+
+[Enlarged light table](assets/review/markdown-20261122/table-after-320-200.webp), [enlarged dark table](assets/review/markdown-20261122/table-after-dark-320-200.webp), and [enlarged code block](assets/review/markdown-20261122/code-after-320-200.webp) document the additional controlled states.
+
+The following captures are from the updated debug app on the physical Pixel 9, using the installed SmolLM2 135M model. The orange Stop control in the first capture establishes active generation while the Python block is already formatted. The second capture shows the completed block, Copy icon and overflow hint. A subsequent [horizontal pan](assets/review/markdown-20261122/pixel-code-panned.webp) moved the code while the header stayed fixed. The system refresh-rate overlay is external to CaraML and is not a performance result.
+
+| During generation, physical Pixel | Completed output, physical Pixel |
+| --- | --- |
+| ![Physical Pixel: formatted Python block while generation is active](assets/review/markdown-20261122/pixel-code-streaming.webp){ width="240" } | ![Physical Pixel: completed code block with Copy and horizontal-scroll cue](assets/review/markdown-20261122/pixel-code-completed.webp){ width="240" } |
+
+The live table request produced prose without Markdown table syntax, so it is not used as evidence of native table rendering. No generated code was executed. Exact Copy content was checked with an injected clipboard; the device clipboard was not changed.
+
+This follow-up built and installed APK SHA-256 `15ca0e678a5e7a8c66f452d941e104717373e639763b63b9cb7fc3d12ec05fbb`. The combined Markdown, chat, composer and window regression run passed **47 tests**, and Android debug assembly passed. The [separate capture manifest](assets/review/markdown-20261122/provenance.json) records image/source hashes, dimensions, component checks and build identity. These captures extend the earlier audit; they do not replace its rotation findings or imply an iOS/desktop application run.

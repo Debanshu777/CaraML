@@ -1,0 +1,250 @@
+{
+  "recordedAtUtc": "2026-11-22T17:10:24.972323+00:00",
+  "scope": "Markdown follow-up; separate from the preceding visual audit snapshots.",
+  "apkSha256": "15ca0e678a5e7a8c66f452d941e104717373e639763b63b9cb7fc3d12ec05fbb",
+  "images": [
+    {
+      "image": "table-before-376.webp",
+      "scope": "controlled Compose before fix; 376dp, 100% text",
+      "source": "build/unslop-review-20261122/markdown-check/controlled/valid-markdown-light-376-1.0-part1-offset210.png",
+      "sourceSha256": "94c3f8c4785a8772e6f12b39160b62fd4484b5d34d60922951635c3cc1373286",
+      "sourceDimensions": [
+        376,
+        740
+      ],
+      "reportDimensions": [
+        376,
+        740
+      ],
+      "reportSha256": "5f40f91cbce7700ada2e1202fa38ac3202e2d6e3a0d8c86a1ee65720911fc1fc"
+    },
+    {
+      "image": "table-after-376.webp",
+      "scope": "controlled Compose after fix; 376dp, 100% text",
+      "source": "build/unslop-review-20261122/markdown-check/after/markdown-after-light-376-1.0-table.png",
+      "sourceSha256": "3ba16e9bc93fa446355444882c2f0a2710d116d0b258bfab036be3ad03f23ec6",
+      "sourceDimensions": [
+        376,
+        740
+      ],
+      "reportDimensions": [
+        376,
+        740
+      ],
+      "reportSha256": "e751acc8b35e994e5209566ff5b0f6ffb925254319a073ce12d17f9670b72905"
+    },
+    {
+      "image": "table-after-320-200.webp",
+      "scope": "controlled Compose after fix; 320dp, 200% text",
+      "source": "build/unslop-review-20261122/markdown-check/after/markdown-after-light-320-2.0-table.png",
+      "sourceSha256": "2715f6e28d96b900cf00505de214b4c22b081a7e3ab1bdc18522684be948f79a",
+      "sourceDimensions": [
+        320,
+        740
+      ],
+      "reportDimensions": [
+        320,
+        740
+      ],
+      "reportSha256": "c07698752717da39565ce07857ea08bc46e8d5127261590f5f6b1cb1dca7740f"
+    },
+    {
+      "image": "table-after-dark-320-200.webp",
+      "scope": "controlled Compose after fix; dark, 320dp, 200% text",
+      "source": "build/unslop-review-20261122/markdown-check/after/markdown-after-dark-320-2.0-table.png",
+      "sourceSha256": "0e6ff705d9254d95220689c952d542d019aea9a6a2fd0252999b72bc267c9ddf",
+      "sourceDimensions": [
+        320,
+        740
+      ],
+      "reportDimensions": [
+        320,
+        740
+      ],
+      "reportSha256": "30d3b32e5ee5aeb9302cdd5a41728501e69d60d71c6d784d4f914e050b99b54c"
+    },
+    {
+      "image": "code-after-320-200.webp",
+      "scope": "controlled Compose after fix; code at 320dp, 200% text",
+      "source": "build/unslop-review-20261122/markdown-check/after/markdown-after-code-320-2.0.png",
+      "sourceSha256": "abd67be1c464f421334a7f7789ebfe1e693d62baf32089226a1b888746bc5607",
+      "sourceDimensions": [
+        320,
+        740
+      ],
+      "reportDimensions": [
+        320,
+        740
+      ],
+      "reportSha256": "9d01d6aa43c212a530002d0fc58de2f9f0d7fa1bb272979826a8a29719071bb0"
+    },
+    {
+      "image": "pixel-code-streaming.webp",
+      "scope": "physical Pixel 9, model output while generation active",
+      "source": "build/unslop-review-20261122/markdown-check/live-after/07-code-streaming.png",
+      "sourceSha256": "081e08fa08f0fc627406713d1d9a818fd2ecccf4c8d7d0121ec5c9730572b47e",
+      "sourceDimensions": [
+        1080,
+        2424
+      ],
+      "reportDimensions": [
+        540,
+        1212
+      ],
+      "reportSha256": "911120079536678d2725b471f545495f76d291b4b5868b9db6518766ec034639"
+    },
+    {
+      "image": "pixel-code-completed.webp",
+      "scope": "physical Pixel 9, completed model output before horizontal pan",
+      "source": "build/unslop-review-20261122/markdown-check/live-after/09-code-completed.png",
+      "sourceSha256": "666cc8ed80b73b5749109b92870e06534dd9bbb5b1993cc44df823a74140cccb",
+      "sourceDimensions": [
+        1080,
+        2424
+      ],
+      "reportDimensions": [
+        540,
+        1212
+      ],
+      "reportSha256": "80302e2169c00e55d33624114f23303df68e0785e6d463dbe3af39ce46dae69c"
+    },
+    {
+      "image": "pixel-code-panned.webp",
+      "scope": "physical Pixel 9, code after horizontal swipe",
+      "source": "build/unslop-review-20261122/markdown-check/live-after/10-code-horizontal-pan.png",
+      "sourceSha256": "8891ab717d0003c740779097a03947836298871c8e8b7b5330511a36bfb68a5b",
+      "sourceDimensions": [
+        1080,
+        2424
+      ],
+      "reportDimensions": [
+        540,
+        1212
+      ],
+      "reportSha256": "11ad5041059606eccc4b0568b120ba68570e68a332d53dbd54ec8689eb8c0096"
+    }
+  ],
+  "tests": [
+    {
+      "name": "ChatBrandInteractionUiTest[jvm]",
+      "tests": "4",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ChatFinalAuditUiTest[jvm]",
+      "tests": "10",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ChatLandscapeImeUiTest[jvm]",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ChatMarkdownComponentsUiTest[jvm]",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ChatMarkdownStreamingUiTest[jvm]",
+      "tests": "3",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ChatWindowUiTest[jvm]",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "ComposerReflowUiTest[jvm]",
+      "tests": "1",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "CreateWorkbenchUiTest[jvm]",
+      "tests": "22",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0"
+    }
+  ],
+  "focusedComponentProvenance": {
+    "verifiedAtUtc": "2026-11-22T17:04:41.956960+00:00",
+    "command": "env JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home CARAML_VISUAL_EVIDENCE_DIR=./build/unslop-review-20261122/markdown-check/after ./gradlew :app:composeApp:jvmTest --tests *ChatMarkdownStreamingUiTest --tests *ChatMarkdownComponentsUiTest --console=plain",
+    "result": "BUILD SUCCESSFUL in7s;8 tests passed",
+    "ownership": "This reviewer added only ChatMarkdownComponents.kt and ChatMarkdownComponentsUiTest.kt. Main reviewer owns wrapper, MessageBubble, streaming test and documentation. No temporary diagnostic tests remain. No APK/device action.",
+    "scope": "Actual production MessageBubble with controlled known-valid Markdown fixture, light/dark376dp1x and320dp2x. Code tests additionally validate exact clipboard content,48dp bounds and actual horizontal scroll; nestedcontainer/tab/blankline tests included.",
+    "tests": [
+      {
+        "name": "ChatMarkdownComponentsUiTest[jvm]",
+        "tests": "5",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-11-22T17:03:51.219Z",
+        "hostname": "GM-G797VM7T27",
+        "time": "3.932"
+      },
+      {
+        "name": "ChatMarkdownStreamingUiTest[jvm]",
+        "tests": "3",
+        "skipped": "0",
+        "failures": "0",
+        "errors": "0",
+        "timestamp": "2026-11-22T17:03:55.316Z",
+        "hostname": "GM-G797VM7T27",
+        "time": "0.063"
+      }
+    ],
+    "sourceSha256AtVerification": {
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatMarkdownComponents.kt": "40cf7951f02ceeae2e6bd32fea2cd0883e394edd37599924f69a8751d9f6e302",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatMarkdownContent.kt": "85399d4249c6720aa75c06f7019fa00c636483ca89438116181ee42bab48f606",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/MessageBubble.kt": "e8a9c77088d1d59416adeed2315dbb439236d5e8b940482871081efea95f3542",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatMarkdownTypography.kt": "d6bf206b55dbfa42e174b845ba9196a03e6232da6a8119a7a0027c661c6516db",
+      "app/composeApp/src/jvmTest/kotlin/com/debanshu777/caraml/features/chat/presentation/ChatMarkdownComponentsUiTest.kt": "46903992d10fc1af513ce621328f7e26e0fa1d8ffaebff54ac245d88592ef8c0",
+      "app/composeApp/src/jvmTest/kotlin/com/debanshu777/caraml/features/chat/presentation/ChatMarkdownStreamingUiTest.kt": "d7e490ffefd101a341ae2de8390902b82ecf23e190e2bef75221853d8dbeeceb"
+    },
+    "pngSha256": {
+      "markdown-after-light-320-2.0-table.png": "2715f6e28d96b900cf00505de214b4c22b081a7e3ab1bdc18522684be948f79a",
+      "markdown-after-code-376-1.0.png": "50521b5be47e3a019738f7253645772eb75b58aba8e9bbc4204eb754b38e742b",
+      "markdown-after-dark-320-2.0-table.png": "0e6ff705d9254d95220689c952d542d019aea9a6a2fd0252999b72bc267c9ddf",
+      "markdown-after-code-320-2.0.png": "abd67be1c464f421334a7f7789ebfe1e693d62baf32089226a1b888746bc5607",
+      "markdown-after-light-320-2.0-top.png": "85ee9d125da9a81f57b12c48e061842c33285c0bdd88fe92eb7e12bf02e42f01",
+      "markdown-after-dark-320-2.0-top.png": "e885be86c90bcd9998937a63675d4680f2722539762f9e528997c7ee19a13257",
+      "markdown-after-dark-376-1.0-table.png": "ab91ac90ffddf48fba93faea34cc2209e5eaf96ab4fc6a50ec4f9969289e4a69",
+      "markdown-after-light-376-1.0-table.png": "3ba16e9bc93fa446355444882c2f0a2710d116d0b258bfab036be3ad03f23ec6",
+      "markdown-after-dark-376-1.0-top.png": "ab91ac90ffddf48fba93faea34cc2209e5eaf96ab4fc6a50ec4f9969289e4a69",
+      "markdown-after-light-376-1.0-top.png": "3ba16e9bc93fa446355444882c2f0a2710d116d0b258bfab036be3ad03f23ec6"
+    },
+    "commentOnlyClarificationAfterPass": {
+      "file": "app/composeApp/src/jvmTest/kotlin/com/debanshu777/caraml/features/chat/presentation/ChatMarkdownComponentsUiTest.kt",
+      "sha256": "ad32a968de8b809f1929b45d8e7067281aaebd95eb45ee432ee53a9e52bfbf05",
+      "note": "Clarified horizontal scroll ancestry comment only; no executable change."
+    }
+  },
+  "nativeObservations": [
+    "Formatted code was visible while the Stop control indicated active generation.",
+    "Completed code label, Copy control and overflow hint were visible; horizontal swipe moved code independently of header.",
+    "Table-request model response did not contain Markdown table syntax; it is not native table-rendering evidence. Table evidence uses known-valid production Compose fixtures.",
+    "Generated sample code was not executed. Native clipboard was not changed; exact Copy behavior uses an injected test clipboard."
+  ],
+  "limits": [
+    "No fresh iOS or desktop application run; no full verifyProject.",
+    "The preceding audit rotation findings remain open.",
+    "Report images were resized and encoded as WebP only; no cosmetic alteration."
+  ]
+}

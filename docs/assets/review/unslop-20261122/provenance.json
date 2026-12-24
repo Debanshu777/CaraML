@@ -1,0 +1,2517 @@
+{
+  "reviewDate": "2026-11-22",
+  "device": {
+    "model": "Pixel 9",
+    "android": "17",
+    "serialRedacted": true,
+    "pixels": [
+      1080,
+      2424
+    ],
+    "normalDensity": 460,
+    "normalFontScale": 1,
+    "narrowDensity": 540,
+    "narrowFontScale": 2
+  },
+  "apkSha256": {
+    "A": "4780d2548e5ce5664e18b20a06e7fe1723860077b109aa39115e19ce5bddf3e6",
+    "B": "f493c0d93ffebd856427a9ceb9548f903b9ee4aaf83bf6915012e1acc57aea93",
+    "C": "66269004a61ef38fc16021ce5b69bc80097e021be0be913b60a3d5135a4c8c42",
+    "D": "e2d9a968a3116b58fc8390da4e9f01ad3f0a27d3ab1722bab997ba3373e4506f",
+    "E": "bda52eba1cc1a8b27a8eab820f6ead330934dc5ae94a33b415bb967b7d921d0d",
+    "F": "bb2cb4f8230e7bdd6d01c311b264c96fc320bdf9659ae8d4ebf6d419d97b77ed",
+    "G": "141a20fa50e528f1021e6fafc2a6778182b32591a6fb2bf10e32a8e7377e180c"
+  },
+  "images": [
+    {
+      "file": "baseline-01-chat-empty-dark.webp",
+      "source": "build/unslop-review-20261122/live/01-chat-empty-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "e7468b2deb4778b5692b3026480fd44cf8f8eae08c3d5df42c7f2c2a8bcd39bc",
+      "reportSha256": "744eea26e885f88480f574fcb899488a975549072f0acb29cebeb92fbd1899ca",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-02-model-picker-dark.webp",
+      "source": "build/unslop-review-20261122/live/02-model-picker-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "300b96d6c46a32aa7b6dd1b4e9bfdc9f489cc7685ee24425352bb05a353ee0d8",
+      "reportSha256": "73beec44edd4873f960f272b2301d4a080dfccfb0f55508fccdb8c399691fd86",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-03-chat-keyboard-dark.webp",
+      "source": "build/unslop-review-20261122/live/03-chat-keyboard-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "dee12d0796b4b87b351652e9043249b865f1d51051b625b19618c86059741e4e",
+      "reportSha256": "350528c53d5cb20aee15e39d73114c6154108d9d976716136b5f3de5691e9a33",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-04-chat-live-reply-dark.webp",
+      "source": "build/unslop-review-20261122/live/04-chat-live-reply-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "f97a84a6d2edc04eee5ee9bcdadce29a13352f98f57fa010bbb207443057aa98",
+      "reportSha256": "31b8a441830712f1048d17ffca76a7386878c89e1c695f7f160ed339d0042598",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-05-chat-200-dark.webp",
+      "source": "build/unslop-review-20261122/live/05-chat-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "1f7c05cde1bde62e5cd093ff10ca851868a8e1fde61fe32311ebcf734bf1c5cb",
+      "reportSha256": "6124265c9d85781582c87ebdc24f64e8ea09a880538f375b06b8a5079fec17e6",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-06-navigation-dark.webp",
+      "source": "build/unslop-review-20261122/live/06-navigation-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "6a751a959286216b2f390c57feb8db9484f15ede0c80933caff6d5a2c686305a",
+      "reportSha256": "6a8cff179ac69df309b4852f00f86f11e3366cfac7cc4691fbb09a391ac17ccc",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-07-models-real-dark.webp",
+      "source": "build/unslop-review-20261122/live/07-models-real-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ae6fc979faa1227fa1cf839794e4736756c9239d1118f8360ad0f4114f23b49c",
+      "reportSha256": "238d8d1f2c7eee240688e84cdbea66444d212ddc452d3012a8de20f9956c1ff6",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-08-filters-dark.webp",
+      "source": "build/unslop-review-20261122/live/08-filters-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "4680b4d065adfd4fe94444e3f60bad901f0401bede1ea309cd7b679c7758c247",
+      "reportSha256": "7438fda7fddc9bf1753e3faea7ecc9129b25771bace73ba6f0925320368cc6dd",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-09-models-200-dark.webp",
+      "source": "build/unslop-review-20261122/live/09-models-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a524fb7174d01432c8a756819935e545fde9ed010e58af7e9f9752f4e1efbffe",
+      "reportSha256": "316155e6c670457222fbab7e99f3caecc05d207289da2c367a7e6956eff263f9",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-10-filters-200-dark.webp",
+      "source": "build/unslop-review-20261122/live/10-filters-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "d20a3127833f83b3d59f183dd994b22c434658771a21276269c7ec8647eedd5d",
+      "reportSha256": "bfce88a3bf5d7bcac9c24699ba1918a4ab65d5df101106ca3ca279e998896512",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-11-details-variants-dark.webp",
+      "source": "build/unslop-review-20261122/live/11-details-variants-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "41699b52242ab4e491863825d6927099b05f4b30c77187c6331a63e1344cc391",
+      "reportSha256": "7355b633d6e342fe489fa8b5281956a56b6a73d52033706700bdea7160d5f7ca",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-12-model-card-dark.webp",
+      "source": "build/unslop-review-20261122/live/12-model-card-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "d1a6cdb7ca3e7a1869c8ba3ce08ffe06327b8bd36ef9c0ed08373975e9729694",
+      "reportSha256": "0f1e9042401dc1fb5420bef0788fabe4ccbf0ed855dba4a76a65d09974270490",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-13-technical-dark.webp",
+      "source": "build/unslop-review-20261122/live/13-technical-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "f8688e19d93669bd80566997bf490cf432e3880e7cee0077d3a93f636690b657",
+      "reportSha256": "b8889edd003c419c7d52a666b48decff575266066f897b362d52fced7f7b03c4",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-14-technical-languages-dark.webp",
+      "source": "build/unslop-review-20261122/live/14-technical-languages-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "bd1bc0494abad63cb2ead7e4dcd18e4ac371779e1d94b1e101aaf42f8dd382d4",
+      "reportSha256": "4f202895f7e964f75fc385facba5f53f7929389011b7a753d7225457988a6391",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-15-device-fit-dark.webp",
+      "source": "build/unslop-review-20261122/live/15-device-fit-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a938c4a97635e60dd6e6b9b0eafbbb22a8a8d0a9af4588a99bfe393fdc5201ca",
+      "reportSha256": "07423c4171ad3eb084fecbcf38d67b4adf23d2c7bdf65a9666d97f55aadfa2d8",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-16-downloads-dark.webp",
+      "source": "build/unslop-review-20261122/live/16-downloads-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "d065708aadea81bd535f77011e98ae5ae4b45ec40e8c1d1d261925b698e47d05",
+      "reportSha256": "1fd02ab3bafc70e856345bf7c17ab4d0f13cee24b8edb6d5a213ae0411066802",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-17-downloads-selection-dark.webp",
+      "source": "build/unslop-review-20261122/live/17-downloads-selection-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "db8a6e3dbb8668a6d2f8a5a42bd28ac7796cf0038fbd2416943114adf21818b2",
+      "reportSha256": "7e638c20806e6e6b4a16c4aa318b4a20ee96d89e9e31a3fbd85d6be28e28a981",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-18-removal-dialog-dark.webp",
+      "source": "build/unslop-review-20261122/live/18-removal-dialog-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "2660151dad44744e87b3c896d505141362092397ca8b7f5758f32dcc3df70717",
+      "reportSha256": "f7c8d49b97ef2bd1b2820ad34f8645347e29563bd2a6da32d9dd54b200012dc8",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-19-device-dark.webp",
+      "source": "build/unslop-review-20261122/live/19-device-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a3ca10203e0737b9612077675f8afff72abc3739d33404773ff2d5ea01295fa5",
+      "reportSha256": "e461b753d7e864255a80a88cc8718dfa0dbf6faeaa58760c5c5ec24ae80235e4",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-20-profile-dark.webp",
+      "source": "build/unslop-review-20261122/live/20-profile-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a0c22e841d3b04e4ed1389103cb11a37482954033b725350184a379d57165b12",
+      "reportSha256": "f0af05b29dd9cf12ce0199954c9397aad60bdffbba00b84cabaa81d9e63dd4d5",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-21-settings-dark.webp",
+      "source": "build/unslop-review-20261122/live/21-settings-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "1e27ec150a5de4c119b536662ac4039db2cc6c0a5d69c52453cd723c22262020",
+      "reportSha256": "c92bc5ad6e5ad79feb11ec1f942690a02e7f61e25b34a165c731a78d16e1f14f",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-22-onboarding-ready-dark.webp",
+      "source": "build/unslop-review-20261122/live/22-onboarding-ready-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "2aa1fa3b2f844b2c33a216a432b60306c605de3852617b37d9ba72c1de3faf92",
+      "reportSha256": "82ed97f581d12fc13940e0853466b2a49dcffa26987ad22c746ac8fcf7db85c4",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-23-settings-light.webp",
+      "source": "build/unslop-review-20261122/live/23-settings-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "9df599b822ed0072176f965ebd3297471bf1b9b61b2c97d9858bf1a7162c4768",
+      "reportSha256": "7bc8431a25a945b86ac11c76151207bf41f38ac7bf11590f33c2332c0687fa05",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-24-palette-light.webp",
+      "source": "build/unslop-review-20261122/live/24-palette-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "653a2d7c4aec0554794868d825cf22eab18780e9277271fe1e50c8afbc98eb44",
+      "reportSha256": "cf289611e25d49b9735ad02eacd6bf750b4e750792d98756cd1afeb8a3db00c0",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-25-settings-recommendations-light.webp",
+      "source": "build/unslop-review-20261122/live/25-settings-recommendations-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "6eb0b1eec0332c2f33ae52851860cb7952bc74ab58cf7141f31a18418b008409",
+      "reportSha256": "58a63cce52688e39321b4e54f453e2db8271379b4db90c0424d5aac2c0375dc6",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-26-settings-generation-light.webp",
+      "source": "build/unslop-review-20261122/live/26-settings-generation-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "9ae35c260595967a805270ab7b3dc3e8a1f8fc5f41445cf589dc58797fa7d198",
+      "reportSha256": "283cef0c23fe5a503fdebffe59b4ff9ff9deacabd2b9bc72ef839920cfae7c9b",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-27-calibration-dialog-light.webp",
+      "source": "build/unslop-review-20261122/live/27-calibration-dialog-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "01f4da59454d48a4f9833f0c5bcab0f0f583ae213260525c8a7278c2a42c8245",
+      "reportSha256": "6b4b05e4d77f321516f226a4e23c2ea512ee391b9482fa3c186e96d1daa57d88",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-28-settings-runtime-light.webp",
+      "source": "build/unslop-review-20261122/live/28-settings-runtime-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "5d9d992be792e0066e2bbb9322baab8ab3c25a8fe87dcea81d7b8dab06e23ca2",
+      "reportSha256": "301de50944ffe95e6d3ad32096ccfad8dd821b5e9f59c0148c7a9ee71f63723b",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "baseline-29-settings-gpu-light.webp",
+      "source": "build/unslop-review-20261122/live/29-settings-gpu-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "1005134ab56bc02e1c9c5343dfa1d37d94cb8c7346f93417873a273c2e9eb31f",
+      "reportSha256": "1f97e6c2dd8560c5c87e01f497b1b80f9a1ed35b62a2319b2293993ab9f3abdf",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-01-chat-empty-light.webp",
+      "source": "build/unslop-review-20261122/live-final/01-chat-empty-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "adfa875abe45c85ec353b8ab0679f96919a0a1ff6c012ceae4fdc895b13d8b0f",
+      "reportSha256": "732f155435a2acd572821428fc84c608a9f911e5e2ce0a224ee7ac04e31bd976",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-02-chat-320-200-light.webp",
+      "source": "build/unslop-review-20261122/live-final/02-chat-320-200-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ea5d79ea1eada8aa6e72113a5a04ba8aa6f1fe0ecd2b7f97c8382c7bce2c2373",
+      "reportSha256": "6f16df3543d1f6aa8efddfaf6f5488e13c08e6525f1821de0b652afeeed86c27",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-03-chat-reply-actions-light.webp",
+      "source": "build/unslop-review-20261122/live-final/03-chat-reply-actions-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "847311bbd437ed690839365c4aeebea208a3837aaaac1c54af8a3568d725b71c",
+      "reportSha256": "e926bfdfa19ca600049f64b9a23bcef74fcf6a3df1596f565a9e81d5e6f92b7d",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-04-reply-details-light.webp",
+      "source": "build/unslop-review-20261122/live-final/04-reply-details-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ce6c6b942eed6b753d24e62a639edd5bc52e56001e7b3aa5a626d09c00d918f5",
+      "reportSha256": "0b9306782e5c4999ddb191759815479f86e2a9317da92a3cbf3fe0d46694161f",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-05-reply-320-200-light.webp",
+      "source": "build/unslop-review-20261122/live-final/05-reply-320-200-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "7d7696b3dcc1a7b5f18110fe3b6cbabe6a999c7db87d9fd00d2abc2b2376ad4a",
+      "reportSha256": "dd6f539ca88ddf997712b8cd539737edef463ef867e3d8815c7e0adaf23da85b",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intermediate-06-images-empty-light.webp",
+      "source": "build/unslop-review-20261122/live-final/06-images-empty-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "21ea511048706735e395e243476464134020c4a55a03a56c073b55c01d06bff0",
+      "reportSha256": "91a9a4bb83e4924cebf00157797729852348977fb47cc79aaa1394af4617767a",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-01-videos-empty-light.webp",
+      "source": "build/unslop-review-20261122/live-current/01-videos-empty-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a339ebaf9a569a696043f67a8707cae7a29b99cfa6498f7843ecc0996336f7a5",
+      "reportSha256": "82061515f11d840adef65e3dafaeed0687d33886fc47f32fe2c5a49d4f49935e",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-02-models-light.webp",
+      "source": "build/unslop-review-20261122/live-current/02-models-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "53024af19e07bfd6c5e8c2322794c9745290f5f64154d26e63e2b74df6a966ce",
+      "reportSha256": "36d95699df37b98d0575930765af83f169392d7a05123ddb799c1d222f740ee3",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-03-filters-light.webp",
+      "source": "build/unslop-review-20261122/live-current/03-filters-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ef641c961cea5244f29bc5a63d2985e100ca8da222b5e53df2b6385a6a70064e",
+      "reportSha256": "45ba88a50c9e9483f7c2d98312c871edfaf36d45801b30af8137bcd9fcbab267",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-04-variants-light.webp",
+      "source": "build/unslop-review-20261122/live-current/04-variants-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "8b63193a3d9bedbed5942e72cb4faa4a02c0d8e5358501f6ad8949494dc0f1b9",
+      "reportSha256": "4054a12cc1b4189a80c583f90efa6f3c449e54935838c7aa1e7ea5e33d462391",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-05-model-card-light.webp",
+      "source": "build/unslop-review-20261122/live-current/05-model-card-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "4b8e0a3e20213c93c02e90b9090a5b79c2fb7145ee0065fa04837fafe02a225e",
+      "reportSha256": "6d56f4864bdde95e5ffab80e18c5a725964d57926d2041314da61b948fd7c0d8",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-06-technical-light.webp",
+      "source": "build/unslop-review-20261122/live-current/06-technical-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "368fa49f09f5edfba2b8a9501d498e4ed5b18cd57686b50d384368f3eb608505",
+      "reportSha256": "ddac554b27c5c7b758e46ef478b82e0773a7daac67e126a52a46a12840f57ed9",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-07-downloads-light.webp",
+      "source": "build/unslop-review-20261122/live-current/07-downloads-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "0243490d518260e3db2da3f2a079939ec5f1d773a09a87402754b216e038be1f",
+      "reportSha256": "55f4f758e2066fc7c00e871a4c5f4e36994877f7f4a14704563666f90f17a406",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-08-settings-light.webp",
+      "source": "build/unslop-review-20261122/live-current/08-settings-light.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "3f78b994df2d33d4c8c68bbb3602efa55be3fc04053075516f786bcd8e75c5d3",
+      "reportSha256": "891daede3350955567d3ba4b2298dc1dc06dae1207983df3354d0ac93cb98e82",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "current-09-settings-dark.webp",
+      "source": "build/unslop-review-20261122/live-current/09-settings-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a2ddd5268ba6073b228905729ff49d964b1c5f34c8ccda1fe867fafab86e45c4",
+      "reportSha256": "b1941ea66b86fd122b8d233609f88ee3b47b6d46052c34d04331f1c21756fadc",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-01-chat-empty-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/01-chat-empty-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "3d29d7180c9fb5a848dad10422ff0296449fd250483178fd8beba7a5fa5eeb9f",
+      "reportSha256": "b00bd591184e5917fc3ad9d9802772ce49a4ad6feb886d3e45504618f90a540e",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-02-chat-empty-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/02-chat-empty-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "92dff0a9f654f4db90cdcf73bd43d05533f3556baff2c0dfe7cc151ab10a3111",
+      "reportSha256": "1d603351caa8c9a95e7690ca3b6639085c1bec502a934755728d3f54550632bd",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-03-chat-keyboard-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/03-chat-keyboard-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "63ddd94e6585530669e1f73dd9c27d363ed7a19aceed2e46f01014fe884bcb07",
+      "reportSha256": "96115e03629d946203bfed8b2bc523b9023a074b9d0f06f598ea9bef91b26b5f",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-04-chat-live-reply-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/04-chat-live-reply-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "424bbee9391b97495d4018914f1de637a5d49c65d6f1c62a1a23c9a105ce292e",
+      "reportSha256": "fffd722c08ed144e2782876b08967b75b4577ef038ef98b7906f22d140dca4e0",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-05-chat-reply-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/05-chat-reply-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "455ad044ae1fdb737579beb119d76c439c2d843eaa298f7d90064e1a00a1555c",
+      "reportSha256": "12b95653b0f0125d81fd756cccced66d23100cad08863070306b259361eebeb6",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-06-chat-keyboard-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/06-chat-keyboard-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "05cc66e50992e763a09f0909837e2ff1abb3b7ecc9cf12ac023fd557450af3ee",
+      "reportSha256": "cc656f54bdc998d31b91aa074a9703ddf155ee63415db05d2afc8579131f8b99",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "compact-07-chat-keyboard-320-200-settled-dark.webp",
+      "source": "build/unslop-review-20261122/live-compact/07-chat-keyboard-320-200-settled-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "05cc66e50992e763a09f0909837e2ff1abb3b7ecc9cf12ac023fd557450af3ee",
+      "reportSha256": "cc656f54bdc998d31b91aa074a9703ddf155ee63415db05d2afc8579131f8b99",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-compact-error-200.webp",
+      "source": "build/chat-window-polish-20261122/renders/window-dark-320-740-2.0-error.png",
+      "originalSize": [
+        320,
+        740
+      ],
+      "reportSize": [
+        320,
+        740
+      ],
+      "sourceSha256": "4ff2dab1eb98df96abacac16fdad125bd83f545c727f52585033e10b9bf7dcda",
+      "reportSha256": "2ab1577eabb98344ab693f85d495e97ee238e2e8872bab8207397b17a072d212",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-compact-playback-200.webp",
+      "source": "build/chat-window-polish-20261122/renders/reply-dark-320-2.0-playing.png",
+      "originalSize": [
+        320,
+        740
+      ],
+      "reportSize": [
+        320,
+        740
+      ],
+      "sourceSha256": "a148b2d511832339381bf0b439baee57939af282177ad39aa037ca67f2afd64e",
+      "reportSha256": "6038079afe2846f1d91b95145c86f4b0325dbc57e353432e8d1c3dd48afb095e",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-font-specimen-200.webp",
+      "source": "build/unslop-review-20261122/typography/font-roles-light-200.png",
+      "originalSize": [
+        2960,
+        4624
+      ],
+      "reportSize": [
+        1200,
+        1875
+      ],
+      "sourceSha256": "aff6b72a295545b639cdf0f821a1fb4f05811e3e372d137ac11ef9a98e163604",
+      "reportSha256": "8597ed9bd866eab6386a059cdc32ba23b53627e59448bf84284b1c948d9bf0fe",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-recording-before.webp",
+      "source": "build/unslop-review-20261122/speech-previews/composer-light-320-2.0-conversation-recording.png",
+      "originalSize": [
+        320,
+        520
+      ],
+      "reportSize": [
+        320,
+        520
+      ],
+      "sourceSha256": "dce182fa7e90182e5886856a0283660aa19955097fead6aa31a3432fcb476da1",
+      "reportSha256": "b56eeb9e6cdd2f98a25399cf1f0ceceda2a5033112dc30dcdeeee8d1f158f8fe",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-recording-intermediate.webp",
+      "source": "build/unslop-review-20261122/speech-final-previews/composer-light-320-2.0-conversation-recording.png",
+      "originalSize": [
+        320,
+        520
+      ],
+      "reportSize": [
+        320,
+        520
+      ],
+      "sourceSha256": "5bcc6596f8af2358d6f8aed477c644a2e3689e51f04f813b0c2e207c46a33858",
+      "reportSha256": "00d179590f61328787b490ec933a5cee61d2ab9df3211b719a04a7f81170606c",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-onboarding-welcome.webp",
+      "source": "build/unslop-review-20261122/onboarding-previews/onboarding-welcome-light-376-1.0.png",
+      "originalSize": [
+        376,
+        740
+      ],
+      "reportSize": [
+        376,
+        740
+      ],
+      "sourceSha256": "ce5a080a586edbcb34a6cd7cfe914c301e09810aa243c9f8f3d476bb756917b9",
+      "reportSha256": "44a5b257850e8e4d2c8776c3018313967222b1aec7221a9fc0665f3341cd8960",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-onboarding-welcome-200.webp",
+      "source": "build/unslop-review-20261122/onboarding-previews/onboarding-welcome-light-320-2.0.png",
+      "originalSize": [
+        320,
+        740
+      ],
+      "reportSize": [
+        320,
+        740
+      ],
+      "sourceSha256": "be2ecc056e4df87f55b6586ecb75fd248b92aa2398edb44b2da825f81af4a75c",
+      "reportSha256": "6ed034608ac98806be06178c74dc13ec3ab92d518a7469463c2bd6e2367dc021",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-onboarding-progress.webp",
+      "source": "build/unslop-review-20261122/onboarding-previews/onboarding-progress-light-376-1.0.png",
+      "originalSize": [
+        376,
+        740
+      ],
+      "reportSize": [
+        376,
+        740
+      ],
+      "sourceSha256": "d7ae79185c3f9bb85d12f6c8893be33fc86dbd892d09226cf3b6781838673937",
+      "reportSha256": "699626ad25a1832e1726630f37bc837eed1ed5655961a74401794cc82a2182b6",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-onboarding-failure.webp",
+      "source": "build/unslop-review-20261122/onboarding-previews/onboarding-failure-light-376-1.0.png",
+      "originalSize": [
+        376,
+        740
+      ],
+      "reportSize": [
+        376,
+        740
+      ],
+      "sourceSha256": "3370116b5e8ae6c17db20d1f8aafb7a63938f8c371ff082e1782ab8398873815",
+      "reportSha256": "8352279b0a3e2e36b6109fe580abf0313e633f3893c9c2032ccdfac3cc995a3b",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-historical-image-current-renderer.webp",
+      "source": "build/unslop-review-20261122/onboarding-previews/historical-sdturbo-current-renderer-light-376-1.0.png",
+      "originalSize": [
+        376,
+        740
+      ],
+      "reportSize": [
+        376,
+        740
+      ],
+      "sourceSha256": "74775a850c6ab1b4743062dbc6b90872d277f0e32767074d9cd9f9d0f4765e49",
+      "reportSha256": "678b1851c0c6dafc56a2989f17f4a79a02fe4cd54c08d3d4d43fcfbd029ca736",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "preview-font-specimen.webp",
+      "source": "build/unslop-review-20261122/typography/font-roles-light-100.png",
+      "originalSize": [
+        2960,
+        3672
+      ],
+      "reportSize": [
+        1200,
+        1489
+      ],
+      "sourceSha256": "1fefdeb5d50e6c8816f73159abc44fac6418fba73776d2a23d08aaca02419f0a",
+      "reportSha256": "e1d6e6fbea2ac74686e7118c06bc95a331e36e33e106c5eb572bbc314b6a9acc",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-01-keyboard-normal-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/01-keyboard-normal-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "9a0260bd2f6e0aaff92d1a311299123c181010608fe54b772119565434df29f6",
+      "reportSha256": "46c4de7162d7fec3c332fa623dde6132d5f2ed2b9eec088278b3bc2e94ed5447",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-02-long-reply-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/02-long-reply-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "a8561c4d83a7ae7fbc9af3b8d453ff40a2a3b6cf6d796f8175a10e674a5f6d82",
+      "reportSha256": "6bc932d7d89127e40609eecf028b5976806352f7439ae29ae9e69eaac7133fa0",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-03-keyboard-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/03-keyboard-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "4064dea2af6a9040386e17ae8c06c00567160b1797cbf0ab2b7947ba5a81ac3c",
+      "reportSha256": "2b00dc65b0a75635c5b9e9d80659c605f6b4c76e9f2d03dac2b19f388e17a1d3",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-04-keyboard-editing-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/04-keyboard-editing-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "791659d8debe10750ac582793197f8fd769722bdb1e960b0dc55af81cbbe8a28",
+      "reportSha256": "07638000d7727a63db940e33ec9282edc4ba4273de04190a6e861171f543561d",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-05-keyboard-reopened-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/05-keyboard-reopened-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "4d48152bcba0d54eb7f100c06a1c96c28690c40b9c4f00f764816aa6ec4a0588",
+      "reportSha256": "ad3857827011eca8bf8884b14739288a3d1759b9133f7c4318936eecf2e9ab24",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-06-keyboard-reopened-settled-320-200-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/06-keyboard-reopened-settled-320-200-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ae77dbb46712140026f930b68f3878559acf1d5f303e60e38c5e02d17282c1a8",
+      "reportSha256": "954b961560d3c46424ad08cdac4dc9bad61682f1b5e3269b436624a0609f6616",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "keyboard-fix-07-restored-normal-reply-dark.webp",
+      "source": "build/unslop-review-20261122/live-keyboard-fix/07-restored-normal-reply-dark.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "e3454ff1dd954f2e838b594a13ee4fb51002eb72ad33992347ab4125fc565434",
+      "reportSha256": "7a2810396383b6cf201338711c9a41311a67fd46f0530b1df44ca752c824a091",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-02-landscape-left-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-rotation/02-landscape-left-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "ca12b28a95b0d04dcdf7d59c360fa5f5e1ea05b477d6306ba2ed936a57150e5c",
+      "reportSha256": "9cf04b17e622f06bf0b8f2b8f2b446840c8fc14a694515a3d5b918f61b2c12d5",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-03-landscape-left-keyboard-focused.webp",
+      "source": "build/unslop-review-20261122/live-rotation/03-landscape-left-keyboard-focused.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "b30077dc68c6a06a935f2b51de3f451d9d3d517251c7e945b3dd1310a770fe52",
+      "reportSha256": "fdefc38fcfaff3ba360b0ec486ed9a5de3395e89c3e17f5afa9300e2d251e4da",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-04-landscape-left-keyboard-settled.webp",
+      "source": "build/unslop-review-20261122/live-rotation/04-landscape-left-keyboard-settled.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "85791549ec6706358368cc53b3bd29b0d2dab8fffa8d78bad32d4854538d833c",
+      "reportSha256": "5f1084d8285be2e0063bbae482cbf0d9f763fdb7567bebb5fe7b5c7f56a181c3",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-05-landscape-right-after-rotation.webp",
+      "source": "build/unslop-review-20261122/live-rotation/05-landscape-right-after-rotation.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "58560d925b00a893dc6bfc02408d0644e464063c8ed6f3625d8252280e82828f",
+      "reportSha256": "38004dfe69f2078356b73031d08444336e343fed51c1eb2d77ae97076e55bb77",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-07-landscape-right-sidebar-open.webp",
+      "source": "build/unslop-review-20261122/live-rotation/07-landscape-right-sidebar-open.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "984d860e54543b912894bbcb7728fd4a6043f9ce9b5b5834a75c9268895eba79",
+      "reportSha256": "730038bf2d8a256160e6be0d377bb98ac18b6055b9344b71958e30b80232e690",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-08-landscape-left-sidebar-open.webp",
+      "source": "build/unslop-review-20261122/live-rotation/08-landscape-left-sidebar-open.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "4532db645fc3a72e86cf960572e823917e00c93f0b940edd8118bcf995711e30",
+      "reportSha256": "5711460245b3a7a8d45b59fcf63057aeba878798cd7c0e68c226639ab1102543",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-09-portrait-sidebar-after-rotation.webp",
+      "source": "build/unslop-review-20261122/live-rotation/09-portrait-sidebar-after-rotation.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "15f424331472e258d6527ab78631e141a57bfd41186492cb2fc34007c07e21ec",
+      "reportSha256": "eb050c6c728d591541a75f982d94b328b659c296e86d68d37e4272dd8fac327f",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-10-landscape-left-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation/10-landscape-left-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "9b681cccb9aa37b22b2730249fedd6aabea187087fc4c0c6a2ded4673487f390",
+      "reportSha256": "a4d08055247c400abfcd02dee7914e9c6f8f73c2f6c3e9745d7bf4aeff3958ef",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-11-landscape-left-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation/11-landscape-left-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "fa61864c3b8dc0c31c7fbbded8bf68c258c27464260f0ec0759b6e61b0675ecb",
+      "reportSha256": "18cb1fdd7ee656816f1640c518a46b0ab1412c158565e4a32d39044f93eebe0f",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-12-landscape-right-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation/12-landscape-right-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "dd15dfb49161ec186dca69301109068716a37d271bb70152de66ce0777c08c7a",
+      "reportSha256": "e99009591115a074abc4277de5aeb4f26e7b95ef32630d37573019d1d3c636ff",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-17-filters-sort.webp",
+      "source": "build/unslop-review-20261122/live-rotation/17-filters-sort.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "9a7f8aade7328d9803cd994c996446fa25b616a259cfecd1b55f5fbdcd8c815b",
+      "reportSha256": "83d32ba7cfe126ff42449670cfb31aa51a03980920451c43972c33b37d53bfa2",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-18-filters-size.webp",
+      "source": "build/unslop-review-20261122/live-rotation/18-filters-size.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "6314db206ef4862a8932cc18619b06cc00e72439f32544df58014e157fd47eb1",
+      "reportSha256": "03592c0c7d67f534fae0647b7a675629f3ffd319b89965419f29c38ed73cb826",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-19-filters-left-landscape.webp",
+      "source": "build/unslop-review-20261122/live-rotation/19-filters-left-landscape.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "36e89152e8ce213c526c6cea0ecca07d4cbd1e89e58e77ddccf8553608d1853d",
+      "reportSha256": "3b496abb9a0dd0cca8c49e415d3da1e5e67f2b3dc807612aa3bc9680b12dc951",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-before-20-filters-landscape-open.webp",
+      "source": "build/unslop-review-20261122/live-rotation/20-filters-landscape-open.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "103d2eb5452ef0dbc1ab571fd9f67cceaa582e0cf39f8ec632c51e53944f1fae",
+      "reportSha256": "221f5af8e6dad0853a488b39ddc6794c4d9967c19e6cbeee2c79e15d03ba4332",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-02-left-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/02-left-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "b4ae448d2a88835f3493a4348758c8aaf1b6a02f6b67b5853ae9e895a2c00bd9",
+      "reportSha256": "88a06089c853907be0553ebea0e72bb26228501406a8f1dca10b93f7f8c780b8",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-03-right-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/03-right-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "3b4e567fc802a1012b7da5ee44481413fa357111f9e36dc17a67d20adc8c36ec",
+      "reportSha256": "3169b85d8e02384758c129e34ceaa4b38c7e5597a4116ffc01ac5b0ff85dd9ab",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-04-portrait-keyboard-return.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/04-portrait-keyboard-return.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "74531b9dd76d5d2b2da0cf868d58dd657bae422cdcfd0818e3eb254ac03c7e24",
+      "reportSha256": "241fbb91d151215a148b9026c857bd93fb10234c3a676f4253c07d6e03d5b317",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-05-left-sidebar.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/05-left-sidebar.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "7ed33b00328f5fee3d073400b3fd286024900c5c16213808e77956f586c471b0",
+      "reportSha256": "13df7f571d9f4d3e85555a9919119378bd4d33e3eda8a1a0ec1eba3e444e4010",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-06-left-sidebar-scrolled.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/06-left-sidebar-scrolled.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "b292116bc111b52a4a4991bd59379787a3ee56be3e227d0ad18b5b614cbee0a9",
+      "reportSha256": "e6635a4e3557642413329da802d1cc86bad8a42496bf8e9bad00abdd30987a78",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-07-right-sidebar.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/07-right-sidebar.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "3298761a393ac7d8ea12f29a85d03f197b1ee0eb89e3ef3fcfd8a54d957f32ca",
+      "reportSha256": "630b597bde7153f19d303ae3a2f9fb5d62e7abc32e43a68dbf9ad3e755e03d95",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-08-portrait-sidebar-return.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/08-portrait-sidebar-return.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "57bbb0174e6a7f999af29728876084f34e78f6569c43d22e6afa6efbf52b3ea8",
+      "reportSha256": "21a1df68c815d386db9193b1128bb1837331cd1d5618b050d895010ac42e21fc",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-10-left-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/10-left-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "92caa2f0ba8f84ad75213a1d1276816eb3f4e2218aa2aad79c1a8e159557c310",
+      "reportSha256": "5571edc8ed98e8f6576f6a9400f29f18961d3efa6897208c5fa3fbcc549699b8",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-11-right-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/11-right-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "a3f4e152eb184c03ad14141606d8cd5141955f4462cd3a40f608d468a9fee1d6",
+      "reportSha256": "cc259b556f42ab138edfba726c2c6c155c2b657ac4cfbfb20f44b927a9ee48be",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-12-right-sidebar-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/12-right-sidebar-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "7b28170911eb663ef98594ef9a340742e21c5debcf1b66efb0db04132dad6d66",
+      "reportSha256": "64cb5146dff813a5b65f218e375f55ca89d9e0f626829f1f07bbabd1f43c6563",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-13-right-sidebar-200-settled.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/13-right-sidebar-200-settled.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "7b28170911eb663ef98594ef9a340742e21c5debcf1b66efb0db04132dad6d66",
+      "reportSha256": "64cb5146dff813a5b65f218e375f55ca89d9e0f626829f1f07bbabd1f43c6563",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-15-portrait-keyboard-200-return.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/15-portrait-keyboard-200-return.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "4f938f67bac114f1d97791ca3bf6ac3a8dd7f35fbbcc2830c3ad9d5a331a41c7",
+      "reportSha256": "f5ad6e8772647d187ed0141af952418416239d2047a182e1574e1ba08e2fbb03",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-22-filter-left-landscape.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/22-filter-left-landscape.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "6bf77fb2ccf7cd578947e9fbbe9b9fc4c5577797b26fce8a6b043b065d45d6b0",
+      "reportSha256": "64e57060ee27df85d1921d33587eb9f8590b22fe7b987c842f9180bff2843407",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-23-filter-right-landscape.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/23-filter-right-landscape.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "a38e187305b29e7b0fa22773892fabab38696be4a1ad2701c23eb3ee2f1041f2",
+      "reportSha256": "19187a20f88988f01eaccb21b05ed50f47cbcc22314eec31185d6ec6c34743d7",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-25-filter-size-landscape.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/25-filter-size-landscape.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "53119e77cb7a3ecfc1b7152200d87b441170748834f38d9e0bdf906bdd2ed9f6",
+      "reportSha256": "8f1bbfd8dfc10c5b66ecfbdfefbfc58ecd6e82e6e909bca3fbfc22c6ca3a66fa",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-27-filter-right-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/27-filter-right-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "81366560785a10363f4755460cd9ea1a2119c70752d986484927ad46a035ace6",
+      "reportSha256": "10d2b8f7afccb069263e894abcb416325c4c6363ad557002b8fde7c7d7a815a7",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-28-filter-left-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/28-filter-left-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "cf0f266dd77c463a531929604fd47dcf73e4ccbc76fd59146d8c73b6efc1acd0",
+      "reportSha256": "14662f513bf9cd0497949fcbc1bc2655b80fe987d3e360c09ad261f321124166",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "rotation-fixed-29-filter-size-rail-200.webp",
+      "source": "build/unslop-review-20261122/live-rotation-fixed/29-filter-size-rail-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "bba14d6c3cda595549bf91d0d23043a5d8330d0ac424aab1260d8e35a7ebb895",
+      "reportSha256": "00dc2d1e198176c179ca712440ed0d90f4686ff216cf07347268a6d364fa367e",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-02-left-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/02-left-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "26ddcc84caee0b455388813577c49fc228b045741a7fc54f81ba3cc87873357d",
+      "reportSha256": "152331f651a1087066e72cf04d2f2e699343e19daa7ad16f37905b442485e95a",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-05-left-conversation-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/05-left-conversation-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "8607918bee1e24fff6f1bc830334f49882caaf0d20ac7e3d04782bd3aa7eb34a",
+      "reportSha256": "e382939210a92089c11c1fe72c1b2c65f1d726bcd2b269391719fbce9ccd6856",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-06-back-kept-keyboard-hidden.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/06-back-kept-keyboard-hidden.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "df77d0ff76c325d92f157223e7ecb6a5766feaefe068ffffb2b73ba2508c506d",
+      "reportSha256": "f40b0b39cbf6d0fe1ebff6a62194f3dc66316aa139bb98d3bd592f68b693b6e4",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-08-left-menu-dismissed-keyboard.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/08-left-menu-dismissed-keyboard.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "082cb674741cf5de69eba35a000aeccf5e5754b2051f557f86cc4b28eca5fc04",
+      "reportSha256": "3d2ccd0fd6c339aec487b77f7f25a15b710bee5d219f0c98d4125eae878e8122",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-10-left-sidebar-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/10-left-sidebar-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "0492317538ea998c4503a559a76aaf08629c489c3a7e5266b8447cdc975c0c10",
+      "reportSha256": "1f413539a6d87da172423e478fd7f2074dc8ae68e239b1ed2d254e9575cf9b71",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-11-left-sidebar-scrolled-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/11-left-sidebar-scrolled-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "4cd355ebf06888b4269028dcacdad879fecdb33ce450a3dbc15d92e467fd562c",
+      "reportSha256": "0465ba01dfa809197624994921b153009de82dfb2ccd1c9beb715e36503d266a",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-12-right-sidebar-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/12-right-sidebar-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "fb55b6f39f88dbffa15c1ca69c2a8b9fee0ae341493bddb2748d2afcd6b155a3",
+      "reportSha256": "8401670595afa78262faba7a1a54bc2793f769352f7bf263cb94888a56b096ea",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-13-portrait-sidebar-200-return.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/13-portrait-sidebar-200-return.png",
+      "originalSize": [
+        1080,
+        2424
+      ],
+      "reportSize": [
+        540,
+        1212
+      ],
+      "sourceSha256": "ba009b6bd2e7095d0f40d66d26e81ee89026a71fda0c0c8f55ed40af323a0680",
+      "reportSha256": "ec63d26e1c29263a7e49433df9e53cb0a84049f1f3c8e9d53e0fde83cfb86af1",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-15-right-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/15-right-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "97f0eac146cdb45ce22c51db20fcb64852f6cf3624e7cf35bd4580714cfced86",
+      "reportSha256": "d2fc420dcfdd5ac98aa65781efe324a0fccda784c115ee0a8bd56d2c34a03bb2",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-16-back-kept-keyboard-hidden-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/16-back-kept-keyboard-hidden-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "f1f1deb5519c06af3291c4a252e241cb44a37da564f3ce2d3094a59623d09766",
+      "reportSha256": "805cdc6adbb6c027cb7f3f29fac8824db032224cf0402fc5cb018952f1554186",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    },
+    {
+      "file": "intent-fixed-18-right-menu-dismissed-keyboard-200.webp",
+      "source": "build/unslop-review-20261122/live-intent-fixed/18-right-menu-dismissed-keyboard-200.png",
+      "originalSize": [
+        2424,
+        1080
+      ],
+      "reportSize": [
+        1000,
+        446
+      ],
+      "sourceSha256": "b027f84e08e5433d8562d7bf0015f68b4c8ef34f7523d258653c642407e05b59",
+      "reportSha256": "4297ca63537fadb69d0adc53f63f4541589c06571eeaf333555a2510cc060c49",
+      "treatment": "Resized with Lanczos; WebP90; no visual retouching"
+    }
+  ],
+  "compactRenderProvenance": {
+    "sourceFrozenAtUtc": "2026-11-22T16:00:34Z",
+    "createdAtUtc": "2026-11-22T16:00:57.407813+00:00",
+    "scope": "Full production ChatScreenContent and real component renders under CaraMLTheme with inert fixture speech; no microphone or inference operations",
+    "sizesDp": [
+      320,
+      376
+    ],
+    "fontScales": [
+      1,
+      2
+    ],
+    "windowHeightsDp": [
+      400,
+      740
+    ],
+    "tests": {
+      "tests": 61,
+      "failures": 0,
+      "errors": 0
+    },
+    "apk": {
+      "path": "app/androidApp/build/outputs/apk/debug/androidApp-debug.apk",
+      "sha256": "e2d9a968a3116b58fc8390da4e9f01ad3f0a27d3ab1722bab997ba3373e4506f",
+      "installedByThisTurn": false
+    },
+    "sourceSha256": {
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/ChatScreen.kt": "76f08cb6cf1516ae84e0dfcd0a24f53c1d206fbb971d2ff2d3a83db275c754a3",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/StateScreens.kt": "98a944e44806db2cc24a46e12f486a4fa3863f84216341d3c48c4539939110aa",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ModelSelectorTopBar.kt": "689f10a6d4b28a2a7e7a58e35c470faf48bac7c9088db92065cdff47a2007b8c",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ConversationComposerControls.kt": "91dfd0545147d495e4f6ebd2d41d94917ccdc18c282bed2edd4e66d958c813b7",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatActionButton.kt": "21af1f02c35bf4c59661ff52e343b0751f9c6250040bf5fc0e7775e8fef14156",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatModelPickerSheet.kt": "8da4f50408679e573d0c49419cda99fec8125b81937cbc71bd6281443fad6176",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/GenerationModeSwitcher.kt": "04646089e16ed0b2dcb83a14fa6b557d51f459eabd01a9c49f7b358a5f3c3dc9",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/GenerationActivity.kt": "8ca971af7dcf57fb669533d2554ad4b4ea1207a9047029909f8b518d79d70d4d",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatMessageList.kt": "a635462240d0e48827740c3f883c9f35f4a0d1c7e405d46453aed381e6f8654e",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatContextIndicator.kt": "44f991d3876a878ed82687668b3c184a0a1a76144c35a071d459584bfa2e5029",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatMarkdownTypography.kt": "d6bf206b55dbfa42e174b845ba9196a03e6232da6a8119a7a0027c661c6516db",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatInputBar.kt": "c3e6e3f9a4eb7b0aa27aeb46692a5c16c2eef4910a2b4928ef8a38433c15a310",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/MessageBubble.kt": "359282578c2a62c04ed9c914be6f2e99a83d2fb1d481075c86b61203b6783d30",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/GenerationStatsBar.kt": "15e884bbdbcf7e1cc6419fd623e289f4d172a71e32edb44c08736865f8418486",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/ui/components/FrostedPageScaffold.kt": "a8de0580df9caa92c21c370ff949ef9258ab316fb48071e06f64d970c3e309cf",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/ui/icons/AppIcons.kt": "ea2c444163097b3a831baf2f05c75da0a109471abc60fc0de87e806ac0ad64dd"
+    },
+    "pngSha256": {
+      "window-dark-320-740-2.0-generating.png": "eae8799a72aef28d714fb717ae25748e4598b84be0ae550c54d0370efbb0f21e",
+      "window-light-376-740-2.0-generating.png": "66f0bf147f92c47dc17e44cf2c4e53bb52f476c38f497369cfd0ae8c7f16f337",
+      "composer-dark-320-2.0-conversation-recording.png": "d6fbfb861ebb8fa53de2925f35cc60114a7883503d11b18670b975af9f51fb7f",
+      "reply-dark-376-1.0-preparing.png": "a74be06a90222ff5b91f318227fc57fb55791b8c64cfb2bcd4f4032734b189b5",
+      "window-dark-320-740-2.0-error.png": "4ff2dab1eb98df96abacac16fdad125bd83f545c727f52585033e10b9bf7dcda",
+      "composer-light-376-1.0-initial-transcribing.png": "6ff5f8db1f1bba8b3e1cb39bb8dd2bdfc60a4d02dfe38f7237da0510ff236e8e",
+      "window-light-376-740-2.0-error.png": "15a0474bd1d42c2a9c6308f84f80530df7f93a1b847b7e6f72f88c3b93d20d5d",
+      "reply-dark-320-2.0-idle.png": "06e654e10e1fbd9dac9e11ae40d2ce968d46e11177fa73c1c53e749edafee447",
+      "window-light-320-740-2.0-answer.png": "8312763d11b02beb1c23bb24bf1a2f26c3ec2565b4989b690a017e31381785be",
+      "composer-light-376-2.0-initial-recording.png": "6abb995daeb7e37d3965358cbe3a2f10459464fbab87eb540386bb4efa4e9d93",
+      "composer-light-376-2.0-conversation-idle.png": "81af67ddd99ad956841c3ed4300f4e57ef77fa5a1f28378ae5a25fe7bb22ac3c",
+      "reply-light-376-2.0-preparing.png": "00ed5df003f7784561b76c36fb25abcb48add2e6c7ce55c1e6fbedce17a84770",
+      "composer-dark-320-2.0-conversation-idle.png": "c322f02432d5de350e7394b5511f8a92e5bea2e1b62f4b29602085ba0f173071",
+      "composer-dark-376-2.0-conversation-recording.png": "0723995fb085f956b45eb57ed0c4190ea66b5f0cd7db06c0a84afa7b27eb01a6",
+      "composer-dark-320-2.0-initial-recording.png": "e0d2756da3c5483543f3ffdadc649dc50c8623e42799a7064473ce1521c4e06b",
+      "composer-dark-376-2.0-conversation-transcribing.png": "7d8f7872d934e71f6f849def3f3909cc5f18f177580e70797abd8f4339b8637b",
+      "chat-light-thinking-390-1.0.png": "0a4c36680f16f5d6f997ba79db22233559f5b5de55da43f22b6c8275240e9bff",
+      "composer-dark-376-2.0-initial-transcribing.png": "c3aa3098fdc6f2925735676c5ee525216781eb2f40c28ebde9a4c715b53ec6a7",
+      "reply-light-320-2.0-preparing.png": "50b91c29e7498950fd04d61f0dbc0e3cdda41d5a961ebb440ba55f575e672702",
+      "composer-light-320-2.0-conversation-idle.png": "5cceaa65d593d5ea10410bc5504940df9c82a4c053f42b1508f8cd791413103c",
+      "window-light-320-740-1.0-generating.png": "5dcf2e1ac1e10b94013f60212244fd27f20b7e819ac4e7272f695f9990a2c326",
+      "composer-dark-320-2.0-conversation-transcribing.png": "5a4445c8701c3990ce4c5e5482c05272d291b0987817cbbf2110896c6d70a244",
+      "composer-dark-376-1.0-conversation-recording.png": "440115e1851c38e22834211f2060c117cf0ca2816011d4855b0b026ec609a5b7",
+      "window-dark-376-740-1.0-generating.png": "07dcbb41918b23a313a876ce93ef5d4a77b1079fc734bc14c31ff18f32a9a05a",
+      "composer-light-320-2.0-initial-recording.png": "be56857f159e5ccaed88de02d992388eec79f178fda7e356076fc2c10011c924",
+      "composer-dark-376-2.0-initial-recording.png": "8e52b249b1ee28473465edf7ddd8e7e8c58e033fa61f51c77d45388567498baf",
+      "composer-dark-376-2.0-conversation-idle.png": "128d37bdfee5002cba83248845b9ba8f4b19807d982a111b9e5618a6a42da484",
+      "window-light-320-740-2.0-error.png": "747de650409d34468ef0e4945734a2dafa4eb70a686cdc354ddb430d40fc543a",
+      "reply-light-376-2.0-paused.png": "44d733ae4104de12c00c2a10ad95f36a23f108ca0da2baafe198849d5912c000",
+      "window-dark-320-740-1.0-answer.png": "32014ebf1dd3cfa0d6b6fb5da149eb9e712bcfcc889ca890b53116aca845d25f",
+      "reply-dark-320-1.0-preparing.png": "adf4db8309a4142e6c61e3ac1d14ec627080559e6e8aa3648e500263237a9c27",
+      "composer-dark-320-1.0-conversation-recording.png": "e731d3a7c402bb3541a4bec49847f9dcac47b09b434817520e4d7bfeb9bceaf1",
+      "window-dark-376-740-2.0-error.png": "c029d99069c0d58f8f412fd4f859a165f81d7abe82b814186434acb4bc71e9a6",
+      "reply-dark-376-1.0-idle.png": "536351a9364b8bf2c475cc281d8514e13f80a9ffedc9e2ec5d85b1a7b34b1c84",
+      "reply-light-320-1.0-paused.png": "3df8aa5ded53feaac75576f1d9b1c661d68ca5bbc3c745ef27c15425616cb38e",
+      "reply-dark-320-2.0-paused.png": "ecc78433cda297e4ffe873aaa3f13eaf5715f9893ef3b191b3c42dda7d83d66f",
+      "composer-dark-376-1.0-conversation-transcribing.png": "e364c282d52e62ba934ea7b4cad433ce92200695f7268537bd2dacc8d7a30334",
+      "composer-light-376-2.0-conversation-recording.png": "8c2649e6b3f9c1e4c6479f984d6548a8e10433843ca876f048805dd38d700f17",
+      "window-light-376-740-2.0-answer.png": "7f87fdff878bdd8de32e9b743f7400d61707b58e2bfd5bcde09a83dcb18f14ef",
+      "composer-dark-320-1.0-conversation-transcribing.png": "6f0b7cede7a5e737b8053b1310d196edae2f0e6c0881da74fba027f4f6a66eef",
+      "window-dark-376-740-1.0-error.png": "20795ea83ad5bead4229e2e9eeb427a16f3fc156349551a4206bb293fff5af60",
+      "reply-light-376-1.0-idle.png": "3422ee640c67bbf45859410218b5d2a213dab7faad5b2011a37f0aa1c89a3dbe",
+      "composer-light-320-2.0-initial-transcribing.png": "337af1c8a2bb55fd345468485dffc9a3fbee6c9318c3951e897dc18d21982f4d",
+      "window-light-320-740-1.0-error.png": "4c79147d80d52a9d3e52910161043e6876afb6e36b8f6c959b29af8b460dff68",
+      "reply-dark-376-1.0-paused.png": "c43e28d461693061d47b68a7a918b1f9d721affbb16169d55192a111d10edeb1",
+      "composer-light-320-2.0-conversation-recording.png": "d19fc0f263561660f3ee61bd834c88117914c96e4cabce7360bddf47b8bed352",
+      "composer-light-320-1.0-initial-recording.png": "05b4671dbae9e51064a15562990f9ea5ca72f7cf4fd1948f0f3fa0f9627f5ba5",
+      "window-light-320-400-2.0-answer.png": "a457fec8d1519a0528bf292b29f5fbf4972283940b2f6babd53adbfd1da05be6",
+      "composer-light-320-1.0-conversation-idle.png": "edefe946742e559793465d565e54c9a1e4e89f24b0bf704b90843a1c16302300",
+      "composer-dark-376-1.0-conversation-idle.png": "56768cb0620893c5d33bff63f249670ce755f8c40486a17df8f478ed17967196",
+      "composer-dark-376-1.0-initial-recording.png": "d2cf9ebfa69b0a9e120772117427c512b862f1737d43840e6ffe325faf6646e5",
+      "composer-light-320-1.0-conversation-recording.png": "e2012d1e4d7e47837217338714cf202439d5d39afbe4006974bf7648b7df9b86",
+      "window-dark-376-740-1.0-answer.png": "142584149c0b02468cda9ef120286f90f2fe4ba5b5262c4c26323a8107b9019a",
+      "composer-light-376-1.0-conversation-idle.png": "3ca05716d6e7a153aa8749e016d96cbda769802262a21c6878cb9632b5e76825",
+      "composer-light-376-1.0-initial-recording.png": "9093a37345c7ec639a88c3e97472df19aefbb4c461495ee953ccc5dad286e876",
+      "composer-dark-320-1.0-initial-recording.png": "35d4516ba132855be822981e84fe271e6d877f89186bd03e57c3d928f07e17e3",
+      "window-light-376-740-1.0-error.png": "5466592dece25e52f0ff0246e63e68206c00ddc912d7ac8659b869e11522247c",
+      "composer-dark-320-1.0-conversation-idle.png": "fe71b1f5305f843a9a28c9715a397c381553259b31f3a0fc1345fd6971404629",
+      "reply-light-320-2.0-idle.png": "d5298683b107f414ad6fc8562857a4ec04af3de69c44c32e8516d75d13205024",
+      "window-dark-320-400-1.0-answer.png": "f2dae6a7d8b3613b945ee28f879669dcf62a4fa7537a053fb723402c2721f4fe",
+      "window-dark-320-740-1.0-error.png": "a0ba688a2e959c4df58e65afd9ccfd1f5b0fc3c3ae32af8da61bcf95115815a0",
+      "composer-dark-320-1.0-initial-transcribing.png": "0a731ca6901baba7dcd1754e63da0df861e3fa9d6b5b3a22416ce9a0a680cae4",
+      "composer-light-376-1.0-conversation-recording.png": "8f94473336f65cf70309ef5781a925b4327ede8d87da0b74fbaac37e65deea87",
+      "reply-light-320-2.0-playing.png": "5f7944e59551f879d8401b49ddcd95e9a3e358de48b32ddb5eca3133179e68c3",
+      "window-light-376-740-1.0-answer.png": "d99b574666cfdc078fecd72a4a09b8302b4988625cb165174902d7c66fbbd76a",
+      "reply-dark-376-2.0-playing.png": "190e4cfe82625c44f09dd8baa6bd3897740e98f957fbed2cec486b7a66aae19d",
+      "composer-dark-376-1.0-initial-transcribing.png": "8d78a9d204b2de99afec6405d72b5333ee375b32d01514ba5c83d262acdb2f1b",
+      "reply-dark-320-1.0-paused.png": "a415400db864af0c3747d717841b9fcc2da68c860f7ed1e38bd83042b3ed4b77",
+      "reply-light-320-1.0-preparing.png": "2d1ad0d46857737b289344a3f1eecd4a9c73c77c4fffd2ea22bb7d002c2f15a5",
+      "window-light-320-740-1.0-empty.png": "4a4a2e3580e35506ae7343b060a4238b0b6e73910dc7360a7cb6e95439e87e0b",
+      "window-light-320-400-1.0-answer.png": "9f0408821d5900b942e6a6ffdfce8609c7a0f3235bde146e50ed43a626dc93a9",
+      "reply-dark-320-1.0-playing.png": "b993f30b8646015a76e38136b657a8fc1b47ea319af3061d37408f67f26dc926",
+      "window-dark-376-740-1.0-empty.png": "d9c16336321229dc1d449294b74627411ea9b53edf765c4e1dd0a27e8b855630",
+      "reply-dark-376-2.0-paused.png": "3d5d15fac460dcbdd215349c823c6ce431009018bb4df5fbd01d5d837d69a7c8",
+      "chat-dark-thinking-390-1.0.png": "f5c10909ddf12c236b395877e735180003d17928cfda30eeaf713e7ff0d20f68",
+      "reply-dark-320-2.0-preparing.png": "fa9655dcde3ee410f4cd4d369d8444cb40f85a5ece955c073171094b24e48322",
+      "reply-light-320-1.0-idle.png": "20b9fbe57e9c8a54ce8aa3192803327c327d5c724539f9b3e05a146916abb167",
+      "reply-light-376-1.0-playing.png": "bc01c7d7f313f8412ef3b96c13e6a73ca8313a8f565ed55c78a98dd29ddf056b",
+      "composer-light-376-2.0-initial-transcribing.png": "a7d1bc3ee5b0ebca639641fa84f683cf8dcc7e4d90d37d0a238b669142260329",
+      "reply-dark-376-2.0-preparing.png": "c25735aea9e24acd1fc9b27059de14b80b32f550f5bbe5d2a21300731a6de318",
+      "composer-light-376-2.0-conversation-transcribing.png": "3586158fe332a53a358bc297e738e1276aa226f226ed300297ff4ef891cc80c0",
+      "reply-dark-320-2.0-playing.png": "a148b2d511832339381bf0b439baee57939af282177ad39aa037ca67f2afd64e",
+      "window-dark-320-740-1.0-empty.png": "7f982e3845f7f17967a432afaa7c88062ea0c9f375ba47185f2b9cd4d6e21c17",
+      "composer-light-320-2.0-conversation-transcribing.png": "94c19ee8ffb4902d4dc79fa837fcd8f4431552b0bb2233a1eb4655490a51ad89",
+      "window-dark-376-740-2.0-answer.png": "c30e30420be6f54ee37d92a3f80a4c3abe0cde8942ebc20884d35e88b6d3d560",
+      "reply-light-376-2.0-playing.png": "701eabf5028cbae625acf45e89077a147daf53d3fbf51913ad6d6482e6a8b2ac",
+      "chat-light-limited-320-2.0.png": "66bfe9e6bdee4f3e74d330c6c95f80c56de016d1e8f05f71576bacf8a4b99ddd",
+      "reply-light-320-1.0-playing.png": "cd8ac3c5ebdd3f232d22139711a3cd665ad9654ec93c8b3606e97dee6a60cbf9",
+      "window-light-376-740-1.0-empty.png": "4fbc1a2a40ac27bd5da3d28dfaf77e0980a213551fe1464e5e1a446fa354c689",
+      "reply-light-376-1.0-preparing.png": "88b29d2c80de3b2b486d0fe640264bc0f213f895417493d737fe8217f875b0dc",
+      "window-dark-320-400-2.0-answer.png": "2698c57f4fa18d0033b42b2418363d762e978779094c58af10de5754bb10580e",
+      "reply-dark-376-1.0-playing.png": "b54729e61dbd2b8184e929213a49422677c5ea5bc2d6e534bb20ada2eced4254",
+      "reply-light-376-2.0-idle.png": "c2b9098b2586101e98a4f1323fcb7ba0d77c1e5effd1147fd407c75e6a5cb733",
+      "composer-light-376-1.0-conversation-transcribing.png": "2305b8b90367eae436ed9cb17fb1cf69447fd96ae8246936ba05d27032781866",
+      "composer-dark-376-1.0-initial-idle.png": "3e1a2a7cdbc473d5bc6e8b656588071daf12395fbfea642f582b72efb6d4af12",
+      "composer-dark-320-2.0-initial-idle.png": "12c24b40f91cded5906347ef60a15a359774ec0c809d2f8a3e82c0161a3cf07f",
+      "composer-light-320-1.0-conversation-transcribing.png": "eebdf6072ac9330e0d833cb638100fb28855982225c0b0744cc8a452030ef1bb",
+      "chat-light-ready-390-1.0.png": "c2753e4d07c66c4805c5b26cb46a3fe3f367df9d51e9529e5ba0a4f981920cfe",
+      "window-light-376-740-2.0-empty.png": "8105bb02165ce3729aeb9cbbe0b1e40afb4a1af3c5dcc46ad47a4735860362d2",
+      "window-light-376-740-1.0-generating.png": "0db2b3bafc6b98e8010b05a2184bbab0cbfa143510e8db63a5821e14449ff8db",
+      "window-dark-320-740-1.0-generating.png": "0a614464fb988b4b4e522de9f7aafbaf15238f64ba0c7ea152635c39318f707d",
+      "composer-light-320-1.0-initial-idle.png": "d74c17e371187508f26164279d36ad5c3ec0e3907a2d036117123bf3c0db8a4a",
+      "window-light-320-740-1.0-answer.png": "d4ea7612e01e44cb4b3b9c2bb5acdaf60428340f8f34fe336c93eb4ced1deafd",
+      "reply-dark-376-2.0-idle.png": "5c0275e2bcd761f13c5ce0695339401ead18cdcf99bf6c2e972fab0423eaffe6",
+      "window-dark-320-740-2.0-empty.png": "ec840e4ed1dfbad2a87fcff5a3e24cde34229034af50916d123a8d1e99c3715f",
+      "composer-dark-320-2.0-initial-transcribing.png": "4ecc3d761bcb082c9f4545a27eedecb34af6995ef1bd0d6f5afcc3592d84467b",
+      "composer-light-376-2.0-initial-idle.png": "4cc080c07352cf66a8c1de7feb985e137e31a13669de4863eb369d756dee3fd5",
+      "reply-light-376-1.0-paused.png": "79b0cad8d1185e1a8b5bc7604bbfe60e2b820fc157f3915f6cf16d5fd111dfbc",
+      "composer-light-376-1.0-initial-idle.png": "7422dc7c6bd8697f6c262601246dd77f18e4bb68e989e8cd63c65e1593cd1f88",
+      "composer-light-320-2.0-initial-idle.png": "fccd9617853f619d01ad2fa2f273332d88a7a4c171ab095c87c1e33c1fab8051",
+      "chat-light-answer-390-1.0.png": "122ddfbaef6c2a86f60ad34eea6bce0cb054d04ba61565d276ca2a93224578e0",
+      "window-dark-376-740-2.0-empty.png": "a9a8ef4cb1a6a69dc29b5832c57b7a9d9b867b7b938b6f141b6a672c8f40393f",
+      "reply-light-320-2.0-paused.png": "a72502fc16bf1ed75e9f555f4de7d24cbe89cdea3ed3e951dd5bf69a2a5dd76c",
+      "composer-dark-320-1.0-initial-idle.png": "385135ff407388c85d011d19cb3fb2f4d8c2a19cc62861ab703ca4a19afbeaf8",
+      "window-light-320-740-2.0-empty.png": "82fbf5dc1da47acf2665ca78c549367c4c2cfa710146745a4c40e87b45191388",
+      "reply-dark-320-1.0-idle.png": "01193358f26d861e6ae358d5729d9e18035c3e5ed6dbb82c2285444e47491065",
+      "window-dark-320-740-2.0-answer.png": "aa13fb6c40032bca41d2e83c653b48b9dd87da99bcc39d85efabddb524e816ef",
+      "window-dark-376-740-2.0-generating.png": "d877c4923db86a36ae6b267e9a8e5b04d920e5b2d768e966d7b8e61a6f311496",
+      "window-light-320-740-2.0-generating.png": "d5ae8db8d5810662816e6ee0538f9a57a21d9cb3abe3aeb99c57d3983eb38bb8",
+      "composer-dark-376-2.0-initial-idle.png": "6e321a204442856173c1450cedc89395515c7e3707527f602020544dd84ee31d",
+      "composer-light-320-1.0-initial-transcribing.png": "7c433d52fb9a988a818c2be6ebe39926f357720e6661dc30d5e179f29ee45d65"
+    },
+    "publishedImages": {
+      "window-light-376-740-1.0-answer.png": "chat-window-376-100.png",
+      "window-dark-320-740-2.0-answer.png": "chat-window-320-200.png",
+      "window-light-320-740-2.0-empty.png": "chat-empty-320-200.png",
+      "composer-dark-320-2.0-initial-idle.png": "composer-idle-320-200.png",
+      "composer-light-320-2.0-conversation-recording.png": "composer-recording-320-200.png",
+      "reply-light-320-1.0-idle.png": "reply-actions-320-100.png",
+      "reply-light-320-2.0-playing.png": "reply-playback-320-200.png"
+    },
+    "limitations": [
+      "Short JVM viewport is not an Android keyboard simulation",
+      "No TalkBack or VoiceOver run",
+      "No native speech inference run"
+    ],
+    "references": [
+      "https://raw.githubusercontent.com/heydamir/unslop/main/skills/unslop/SKILL.md",
+      "https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app",
+      "https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings"
+    ]
+  },
+  "excluded": [
+    "live/preupdate-chat.png",
+    "live-final/07-unexpected-return-chat.png",
+    "live-final/08-videos-empty-light.png",
+    "live-rotation-fixed/14-right-sidebar-200-ime-dismissed.png (IME was not dismissed)",
+    "live-rotation-fixed/16-left-sidebar-200.png (actually still the composer)"
+  ],
+  "limits": [
+    "No fresh native iOS or desktop full-app pass",
+    "Inert speech fixture callbacks; no live recording/playback claim",
+    "Historical image inside current Compose renderer is not fresh generation"
+  ],
+  "keyboardFixProvenance": {
+    "frozenAtUtc": "2026-11-22T16:09:24.801975+00:00",
+    "change": "Explicit Android adjustResize with existing Compose imePadding; native layout capture checker",
+    "apk": {
+      "path": "app/androidApp/build/outputs/apk/debug/androidApp-debug.apk",
+      "sha256": "bda52eba1cc1a8b27a8eab820f6ead330934dc5ae94a33b415bb967b7d921d0d"
+    },
+    "sourceSha256": {
+      "app/androidApp/src/main/AndroidManifest.xml": "f4fbb25ade0e9527cdbcf67fe98212101e3e0d02d45db428ea23db721d377e32",
+      "tools/ui/check_chat_keyboard.py": "44620574aeac9e31a02ff4a770ffdcf469edddf754a05870402f16cde01867a4",
+      "tools/ui/test_check_chat_keyboard.py": "eafad40ede7f1906ffdf3e3978f9a809d6b615b58e5a4631867f0d9add4b3cff"
+    },
+    "verification": {
+      "androidDebugBuild": "passed",
+      "mergedManifestAdjustResize": "confirmed",
+      "nativeCheckerTests": 7,
+      "oldBrokenCapture": "rejected",
+      "normalKeyboardCapture": "passed",
+      "rebuiltPhysicalCapture": "Keyboard open, editing draft, and repeated settled reopen at 320dp/200%: layout captures pass and screenshots independently accepted; restored normal-size reply also inspected",
+      "checkerCorrection": "Scroll container may start at app edge behind fixed header; composer and optional microphone controls remain strictly between status bar and keyboard",
+      "finalPixelReview": "Accepted: composer field and model/mic/Send visible above native keyboard, no blank gap or offscreen panning; settled reopen has no Gboard font-change banner; normal reply retains speaker/default metrics and compact toolbar",
+      "deviceRestoration": "Primary audit reports original 460dpi/font scale1.0/System dark restored and sample draft cleared; no device actions performed by this implementation chat"
+    },
+    "priorComposeRenderProvenance": "provenance.json",
+    "physicalEvidence": {
+      "build/unslop-review-20261122/live-keyboard-fix/04-keyboard-editing-320-200-dark.png": "791659d8debe10750ac582793197f8fd769722bdb1e960b0dc55af81cbbe8a28",
+      "build/unslop-review-20261122/live-keyboard-fix/03-keyboard-200-layout.json": "84d39874d03bae98481d8de2e1c1613ffde01cfdb3a0b21a75c3fd362bb7811f",
+      "build/unslop-review-20261122/live-keyboard-fix/04-editing-200-layout.json": "f05022c7a52b21454c19db6e34ea218f76f89434979015e3ecad73ce04a31245",
+      "build/unslop-review-20261122/live-keyboard-fix/06-keyboard-reopened-settled-320-200-dark.png": "ae77dbb46712140026f930b68f3878559acf1d5f303e60e38c5e02d17282c1a8",
+      "build/unslop-review-20261122/live-keyboard-fix/06-reopened-settled-layout.json": "d347f7383e21626937fcac20eb8dc6457e484d426eaec33384c2be3e494a464a",
+      "build/unslop-review-20261122/live-keyboard-fix/07-restored-normal-reply-dark.png": "e3454ff1dd954f2e838b594a13ee4fb51002eb72ad33992347ab4125fc565434",
+      "build/unslop-review-20261122/live-keyboard-fix/07-restored-layout.json": "7a783b7c9203373230e3800f5a1800ca2386407cc2765e25cb22c7054d30ca66"
+    }
+  },
+  "restoredSettings": {
+    "overrideDensity": 460,
+    "fontScale": 1.0,
+    "uiNightMode": 2,
+    "appTheme": "System",
+    "accelerometerRotation": 0,
+    "userRotation": 0,
+    "sampleDraftCleared": true,
+    "nativeKeyboardHidden": true
+  },
+  "mainVerification": {
+    "nativeBoundsTests": 7,
+    "physicalBoundsCapturesPassed": [
+      "01-normal-focus-layout.json",
+      "03-keyboard-200-layout.json",
+      "04-editing-200-layout.json",
+      "06-reopened-settled-layout.json"
+    ],
+    "rawDirectory": "build/unslop-review-20261122/live-keyboard-fix",
+    "councilResult": "Product clarity and Visual craft accepted the inspected fixed states",
+    "finalFocusCaptures": {
+      "keyboardBoundsPassed": [
+        "live-intent-fixed/05-left-conversation-ime-layout.json",
+        "live-intent-fixed/15-right-ime-200-layout.json"
+      ],
+      "keyboardAbsentConfirmed": [
+        "live-intent-fixed/06-back-hidden-layout.json",
+        "live-intent-fixed/08-left-menu-layout.json",
+        "live-intent-fixed/16-back-hidden-200-layout.json",
+        "live-intent-fixed/18-menu-hidden-ime-200-layout.json"
+      ],
+      "remainingFindings": [
+        "Initial empty-chat rotation drops focus/IME while retaining draft",
+        "Scrolled enlarged sidebar portrait return partly clips header/Close; Close operable"
+      ]
+    }
+  },
+  "rotationReview": {
+    "apk": "E",
+    "status": "Conversation geometry and Back/menu intent accepted in captured F/G matrix; initial focus continuity and enlarged portrait drawer header remain scoped findings",
+    "cutoutInsetPx": 173,
+    "rotations": [
+      0,
+      1,
+      3
+    ],
+    "fontScales": [
+      1,
+      2
+    ],
+    "normalDensity": 460,
+    "enlargedTestDensity": 540
+  },
+  "geometryRegressionProvenance": {
+    "sourceFrozenAtUtc": "2026-11-22T16:22:51.935318+00:00",
+    "recordedAtUtc": "2026-11-22T16:25:56.237921+00:00",
+    "apk": {
+      "path": "app/androidApp/build/outputs/apk/debug/androidApp-debug.apk",
+      "sha256": "bb2cb4f8230e7bdd6d01c311b264c96fc320bdf9659ae8d4ebf6d419d97b77ed"
+    },
+    "scope": [
+      "Short IME reflow with single persistent BasicTextField node",
+      "Orientation/size config handled without activity replacement",
+      "Cutout-safe modal preview, pinned short-height Close, scrollable routes and footer",
+      "Hide keyboard when opening modal navigation",
+      "Reserve Models filter Apply before measuring scrollable choices"
+    ],
+    "sourceSha256": {
+      "app/androidApp/src/main/AndroidManifest.xml": "2ecac4305b60bae5fee348d2995bd56336b5a7bedd4668ae81dd83f853eea0b9",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/ChatScreen.kt": "e822b81ed701f21025fb31b7c7a13fd523e347cf542c7050e18353dc3cd98c8f",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatInputBar.kt": "bfed7230cb19c1da90cce1b1c7988d3216220b9a81fbc64d14de13ab477dd84f",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ConversationComposerControls.kt": "3a0e5b4b33317ae490388c9263594c876fe686d0b6ffc84edec567bb50b23bb3",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/ui/components/FrostedPageScaffold.kt": "61a5e4b981ea80741ed974fbdab81582b35b2306bc9d23651d6ba1f6ba93ef13",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/drawer/AdaptiveNavigation.kt": "dd69a9df866a308d393f304f948359e6e7e380b5044b1b131b170853efb2c899",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/drawer/DrawerItemView.kt": "f48c6532e6dabf5b39f4a6ca66e17a46d90d35d0ee9fc7dfe682ee3cecc1fd75",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/modelhub/presentation/search/components/ModelHubFilterButton.kt": "4078cff8ba88ddf7a763b30c55c1df0c184c2435d9a802257a45b967f9c7bcee"
+    },
+    "tests": {
+      "tests": 96,
+      "failures": 0,
+      "errors": 0
+    },
+    "log": "build/chat-window-polish-20261122/landscape-verified.log",
+    "fixtureRenders": {
+      "directory": "build/chat-window-polish-20261122/landscape-renders",
+      "count": 125,
+      "sha256": {
+        "window-dark-320-740-2.0-generating.png": "c9ba23e6700401506c2b4054bf1656ca0bf8b2ab99419c5cc2cbd1e880c4a8c1",
+        "window-light-376-740-2.0-generating.png": "63dc7e5e5842fb30c3e7e9ffb89a94c2313921a4b072332325004347406cad49",
+        "composer-dark-320-2.0-conversation-recording.png": "d6fbfb861ebb8fa53de2925f35cc60114a7883503d11b18670b975af9f51fb7f",
+        "reply-dark-376-1.0-preparing.png": "a74be06a90222ff5b91f318227fc57fb55791b8c64cfb2bcd4f4032734b189b5",
+        "window-dark-320-740-2.0-error.png": "4ff2dab1eb98df96abacac16fdad125bd83f545c727f52585033e10b9bf7dcda",
+        "composer-light-376-1.0-initial-transcribing.png": "6ff5f8db1f1bba8b3e1cb39bb8dd2bdfc60a4d02dfe38f7237da0510ff236e8e",
+        "window-light-376-740-2.0-error.png": "15a0474bd1d42c2a9c6308f84f80530df7f93a1b847b7e6f72f88c3b93d20d5d",
+        "reply-dark-320-2.0-idle.png": "06e654e10e1fbd9dac9e11ae40d2ce968d46e11177fa73c1c53e749edafee447",
+        "window-light-320-740-2.0-answer.png": "8312763d11b02beb1c23bb24bf1a2f26c3ec2565b4989b690a017e31381785be",
+        "composer-light-376-2.0-initial-recording.png": "6abb995daeb7e37d3965358cbe3a2f10459464fbab87eb540386bb4efa4e9d93",
+        "composer-light-376-2.0-conversation-idle.png": "81af67ddd99ad956841c3ed4300f4e57ef77fa5a1f28378ae5a25fe7bb22ac3c",
+        "reply-light-376-2.0-preparing.png": "00ed5df003f7784561b76c36fb25abcb48add2e6c7ce55c1e6fbedce17a84770",
+        "composer-dark-320-2.0-conversation-idle.png": "c322f02432d5de350e7394b5511f8a92e5bea2e1b62f4b29602085ba0f173071",
+        "composer-dark-376-2.0-conversation-recording.png": "0723995fb085f956b45eb57ed0c4190ea66b5f0cd7db06c0a84afa7b27eb01a6",
+        "composer-dark-320-2.0-initial-recording.png": "e0d2756da3c5483543f3ffdadc649dc50c8623e42799a7064473ce1521c4e06b",
+        "composer-dark-376-2.0-conversation-transcribing.png": "7d8f7872d934e71f6f849def3f3909cc5f18f177580e70797abd8f4339b8637b",
+        "chat-light-thinking-390-1.0.png": "7f1f9948b25fdfec3b42152431b8db8608d187c1e1b426a0e0c5fc10b141a2dd",
+        "composer-dark-376-2.0-initial-transcribing.png": "c3aa3098fdc6f2925735676c5ee525216781eb2f40c28ebde9a4c715b53ec6a7",
+        "reply-light-320-2.0-preparing.png": "50b91c29e7498950fd04d61f0dbc0e3cdda41d5a961ebb440ba55f575e672702",
+        "composer-light-320-2.0-conversation-idle.png": "5cceaa65d593d5ea10410bc5504940df9c82a4c053f42b1508f8cd791413103c",
+        "window-light-320-740-1.0-generating.png": "f0847f8a3f05f4e0456a1ce25c3a173b1a7e02f5ddeedec33ea91a904bd96765",
+        "composer-dark-320-2.0-conversation-transcribing.png": "5a4445c8701c3990ce4c5e5482c05272d291b0987817cbbf2110896c6d70a244",
+        "composer-dark-376-1.0-conversation-recording.png": "440115e1851c38e22834211f2060c117cf0ca2816011d4855b0b026ec609a5b7",
+        "window-dark-376-740-1.0-generating.png": "3e0e5758ec65e5470ef9cdcd51095a062e19b60d71a86c8a205700ff205f38d9",
+        "composer-light-320-2.0-initial-recording.png": "be56857f159e5ccaed88de02d992388eec79f178fda7e356076fc2c10011c924",
+        "composer-dark-376-2.0-initial-recording.png": "8e52b249b1ee28473465edf7ddd8e7e8c58e033fa61f51c77d45388567498baf",
+        "composer-dark-376-2.0-conversation-idle.png": "128d37bdfee5002cba83248845b9ba8f4b19807d982a111b9e5618a6a42da484",
+        "window-light-320-740-2.0-error.png": "747de650409d34468ef0e4945734a2dafa4eb70a686cdc354ddb430d40fc543a",
+        "reply-light-376-2.0-paused.png": "44d733ae4104de12c00c2a10ad95f36a23f108ca0da2baafe198849d5912c000",
+        "window-dark-320-740-1.0-answer.png": "32014ebf1dd3cfa0d6b6fb5da149eb9e712bcfcc889ca890b53116aca845d25f",
+        "reply-dark-320-1.0-preparing.png": "adf4db8309a4142e6c61e3ac1d14ec627080559e6e8aa3648e500263237a9c27",
+        "composer-dark-320-1.0-conversation-recording.png": "e731d3a7c402bb3541a4bec49847f9dcac47b09b434817520e4d7bfeb9bceaf1",
+        "window-dark-376-740-2.0-error.png": "c029d99069c0d58f8f412fd4f859a165f81d7abe82b814186434acb4bc71e9a6",
+        "reply-dark-376-1.0-idle.png": "536351a9364b8bf2c475cc281d8514e13f80a9ffedc9e2ec5d85b1a7b34b1c84",
+        "reply-light-320-1.0-paused.png": "3df8aa5ded53feaac75576f1d9b1c661d68ca5bbc3c745ef27c15425616cb38e",
+        "reply-dark-320-2.0-paused.png": "ecc78433cda297e4ffe873aaa3f13eaf5715f9893ef3b191b3c42dda7d83d66f",
+        "composer-dark-376-1.0-conversation-transcribing.png": "e364c282d52e62ba934ea7b4cad433ce92200695f7268537bd2dacc8d7a30334",
+        "composer-light-376-2.0-conversation-recording.png": "8c2649e6b3f9c1e4c6479f984d6548a8e10433843ca876f048805dd38d700f17",
+        "window-light-376-740-2.0-answer.png": "7f87fdff878bdd8de32e9b743f7400d61707b58e2bfd5bcde09a83dcb18f14ef",
+        "composer-dark-320-1.0-conversation-transcribing.png": "6f0b7cede7a5e737b8053b1310d196edae2f0e6c0881da74fba027f4f6a66eef",
+        "window-dark-376-740-1.0-error.png": "20795ea83ad5bead4229e2e9eeb427a16f3fc156349551a4206bb293fff5af60",
+        "reply-light-376-1.0-idle.png": "3422ee640c67bbf45859410218b5d2a213dab7faad5b2011a37f0aa1c89a3dbe",
+        "composer-light-320-2.0-initial-transcribing.png": "337af1c8a2bb55fd345468485dffc9a3fbee6c9318c3951e897dc18d21982f4d",
+        "window-light-320-740-1.0-error.png": "4c79147d80d52a9d3e52910161043e6876afb6e36b8f6c959b29af8b460dff68",
+        "reply-dark-376-1.0-paused.png": "c43e28d461693061d47b68a7a918b1f9d721affbb16169d55192a111d10edeb1",
+        "composer-light-320-2.0-conversation-recording.png": "d19fc0f263561660f3ee61bd834c88117914c96e4cabce7360bddf47b8bed352",
+        "composer-light-320-1.0-initial-recording.png": "05b4671dbae9e51064a15562990f9ea5ca72f7cf4fd1948f0f3fa0f9627f5ba5",
+        "window-light-320-400-2.0-answer.png": "a457fec8d1519a0528bf292b29f5fbf4972283940b2f6babd53adbfd1da05be6",
+        "composer-light-320-1.0-conversation-idle.png": "edefe946742e559793465d565e54c9a1e4e89f24b0bf704b90843a1c16302300",
+        "composer-dark-376-1.0-conversation-idle.png": "56768cb0620893c5d33bff63f249670ce755f8c40486a17df8f478ed17967196",
+        "composer-dark-376-1.0-initial-recording.png": "d2cf9ebfa69b0a9e120772117427c512b862f1737d43840e6ffe325faf6646e5",
+        "composer-light-320-1.0-conversation-recording.png": "e2012d1e4d7e47837217338714cf202439d5d39afbe4006974bf7648b7df9b86",
+        "window-dark-376-740-1.0-answer.png": "142584149c0b02468cda9ef120286f90f2fe4ba5b5262c4c26323a8107b9019a",
+        "composer-light-376-1.0-conversation-idle.png": "3ca05716d6e7a153aa8749e016d96cbda769802262a21c6878cb9632b5e76825",
+        "composer-light-376-1.0-initial-recording.png": "9093a37345c7ec639a88c3e97472df19aefbb4c461495ee953ccc5dad286e876",
+        "composer-dark-320-1.0-initial-recording.png": "35d4516ba132855be822981e84fe271e6d877f89186bd03e57c3d928f07e17e3",
+        "window-light-376-740-1.0-error.png": "5466592dece25e52f0ff0246e63e68206c00ddc912d7ac8659b869e11522247c",
+        "composer-dark-320-1.0-conversation-idle.png": "fe71b1f5305f843a9a28c9715a397c381553259b31f3a0fc1345fd6971404629",
+        "reply-light-320-2.0-idle.png": "d5298683b107f414ad6fc8562857a4ec04af3de69c44c32e8516d75d13205024",
+        "window-dark-320-400-1.0-answer.png": "f2dae6a7d8b3613b945ee28f879669dcf62a4fa7537a053fb723402c2721f4fe",
+        "window-dark-320-740-1.0-error.png": "a0ba688a2e959c4df58e65afd9ccfd1f5b0fc3c3ae32af8da61bcf95115815a0",
+        "composer-dark-320-1.0-initial-transcribing.png": "0a731ca6901baba7dcd1754e63da0df861e3fa9d6b5b3a22416ce9a0a680cae4",
+        "composer-light-376-1.0-conversation-recording.png": "8f94473336f65cf70309ef5781a925b4327ede8d87da0b74fbaac37e65deea87",
+        "reply-light-320-2.0-playing.png": "5f7944e59551f879d8401b49ddcd95e9a3e358de48b32ddb5eca3133179e68c3",
+        "window-light-376-740-1.0-answer.png": "d99b574666cfdc078fecd72a4a09b8302b4988625cb165174902d7c66fbbd76a",
+        "reply-dark-376-2.0-playing.png": "190e4cfe82625c44f09dd8baa6bd3897740e98f957fbed2cec486b7a66aae19d",
+        "composer-dark-376-1.0-initial-transcribing.png": "8d78a9d204b2de99afec6405d72b5333ee375b32d01514ba5c83d262acdb2f1b",
+        "reply-dark-320-1.0-paused.png": "a415400db864af0c3747d717841b9fcc2da68c860f7ed1e38bd83042b3ed4b77",
+        "reply-light-320-1.0-preparing.png": "2d1ad0d46857737b289344a3f1eecd4a9c73c77c4fffd2ea22bb7d002c2f15a5",
+        "window-light-320-740-1.0-empty.png": "4a4a2e3580e35506ae7343b060a4238b0b6e73910dc7360a7cb6e95439e87e0b",
+        "window-light-320-400-1.0-answer.png": "9f0408821d5900b942e6a6ffdfce8609c7a0f3235bde146e50ed43a626dc93a9",
+        "reply-dark-320-1.0-playing.png": "b993f30b8646015a76e38136b657a8fc1b47ea319af3061d37408f67f26dc926",
+        "window-dark-376-740-1.0-empty.png": "d9c16336321229dc1d449294b74627411ea9b53edf765c4e1dd0a27e8b855630",
+        "reply-dark-376-2.0-paused.png": "3d5d15fac460dcbdd215349c823c6ce431009018bb4df5fbd01d5d837d69a7c8",
+        "chat-dark-thinking-390-1.0.png": "c2af87f2fb2687aa04a45e954c9e92f590f03273262a4674cd53bf720fa026da",
+        "reply-dark-320-2.0-preparing.png": "fa9655dcde3ee410f4cd4d369d8444cb40f85a5ece955c073171094b24e48322",
+        "reply-light-320-1.0-idle.png": "20b9fbe57e9c8a54ce8aa3192803327c327d5c724539f9b3e05a146916abb167",
+        "reply-light-376-1.0-playing.png": "bc01c7d7f313f8412ef3b96c13e6a73ca8313a8f565ed55c78a98dd29ddf056b",
+        "composer-light-376-2.0-initial-transcribing.png": "a7d1bc3ee5b0ebca639641fa84f683cf8dcc7e4d90d37d0a238b669142260329",
+        "reply-dark-376-2.0-preparing.png": "c25735aea9e24acd1fc9b27059de14b80b32f550f5bbe5d2a21300731a6de318",
+        "composer-light-376-2.0-conversation-transcribing.png": "3586158fe332a53a358bc297e738e1276aa226f226ed300297ff4ef891cc80c0",
+        "reply-dark-320-2.0-playing.png": "a148b2d511832339381bf0b439baee57939af282177ad39aa037ca67f2afd64e",
+        "window-dark-320-740-1.0-empty.png": "7f982e3845f7f17967a432afaa7c88062ea0c9f375ba47185f2b9cd4d6e21c17",
+        "composer-light-320-2.0-conversation-transcribing.png": "94c19ee8ffb4902d4dc79fa837fcd8f4431552b0bb2233a1eb4655490a51ad89",
+        "window-dark-376-740-2.0-answer.png": "c30e30420be6f54ee37d92a3f80a4c3abe0cde8942ebc20884d35e88b6d3d560",
+        "reply-light-376-2.0-playing.png": "701eabf5028cbae625acf45e89077a147daf53d3fbf51913ad6d6482e6a8b2ac",
+        "chat-light-limited-320-2.0.png": "66bfe9e6bdee4f3e74d330c6c95f80c56de016d1e8f05f71576bacf8a4b99ddd",
+        "landscape-ime-left-1.0.png": "f823025694390688500df12bfd3618a732417a35eb8c2ebbc2c50da8aae01eb5",
+        "reply-light-320-1.0-playing.png": "cd8ac3c5ebdd3f232d22139711a3cd665ad9654ec93c8b3606e97dee6a60cbf9",
+        "window-light-376-740-1.0-empty.png": "4fbc1a2a40ac27bd5da3d28dfaf77e0980a213551fe1464e5e1a446fa354c689",
+        "reply-light-376-1.0-preparing.png": "88b29d2c80de3b2b486d0fe640264bc0f213f895417493d737fe8217f875b0dc",
+        "landscape-ime-right-1.0.png": "9b7a4b5e3458e51f00282505a74d66ddf1471021284d0ee9c6b2fd9b18827967",
+        "window-dark-320-400-2.0-answer.png": "2698c57f4fa18d0033b42b2418363d762e978779094c58af10de5754bb10580e",
+        "reply-dark-376-1.0-playing.png": "b54729e61dbd2b8184e929213a49422677c5ea5bc2d6e534bb20ada2eced4254",
+        "reply-light-376-2.0-idle.png": "c2b9098b2586101e98a4f1323fcb7ba0d77c1e5effd1147fd407c75e6a5cb733",
+        "composer-light-376-1.0-conversation-transcribing.png": "2305b8b90367eae436ed9cb17fb1cf69447fd96ae8246936ba05d27032781866",
+        "composer-dark-376-1.0-initial-idle.png": "3e1a2a7cdbc473d5bc6e8b656588071daf12395fbfea642f582b72efb6d4af12",
+        "composer-dark-320-2.0-initial-idle.png": "12c24b40f91cded5906347ef60a15a359774ec0c809d2f8a3e82c0161a3cf07f",
+        "composer-light-320-1.0-conversation-transcribing.png": "eebdf6072ac9330e0d833cb638100fb28855982225c0b0744cc8a452030ef1bb",
+        "chat-light-ready-390-1.0.png": "c2753e4d07c66c4805c5b26cb46a3fe3f367df9d51e9529e5ba0a4f981920cfe",
+        "window-light-376-740-2.0-empty.png": "8105bb02165ce3729aeb9cbbe0b1e40afb4a1af3c5dcc46ad47a4735860362d2",
+        "window-light-376-740-1.0-generating.png": "faf6c44771a0cd7dea15955f0b2ed2a8493646664e8c831dbbc1c36e90c2b862",
+        "window-dark-320-740-1.0-generating.png": "01487b1fe0574b221d13039b631577b31900fa5f7fc37f56f8e01e7128abdb88",
+        "composer-light-320-1.0-initial-idle.png": "d74c17e371187508f26164279d36ad5c3ec0e3907a2d036117123bf3c0db8a4a",
+        "window-light-320-740-1.0-answer.png": "d4ea7612e01e44cb4b3b9c2bb5acdaf60428340f8f34fe336c93eb4ced1deafd",
+        "reply-dark-376-2.0-idle.png": "5c0275e2bcd761f13c5ce0695339401ead18cdcf99bf6c2e972fab0423eaffe6",
+        "window-dark-320-740-2.0-empty.png": "ec840e4ed1dfbad2a87fcff5a3e24cde34229034af50916d123a8d1e99c3715f",
+        "composer-dark-320-2.0-initial-transcribing.png": "4ecc3d761bcb082c9f4545a27eedecb34af6995ef1bd0d6f5afcc3592d84467b",
+        "composer-light-376-2.0-initial-idle.png": "4cc080c07352cf66a8c1de7feb985e137e31a13669de4863eb369d756dee3fd5",
+        "reply-light-376-1.0-paused.png": "79b0cad8d1185e1a8b5bc7604bbfe60e2b820fc157f3915f6cf16d5fd111dfbc",
+        "composer-light-376-1.0-initial-idle.png": "7422dc7c6bd8697f6c262601246dd77f18e4bb68e989e8cd63c65e1593cd1f88",
+        "composer-light-320-2.0-initial-idle.png": "fccd9617853f619d01ad2fa2f273332d88a7a4c171ab095c87c1e33c1fab8051",
+        "chat-light-answer-390-1.0.png": "122ddfbaef6c2a86f60ad34eea6bce0cb054d04ba61565d276ca2a93224578e0",
+        "window-dark-376-740-2.0-empty.png": "a9a8ef4cb1a6a69dc29b5832c57b7a9d9b867b7b938b6f141b6a672c8f40393f",
+        "reply-light-320-2.0-paused.png": "a72502fc16bf1ed75e9f555f4de7d24cbe89cdea3ed3e951dd5bf69a2a5dd76c",
+        "composer-dark-320-1.0-initial-idle.png": "385135ff407388c85d011d19cb3fb2f4d8c2a19cc62861ab703ca4a19afbeaf8",
+        "window-light-320-740-2.0-empty.png": "82fbf5dc1da47acf2665ca78c549367c4c2cfa710146745a4c40e87b45191388",
+        "landscape-ime-right-2.0.png": "73addb19d778a757f88b90a30316cb1fa6e047902b74878155927f8f7dabb75b",
+        "reply-dark-320-1.0-idle.png": "01193358f26d861e6ae358d5729d9e18035c3e5ed6dbb82c2285444e47491065",
+        "window-dark-320-740-2.0-answer.png": "aa13fb6c40032bca41d2e83c653b48b9dd87da99bcc39d85efabddb524e816ef",
+        "window-dark-376-740-2.0-generating.png": "0535fb5d227d9c64c94ea6e594f2d2ddf61abb6dcf72eb3098815a7df0bf16df",
+        "window-light-320-740-2.0-generating.png": "24d867d5828b50ded95485ce258494fba9e8452ea0b203ecdced5b100c55c88b",
+        "landscape-ime-left-2.0.png": "f6ecb9420d7d11e5ae852bdb8e385cd28e86015fcf19f8da53ede41b9aa4fc80",
+        "composer-dark-376-2.0-initial-idle.png": "6e321a204442856173c1450cedc89395515c7e3707527f602020544dd84ee31d",
+        "composer-light-320-1.0-initial-transcribing.png": "7c433d52fb9a988a818c2be6ebe39926f357720e6661dc30d5e179f29ee45d65"
+      }
+    },
+    "publishedImages": {
+      "window-light-376-740-1.0-answer.png": "chat-window-376-100.png",
+      "window-dark-320-740-2.0-answer.png": "chat-window-320-200.png",
+      "window-light-320-740-2.0-empty.png": "chat-empty-320-200.png",
+      "composer-dark-320-2.0-initial-idle.png": "composer-idle-320-200.png",
+      "composer-light-320-2.0-conversation-recording.png": "composer-recording-320-200.png",
+      "reply-light-320-1.0-idle.png": "reply-actions-320-100.png",
+      "reply-light-320-2.0-playing.png": "reply-playback-320-200.png"
+    },
+    "mergedAndroidManifest": {
+      "windowSoftInputMode": "adjustResize",
+      "configChanges": "orientation|screenSize|smallestScreenSize|screenLayout"
+    },
+    "physicalAcceptance": "Pending primary audit portrait/left/right/portrait cycle with keyboard and modal navigation open/closed at100/200%; implementation chat does not operate device",
+    "priorPortraitNativeProvenance": "keyboard-fix-provenance.json",
+    "limitations": [
+      "JVM inset fixtures do not simulate native keyboard or activity rotation",
+      "No TalkBack/VoiceOver or native speech inference verification in this change"
+    ]
+  },
+  "finalFocusProvenance": {
+    "sourceFrozenAtUtc": "2026-11-22T16:31:59.586049+00:00",
+    "apk": {
+      "path": "app/androidApp/build/outputs/apk/debug/androidApp-debug.apk",
+      "sha256": "141a20fa50e528f1021e6fafc2a6778182b32591a6fb2bf10e32a8e7377e180c"
+    },
+    "sourceSha256": {
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ChatInputBar.kt": "7c37d99aaa8d2f9f304eefb3872c09cb6710ea71cbb8f0da912b5fdf2bff2f22",
+      "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/features/chat/presentation/components/ConversationComposerControls.kt": "76792eba4fe070a54d82f74835d9b68cd6e9142b7c0600fd428a0ac17281c873"
+    },
+    "changes": [
+      "Compact navigation clears editor focus, requests keyboard dismissal, then opens navigation",
+      "Single-line editor IME options stay stable through explicit dismissal and rotation until field focus ends; surrounding layout can reflow without restarting input"
+    ],
+    "verification": {
+      "targetedChatLandscapeAndSidebarTests": 12,
+      "broaderChatAndSidebarTests": {
+        "tests": 73,
+        "failures": 0,
+        "errors": 0
+      },
+      "androidDebugBuild": "passed",
+      "docsStrictBuild": "passed",
+      "siteChecks": "passed",
+      "whitespace": "passed"
+    },
+    "testLog": "build/chat-window-polish-20261122/ime-session-verified.log",
+    "targetedTestLog": "build/chat-window-polish-20261122/ime-session-targeted.log",
+    "priorGeometryAndFiltersFullRegression": "landscape-provenance.json",
+    "priorCompactNavigationFix": "compact-nav-provenance.json",
+    "physicalAcceptance": {
+      "result": "Qualified pass for existing conversations; not blanket acceptance of all initial/editor/navigation states",
+      "apkSha256": "141a20fa50e528f1021e6fafc2a6778182b32591a6fb2bf10e32a8e7377e180c",
+      "passed": [
+        "100% landscape conversation editing with draft and complete controls above IME",
+        "100% native Back keeps IME dismissed; compact navigation hides IME",
+        "200% landscape conversation editing with draft and complete controls above IME",
+        "200% native Back keeps IME dismissed; compact navigation hides IME",
+        "Enlarged sidebar uses both cutout edges and Device remains reachable through scrolling",
+        "Drawer remains open on portrait return"
+      ],
+      "knownFindings": [
+        {
+          "state": "Initial empty chat rotation",
+          "finding": "Draft survives, but switching to persistent navigation on rotation drops editor focus and IME.",
+          "evidence": "02-left-keyboard.png",
+          "layout": "02-left-ime-layout.json"
+        },
+        {
+          "state": "Enlarged drawer return to portrait",
+          "finding": "Drawer stays open and destinations remain reachable, but retained scroll offset partly clips header/Close at the top. Close remains operable.",
+          "evidence": "13-portrait-sidebar-200-return.png",
+          "layout": "13-portrait-sidebar-200-layout.json"
+        }
+      ],
+      "implementation": "Source and APK kept frozen; no further app changes requested for this audit",
+      "captureDirectory": "build/unslop-review-20261122/live-intent-fixed",
+      "restoration": "Primary audit operator owns device restoration and final audit report",
+      "sha256": {
+        "02-left-keyboard.png": "26ddcc84caee0b455388813577c49fc228b045741a7fc54f81ba3cc87873357d",
+        "02-left-ime-layout.json": "345215678ea13169a1c4b169eb66d831f4513c49f38326047ab8153f8951cce6",
+        "05-left-conversation-keyboard.png": "8607918bee1e24fff6f1bc830334f49882caaf0d20ac7e3d04782bd3aa7eb34a",
+        "05-left-conversation-ime-layout.json": "84b0fb1c2fd43df28ea4a4676648ad8b4d999fd0fc3ebfb87e20bec084b85ae6",
+        "06-back-kept-keyboard-hidden.png": "df77d0ff76c325d92f157223e7ecb6a5766feaefe068ffffb2b73ba2508c506d",
+        "06-back-hidden-layout.json": "675c94a762139597591bdb07409ed296242767ca362ba40de2c97557d0361697",
+        "08-left-menu-dismissed-keyboard.png": "082cb674741cf5de69eba35a000aeccf5e5754b2051f557f86cc4b28eca5fc04",
+        "08-left-menu-layout.json": "ef2c9e2b89d82d401e983389959a1b88dd8c92466e9da1803324c189ea9eece5",
+        "10-left-sidebar-200.png": "0492317538ea998c4503a559a76aaf08629c489c3a7e5266b8447cdc975c0c10",
+        "11-left-sidebar-scrolled-200.png": "4cd355ebf06888b4269028dcacdad879fecdb33ce450a3dbc15d92e467fd562c",
+        "12-right-sidebar-200.png": "fb55b6f39f88dbffa15c1ca69c2a8b9fee0ae341493bddb2748d2afcd6b155a3",
+        "13-portrait-sidebar-200-return.png": "ba009b6bd2e7095d0f40d66d26e81ee89026a71fda0c0c8f55ed40af323a0680",
+        "13-portrait-sidebar-200-layout.json": "6c61bcbb90beea485535981cd1f77ed08f4b4fed7a42879deab61c70ab341f84",
+        "15-right-keyboard-200.png": "97f0eac146cdb45ce22c51db20fcb64852f6cf3624e7cf35bd4580714cfced86",
+        "15-right-ime-200-layout.json": "443253262f6fa11145c853f7ab73725cfa30ed3f45af649e88c29a5ea51bc17b",
+        "16-back-kept-keyboard-hidden-200.png": "f1f1deb5519c06af3291c4a252e241cb44a37da564f3ce2d3094a59623d09766",
+        "16-back-hidden-200-layout.json": "3b2dc9be833cbed0cb9502dd11af0dd870f056f697165582600512f993fb8a14",
+        "18-right-menu-dismissed-keyboard-200.png": "b027f84e08e5433d8562d7bf0015f68b4c8ef34f7523d258653c642407e05b59",
+        "18-menu-hidden-ime-200-layout.json": "23ea176a379a22c51bb0642f76002ff0757e0d0f68b4a6d4ec889211a834ebb1"
+      },
+      "independentChecks": {
+        "05-left-conversation-ime-layout.json": {
+          "inputMethodPresent": true
+        },
+        "06-back-hidden-layout.json": {
+          "inputMethodPresent": false
+        },
+        "08-left-menu-layout.json": {
+          "inputMethodPresent": false
+        },
+        "15-right-ime-200-layout.json": {
+          "inputMethodPresent": true
+        },
+        "16-back-hidden-200-layout.json": {
+          "inputMethodPresent": false
+        },
+        "18-menu-hidden-ime-200-layout.json": {
+          "inputMethodPresent": false
+        }
+      }
+    }
+  },
+  "mainRotationTargetChecks": [
+    {
+      "capture": "02-left-keyboard-layout.json",
+      "density": 460,
+      "cutoutSide": "left",
+      "passed": true,
+      "checks": [
+        {
+          "tag": "chat-compact-navigation",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1744,
+            198,
+            1882,
+            336
+          ]
+        },
+        {
+          "tag": "chat-model-picker",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1894,
+            198,
+            2032,
+            336
+          ]
+        },
+        {
+          "tag": "chat-dictate",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            2044,
+            198,
+            2182,
+            336
+          ]
+        },
+        {
+          "tag": "chat-send",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            2194,
+            198,
+            2332,
+            336
+          ]
+        }
+      ]
+    },
+    {
+      "capture": "03-right-keyboard-layout.json",
+      "density": 460,
+      "cutoutSide": "right",
+      "passed": true,
+      "checks": [
+        {
+          "tag": "chat-compact-navigation",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1571,
+            198,
+            1709,
+            336
+          ]
+        },
+        {
+          "tag": "chat-model-picker",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1721,
+            198,
+            1859,
+            336
+          ]
+        },
+        {
+          "tag": "chat-dictate",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1871,
+            198,
+            2009,
+            336
+          ]
+        },
+        {
+          "tag": "chat-send",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            2021,
+            198,
+            2159,
+            336
+          ]
+        }
+      ]
+    },
+    {
+      "capture": "10-left-keyboard-200-layout.json",
+      "density": 540,
+      "cutoutSide": "left",
+      "passed": true,
+      "checks": [
+        {
+          "tag": "chat-compact-navigation",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1626,
+            182,
+            1788,
+            344
+          ]
+        },
+        {
+          "tag": "chat-model-picker",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1802,
+            182,
+            1964,
+            344
+          ]
+        },
+        {
+          "tag": "chat-dictate",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1978,
+            182,
+            2140,
+            344
+          ]
+        },
+        {
+          "tag": "chat-send",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            2154,
+            182,
+            2316,
+            344
+          ]
+        }
+      ]
+    },
+    {
+      "capture": "11-right-keyboard-200-layout.json",
+      "density": 540,
+      "cutoutSide": "right",
+      "passed": true,
+      "checks": [
+        {
+          "tag": "chat-compact-navigation",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1453,
+            182,
+            1615,
+            344
+          ]
+        },
+        {
+          "tag": "chat-model-picker",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1629,
+            182,
+            1791,
+            344
+          ]
+        },
+        {
+          "tag": "chat-dictate",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1805,
+            182,
+            1967,
+            344
+          ]
+        },
+        {
+          "tag": "chat-send",
+          "sizeDp": [
+            48.0,
+            48.0
+          ],
+          "bounds": [
+            1981,
+            182,
+            2143,
+            344
+          ]
+        }
+      ]
+    }
+  ]
+}
