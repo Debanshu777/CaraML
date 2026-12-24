@@ -52,6 +52,7 @@ internal fun ModelHubCard(
     title: String,
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
+    showDivider: Boolean = true,
     titleModifier: Modifier = Modifier,
     task: String? = null,
     leading: (@Composable () -> Unit)? = null,
@@ -123,9 +124,9 @@ internal fun ModelHubCard(
                 action?.let { Box(Modifier.padding(top = spacing.spacing4)) { it() } }
             }
         }
-        HorizontalDivider(
+        if (showDivider) HorizontalDivider(
             modifier = Modifier.padding(start = 42.dp + spacing.spacing12),
-            color = AppTheme.colors.outlineVariant,
+            color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
         )
     }
 }

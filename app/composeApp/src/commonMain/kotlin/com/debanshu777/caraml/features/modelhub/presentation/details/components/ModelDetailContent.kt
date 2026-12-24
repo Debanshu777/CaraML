@@ -365,7 +365,7 @@ private fun ModelFileVariantsSection(
                 color = AppTheme.colors.onSurfaceVariant,
             )
         } else {
-            visibleFiles.forEach { item ->
+            visibleFiles.forEachIndexed { index, item ->
                 val role = ModelArtifactClassifier.classify(item.path).role
                 val matchingBrowseVariant =
                     recommendationState?.browseVariants?.singleOrNull { item.path in it.filePaths }
@@ -396,6 +396,7 @@ private fun ModelFileVariantsSection(
                         item.artifact == activeDownloadArtifact
                 ArtifactFileRow(
                     item = item,
+                    showDivider = index != visibleFiles.lastIndex,
                     endInset = LocalContentEndInset.current,
                     variantLabel = compactVariantLabel(item.filename)?.takeIf { labelCounts[it] == 1 && isPrimary },
                     displaySizeBytes = if (item.path.endsWith(".onnx") && groupMetadata != null) groupMetadata.sumOf { it.artifact.expectedBytes } else item.sizeBytes,
@@ -451,6 +452,7 @@ private fun ModelFileVariantsSection(
 @Composable
 private fun ArtifactFileRow(
     item: GgufFileUiState,
+    showDivider: Boolean,
     endInset: Dp,
     variantLabel: String?,
     displaySizeBytes: Long?,
@@ -531,9 +533,9 @@ private fun ArtifactFileRow(
                 }
             }
         }
-        HorizontalDivider(
+        if (showDivider) HorizontalDivider(
             modifier = Modifier.testTag("detail-divider:${item.path}"),
-            color = AppTheme.colors.outlineVariant,
+            color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
         )
     }
 }

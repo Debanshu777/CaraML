@@ -464,6 +464,7 @@ internal fun SearchTabContent(
                 val recommendation = model.id?.let(results.recommendationById::get)
                 ModelRow(
                     state = discoveryModelRow(model, recommendation, downloadedVariantCounts[model.id] ?: 0),
+                    showDivider = model != models.lastOrNull(),
                     modifier = itemModifier,
                     sharedTransitionKey = "catalog:${model.id}",
                     onOpenModel = { model.id?.let { onNavigateToDetails(it, browseMode, model.detailsPreview()) } },

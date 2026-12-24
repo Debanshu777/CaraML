@@ -12,6 +12,26 @@ CaraML discovers models through Hugging Face Hub. Being visible in search does n
 | ONNX text chat | ONNX Runtime | A complete supported decoder bundle, not an isolated `.onnx` file |
 | Text to image | stable-diffusion.cpp | A model and component set listed in the diffusion report |
 
+## Android and iOS onboarding models
+
+The standard Android and iOS app builds include the speech runtime and offer a first-run setup for three local capabilities. The setup screen calculates the remaining download size from the pinned artifact lengths. This does not require a Gradle opt-in. The model and runtime measurements below are from an earlier Android-only snapshot and do not establish iOS performance or transcription quality.
+
+| Capability | Pinned model | Language |
+| --- | --- | --- |
+| Chat | SmolLM2-135M-Instruct GGUF Q4_K_M | Primarily English |
+| Dictation | Whisper tiny multilingual INT8 ONNX (sherpa-onnx) | Multilingual |
+| Read aloud | KittenTTS Nano v0.8 INT8 with the sherpa English lexicon | English |
+
+The model downloads total 246,590,798 bytes (235.2 MiB). Manifest version 2 pins the multilingual Whisper encoder, decoder, and token table as a single 103,609,903-byte dictation bundle. Whisper and Kitten run through sherpa-onnx. CaraML decodes long recordings in balanced clips of at most 29 seconds (Android capture cap: 120 seconds; iOS: 60 seconds). Clips have no overlap or VAD; boundary words can affect transcription quality. Existing model pins and downloads are unchanged. The Kitten download includes the upstream voice archive and a separate English pronunciation lexicon. Android and iOS store verified speech files separately from the chat inventory. Setup checks each capability independently and offers repair if a required file goes missing. The microphone action, announced as **Dictate** and identified by a tooltip, requests microphone permission. The pinned SmolLM2 onboarding chat model failed the measured arithmetic and instruction-following quality gate, so treat its answers as a setup demonstration and select a better-suited model before relying on responses. [Pinned Whisper ONNX export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) · [Original model research](research/onboarding-models.md#model-selection)
+
+If you installed the original preview, open **Settings → Manage onboarding models** to download the ONNX dictation bundle. Setup reuses the verified chat and read-aloud installations. The original dictation download retains its own storage identity.
+
+Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Within those limits, CaraML splits English text into passages that fit Kitten’s 400-token input and joins their audio for playback. Both platforms limit generated audio to three minutes.
+
+## Chat and speech controls
+
+Model selection, speech and Send/Stop share one compact toolbar. At normal text size the selected model is a quiet text action; enlarged text and recording use a model icon. The full model identity remains in its accessibility label and picker. The microphone starts dictation; recording exposes Stop recording and Discard icons, while transcription exposes Cancel. Icon actions retain 48dp targets, names, tooltips and keyboard focus. A speaker icon reads the reply, changing to Pause/Resume with a separate Stop playback action. Token count, speed (`tok/s`) and elapsed seconds are visible directly below the answer and wrap without splitting their units. Routine You/CaraML/Done labels and the privacy subtitle are omitted; incomplete/error notices and real generation phases remain explicit. This changes presentation, not inference, recording, or installation policy.
+
 ## Find and manage models
 
 The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters, and search-clear share a subtle raised icon-button style, with the same ink shadow as text buttons and the shared subtle border and lighter raised face in dark mode. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
@@ -91,3 +111,7 @@ The download queue shows cancellation as pending until the platform has stopped 
 Public model browsing and downloads use the network. Gated repositories may require a Hugging Face token and prior acceptance of their access terms. Never paste tokens into bug reports or recordings.
 
 Model weights retain their own licenses and usage restrictions. CaraML's license does not grant rights to third-party models, and a model's license does not grant commercial rights to CaraML. Review both before use.
+
+In short landscape windows with the keyboard open, Chat places the draft beside its model, microphone, Send and navigation icons. The editor scrolls horizontally on one line so the controls retain 48dp touch targets. Closing the keyboard restores the normal composer layout and conversation header. If editing began in the short layout, that focused editing session stays single-line until focus leaves the field; the next normal session supports multiline editing. Opening navigation from that compact row ends editing focus and dismisses the keyboard before revealing the panel; the draft is retained. Existing-conversation rotation retains the draft and active editing session; an open modal panel stays open. Initial empty-chat rotation currently preserves the draft but can lose editor focus and IME when navigation becomes persistent. An enlarged drawer can also retain a scroll offset that partly clips its header after return to portrait; Close remains usable.
+
+Models filters keep their Apply action visible in short landscape sheets. The Type/Sort/Size section list and filter choices scroll within the remaining space; drafts remain staged until **View models** is selected.

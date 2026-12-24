@@ -21,11 +21,12 @@ Initialize the two **top-level** native submodules at their pinned commits. Recu
 | Tool | Requirement |
 | --- | --- |
 | Java | Full JDK 21 with JNI headers; set `JAVA_HOME` to the JDK |
+| Python | Not required for speech preparation. The existing plugin-onnx Apple runtime archive task uses Python 3 on iOS builds. |
 | Android SDK | Platform **37**, used by the current Gradle configuration; target SDK remains 36, minimum device API 28 |
-| Android NDK | **28.1.13356709** for the native engine |
+| Android NDK | **28.1.13356709** for chat and image generation, **28.2.13676358** for speech |
 | Android CMake | **3.31.1** |
 | Desktop native tools | CMake 3.22.1 or newer and a C/C++ compiler; macOS needs Xcode command-line tools |
-| iOS | macOS, full Xcode with an SDK supporting the configured iOS 17.2 deployment target; Apple Silicon simulator or arm64 device |
+| iOS | macOS, full Xcode with an SDK supporting the configured iOS 17.2 deployment target, CMake and Ninja; Apple Silicon simulator or arm64 device |
 
 The Gradle wrapper supplies Gradle. [The version catalog](https://github.com/Debanshu777/CaraML/blob/main/gradle/libs.versions.toml) and [native build configuration](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/build.gradle.kts) are authoritative when versions change.
 
@@ -34,7 +35,7 @@ The full Gradle build configures Android modules even when running desktop. Set 
 Install the Android packages with Android Studio's SDK Manager, or with `sdkmanager` on your PATH:
 
 ```bash
-sdkmanager "platforms;android-37" "platform-tools" "ndk;28.1.13356709" "cmake;3.31.1"
+sdkmanager "platforms;android-37" "platform-tools" "ndk;28.1.13356709" "ndk;28.2.13676358" "cmake;3.31.1"
 sdkmanager --licenses
 ```
 
@@ -69,7 +70,7 @@ adb install -r app/androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
 Use a connected Android device with USB debugging enabled, or an emulator. Physical hardware is needed for meaningful inference performance measurements.
 
-The default build enables Vulkan on arm64 and packages an x86_64 CPU fallback. Install Vulkan and SPIR-V headers first:
+Gradle compiles the pinned speech JNI library with Android SDK CMake and the speech NDK. The first build downloads the source and wrapper. Install Vulkan and SPIR-V headers for the default Vulkan backend.
 
 ```bash
 # macOS
@@ -83,6 +84,16 @@ sudo apt-get install libvulkan-dev spirv-headers
 ```
 
 The shader compiler comes from the NDK. CPU remains a runtime option. Vulkan support and benefit depend on the model and device. See [native build details](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/README.md).
+
+#### Android and iOS onboarding setup
+
+Standard Android debug, release, and benchmark builds, and iOS app builds, include sherpa-onnx for dictation and read-aloud. A fresh install opens **Set up local AI** automatically. The compact onboarding chat model has not passed the measured arithmetic and instruction-following checks; choose another supported model before relying on its responses.
+
+Gradle builds sherpa-onnx for the selected target. Android shares the text plugin’s ONNX Runtime. iOS uses the same Apple runtime archive as text inference and requires Xcode, CMake, Ninja and Python 3 for Apple ONNX preparation. Existing verified downloads are reusable. [Speech checks](development.md#offline-speech-verification)
+
+For iOS IDE builds, set `-PCMAKE_PATH` and `-PNINJA_PATH` to absolute executable paths if automatic discovery fails. [Speech build recovery](troubleshooting.md#speech-runtime-preparation-fails)
+
+Choose **Install models** to download the pack or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. Reopen **Settings → Set up local AI** to resume, or **Manage onboarding models** once ready. Your existing chat model selection is kept when it remains available. Once the downloads are ready, choose **Start chatting**. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
 
 ### iOS
 

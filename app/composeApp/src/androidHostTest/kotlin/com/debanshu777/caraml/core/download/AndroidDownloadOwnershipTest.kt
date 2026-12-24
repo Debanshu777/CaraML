@@ -16,6 +16,19 @@ class AndroidDownloadOwnershipTest {
     private val batchId = "a".repeat(64)
 
     @Test
+    fun multipleOnboardingBatchesRequestNotificationsOncePerProcess() {
+        val controller = AndroidDownloadNotificationPermissionController()
+        var prompts = 0
+        controller.requestIfNeeded() // No foreground activity yet.
+        controller.attach { prompts++ }
+        controller.requestIfNeeded()
+        controller.detach()
+        controller.attach { prompts++ }
+        repeat(2) { controller.requestIfNeeded() }
+        assertEquals(1, prompts)
+    }
+
+    @Test
     fun recreatedSchedulerAdoptsExistingUidtWithoutSchedulingAgain() = runTest {
         val uidt = FakeUidtBackend(active = mutableSetOf(batchId))
         val work = FakeWorkBackend()

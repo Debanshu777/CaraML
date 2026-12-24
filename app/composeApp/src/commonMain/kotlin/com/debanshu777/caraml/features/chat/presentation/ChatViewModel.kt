@@ -1,5 +1,7 @@
 package com.debanshu777.caraml.features.chat.presentation
 
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingModelCatalog
 import com.debanshu777.caraml.core.performance.ModelLoadDiagnostics
 import com.debanshu777.caraml.core.performance.ModelLoadMeasurement
 import kotlin.time.TimeSource
@@ -327,7 +329,12 @@ class ChatViewModel(
         }
         val sel = _selectedModel.value
         if (sel == null || !sel.matchesGenerationMode(mode) || sel.id !in inventory.installedModelIds) {
-            val next = pickRememberedModel(picker, mode) ?: picker.first()
+            val next = pickRememberedModel(picker, mode)
+                ?: picker.firstOrNull { model ->
+                    mode == GenerationMode.Text &&
+                        model.modelId == OnboardingModelCatalog.entry(OnboardingCapability.CHAT).storageModelId
+                }
+                ?: picker.first()
             selectAndLoadModel(next)
         } else if (
             _internal.value is InternalChatState.NoModels ||

@@ -61,6 +61,8 @@ fun SettingsScreen(
     themeViewModel: ThemeViewModel = koinViewModel(),
     rolloutModeSource: RecommendationRolloutModeSource = koinInject(),
     onOpenDownloads: () -> Unit = {},
+    onOpenOnboardingSetup: () -> Unit = {},
+    onboardingSetupReady: Boolean? = null,
 ) {
     val settings by viewModel.settings.collectAsState()
     val settingsLoaded by viewModel.settingsLoaded.collectAsState()
@@ -91,6 +93,23 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.spacing24),
             ) {
                 Column {
+                    if (onboardingSetupReady != null) {
+                        SettingsPreferenceRow(
+                            title = "Local AI setup",
+                            description = if (onboardingSetupReady) {
+                                "Chat, dictation, and read aloud are ready on this device."
+                            } else {
+                                "Install or repair the onboarding models for offline chat and speech."
+                            },
+                        ) {
+                            BrandButton(
+                                style = BrandButtonStyle.Secondary,
+                                onClick = onOpenOnboardingSetup,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("settings-onboarding-setup"),
+                            ) { Text(if (onboardingSetupReady) "Manage onboarding models" else "Set up local AI") }
+                        }
+                        SettingsRowDivider("settings-divider-onboarding-setup")
+                    }
                     AppearanceSection(viewModel = themeViewModel)
                     SettingsPreferenceRow(
                         title = "Downloaded models",

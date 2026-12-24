@@ -1,0 +1,4 @@
+headers = sherpa_bridge.h
+package = com.debanshu777.caraml.core.speech.bridge
+staticLibraries = libcaraml_sherpa_apple.a
+linkerOpts = -lc++ -framework CoreML -framework Accelerate -framework Foundation

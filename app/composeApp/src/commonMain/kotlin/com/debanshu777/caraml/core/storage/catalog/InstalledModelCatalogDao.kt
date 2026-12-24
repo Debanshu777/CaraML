@@ -167,6 +167,28 @@ interface InstalledModelCatalogDao {
         return InstalledCatalogSnapshot(model, components, snapshotEvidence(modelId))
     }
 
+    @Query("UPDATE local_model SET local_path = :newPath WHERE id = :id AND model_id = :modelId AND local_path = :oldPath AND component_status = :readyStatus")
+    suspend fun updateReadyModelPathIfMatches(
+        id: Long,
+        modelId: String,
+        oldPath: String,
+        newPath: String,
+        readyStatus: String,
+    ): Int
+
+    /** Compare-and-set a verified installed row's stale absolute path without changing its identity/evidence. */
+    @Transaction
+    suspend fun rebindReadyModelPathIfMatches(expected: InstalledCatalogSnapshot, newPath: String): Boolean {
+        if (snapshotReady(expected.model.modelId) != expected) return false
+        return updateReadyModelPathIfMatches(
+            id = expected.model.id,
+            modelId = expected.model.modelId,
+            oldPath = expected.model.localPath,
+            newPath = newPath,
+            readyStatus = LocalModelEntity.STATUS_READY,
+        ) == 1
+    }
+
     @Transaction
     suspend fun replaceReady(record: InstalledCatalogRecord) {
         val modelId = record.model.modelId

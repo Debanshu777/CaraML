@@ -33,6 +33,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -100,7 +101,7 @@ class ChatFinalAuditUiTest {
 
         runOnIdle { assertTrue(focusController.isActive) }
         onNodeWithTag("chat-model-picker").assertIsDisplayed()
-        onNodeWithText("Send").assertIsDisplayed()
+        onNodeWithContentDescription("Send message").assertIsDisplayed()
         onAllNodesWithText("Write").assertCountEquals(0)
         onAllNodesWithText("Imagine").assertCountEquals(0)
         onAllNodesWithText("Animate").assertCountEquals(0)

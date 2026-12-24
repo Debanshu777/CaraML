@@ -1,0 +1,3 @@
+headers = bzip2_bridge.h
+package = caraml.bzip2
+staticLibraries = libcaraml_bzip2.a

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -15,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -26,12 +28,17 @@ import com.debanshu777.caraml.core.platform.AppLogger
 import com.debanshu777.caraml.core.performance.LocalAppStartupReporter
 import com.debanshu777.caraml.core.performance.LocalChatInventoryReporter
 import com.debanshu777.caraml.core.recommendation.LoadSessionCoordinator
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingSetupSnapshot
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemeViewModel
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.serializer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -46,6 +53,7 @@ private val config =
                     subclass(AppScreen.Downloads::class, serializer<AppScreen.Downloads>())
                     subclass(AppScreen.Details::class, serializer<AppScreen.Details>())
                     subclass(AppScreen.Settings::class, serializer<AppScreen.Settings>())
+                    subclass(AppScreen.OnboardingSetup::class, serializer<AppScreen.OnboardingSetup>())
                 }
             }
     }
@@ -54,8 +62,15 @@ private val config =
 fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
     val themeViewModel: ThemeViewModel = koinViewModel()
     val loadSessionCoordinator: LoadSessionCoordinator = koinInject()
+    val onboardingRuntimeSupport: OnboardingRuntimeSupport = koinInject()
+    val onboardingModelsSupported = remember(onboardingRuntimeSupport) {
+        OnboardingCapability.entries.all(onboardingRuntimeSupport::isSupported)
+    }
+    val onboardingInstallRepository = if (onboardingModelsSupported) koinInject<OnboardingInstallRepository>() else null
     var recoveryComplete by remember { mutableStateOf(false) }
     var inventoryInitialized by remember { mutableStateOf(false) }
+    var onboardingSnapshot by remember { mutableStateOf<OnboardingSetupSnapshot?>(null) }
+    var initialRouteResolved by remember { mutableStateOf(false) }
     LaunchedEffect(loadSessionCoordinator) {
         try {
             loadSessionCoordinator.recoverAbandonedLoadAtStartup()
@@ -66,9 +81,18 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
         }
         recoveryComplete = true
     }
+    LaunchedEffect(onboardingInstallRepository, onboardingModelsSupported) {
+        if (onboardingModelsSupported && onboardingInstallRepository != null) {
+            onboardingInstallRepository.observe().collect { onboardingSnapshot = it }
+        } else {
+            initialRouteResolved = true
+        }
+    }
     val themePreferences by themeViewModel.preferences.collectAsState()
     val preferencesInitialized by themeViewModel.preferencesInitialized.collectAsState()
-    val startupReady = recoveryComplete && inventoryInitialized && preferencesInitialized
+    val startupSignalsReady = recoveryComplete && preferencesInitialized &&
+        (!onboardingModelsSupported || onboardingSnapshot != null)
+    val startupReady = startupSignalsReady && inventoryInitialized && initialRouteResolved
     val reportStartup = LocalAppStartupReporter.current
     SideEffect { reportStartup(startupReady) }
     CaraMLTheme(
@@ -81,7 +105,17 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
                 .then(if (startupReady) Modifier.testTag("caraml-app-ready") else Modifier)
         ) {
             val backStack = rememberNavBackStack(config, AppScreen.Home)
-            AppDrawerShell(backStack = backStack) {
+            LaunchedEffect(startupSignalsReady, onboardingSnapshot) {
+                val snapshot = onboardingSnapshot
+                if (startupSignalsReady && !initialRouteResolved) {
+                    if (snapshot?.shouldShowWelcome == true && backStack.size == 1 && backStack.lastOrNull() == AppScreen.Home) {
+                        backStack.clear()
+                        backStack.add(AppScreen.OnboardingSetup)
+                    }
+                    initialRouteResolved = true
+                }
+            }
+            if (startupSignalsReady && initialRouteResolved) AppDrawerShell(backStack = backStack) {
                 // Each route captures its own backdrop beneath fixed frosted chrome.
                 CompositionLocalProvider(LocalChatInventoryReporter provides { inventoryInitialized = it }) {
                     NavigationHost(
@@ -89,6 +123,11 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
                         backStack = backStack,
                     )
                 }
+            }
+            if (!startupSignalsReady || !initialRouteResolved) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).testTag("startup-preparing"),
+                )
             }
         }
     }

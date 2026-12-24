@@ -41,7 +41,15 @@ The SVG icon generator is `app/composeApp/tools/generate_app_icons.py` and works
 from any working directory. Application IDs and persisted identities are
 unchanged. Package conventions are documented in [the root README](../README.md#package-conventions).
 
+The Android launcher pairs edge-to-edge rendering with `android:windowSoftInputMode="adjustResize"`; the shared scaffold owns IME padding. Keep this explicit so native window panning cannot move chat controls behind the status bar. `MainActivity` handles orientation/screen-size configuration changes directly; Compose reflows without replacing the activity. Existing-conversation editing retains its input session; initial empty-chat rotation can still lose focus/IME when the navigation shell changes. Draft saveable state still covers other recreation and process death.
+
+The shared chat UI uses one compact toolbar for model selection, speech and Send/Stop. Enlarged text and recording use a named model icon, with full identity retained in the picker/accessibility label. Speaker playback icons sit beside always-visible token, speed and time metrics. Icon actions retain 48dp targets, tooltips and visible keyboard focus; recording/transcription recovery remains available.
+
 ## Recent Changes
+
+- [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) installs and verifies three optional models. Android asks about notifications once per process and continues if you decline.
+- Android and iOS use sherpa-onnx directly for [dictation and read-aloud](../docs/architecture.md#onboarding-setup-and-speech). iOS also verifies the pinned chat model before repairing an outdated container path.
+- [Chat](../docs/demo.md#composer-and-reply-controls) renders Markdown as replies arrive and keeps the microphone, model picker and Send together. Downloads retains publisher names to distinguish similar models.
 
 - The desktop installed-image smoke reports filesystem and engine lifecycle phases. CI prints fatal JVM reports after a failure, preserving native frames and loaded-library paths for Windows runtime diagnosis.
 

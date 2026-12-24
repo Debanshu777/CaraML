@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -82,7 +83,18 @@ class BrandChatVisualEvidenceTest {
                 }
             }
         }
-        onNodeWithText(if (empty) "Got a\nweird idea?" else "CaraML").assertIsDisplayed()
+        if (completed) {
+            // Markdown parsing publishes semantics asynchronously; wait for the
+            // actual answer before asserting or exporting its visual evidence.
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("Dark matter is matter we detect through gravity.", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        if (empty) onNodeWithText("Got a weird idea?").assertIsDisplayed()
+        else if (completed) onNodeWithText("Dark matter is matter we detect through gravity.", substring = true).assertIsDisplayed()
+        else if (limited) onNodeWithText("Length limit reached before an answer").assertIsDisplayed()
+        else onNodeWithText("Thinking").assertIsDisplayed()
         saveModelHubEvidence("chat-${theme.name.lowercase()}-${if (empty) "ready" else if (completed) "answer" else if (limited) "limited" else "thinking"}-$width-${fontScale}.png")
     }
 }

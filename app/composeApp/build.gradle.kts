@@ -1,3 +1,6 @@
+import com.debanshu777.caraml.gradle.IosSpeechTools
+import com.debanshu777.caraml.gradle.PrepareIosSherpaTask
+import com.debanshu777.caraml.gradle.SpeechBuildSupport
 import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -38,6 +41,46 @@ kotlin {
         Triple(iosArm64(), "iPhoneOS", "iosArm64"),
         Triple(iosSimulatorArm64(), "iPhoneSimulator", "iosSimulatorArm64"),
     ).forEach { (target, sdkName, archName) ->
+        val bzipOutput = layout.buildDirectory.dir("bzip2/${target.name}")
+        val prepareBzip2 = tasks.register<com.debanshu777.caraml.gradle.PrepareIosBzip2Task>("prepareBzip2${target.name.replaceFirstChar { it.uppercase() }}") {
+            this.target.set(target.name)
+            bridgeDirectory.set(layout.projectDirectory.dir("src/iosMain/cpp"))
+            outputDirectory.set(bzipOutput)
+        }
+        target.compilations.getByName("main").cinterops.create("bzip2") {
+            defFile("src/iosMain/cpp/bzip2.def")
+            compilerOpts("-I${projectDir}/src/iosMain/cpp")
+            extraOpts("-libraryPath", bzipOutput.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName).configure {
+                dependsOn(prepareBzip2)
+                inputs.file(bzipOutput.map { it.file("libcaraml_bzip2.a") })
+            }
+        }
+        val sherpaOutput = layout.buildDirectory.dir("sherpa/${target.name}")
+        val suffix = target.name.replaceFirstChar { it.uppercase() }
+        val prepareSherpa = tasks.register<PrepareIosSherpaTask>("prepareSherpa$suffix") {
+            dependsOn(":plugin-onnx:prepareOnnx$suffix")
+            this.target.set(target.name)
+            cmakeExecutable.set(IosSpeechTools.executable(providers, "cmake"))
+            ninjaExecutable.set(IosSpeechTools.executable(providers, "ninja"))
+            offline.set(gradle.startParameter.isOffline)
+            sourceVersion.set(SpeechBuildSupport.VERSION)
+            sourceSha256.set(SpeechBuildSupport.SOURCE_SHA256)
+            bridgeDirectory.set(layout.projectDirectory.dir("src/iosMain/cpp"))
+            onnxRuntimeArchive.set(project(":plugin-onnx").layout.buildDirectory.file("apple/${target.name}/runtime.a"))
+            onnxHeaders.set(rootProject.layout.buildDirectory.dir("onnx-apple-runtime/unpacked/Headers"))
+            outputDirectory.set(sherpaOutput)
+            workspace.set(layout.buildDirectory.dir("sherpa-build/${target.name}"))
+        }
+        target.compilations.getByName("main").cinterops.create("sherpaBridge") {
+            defFile("src/iosMain/cpp/sherpa_bridge.def")
+            compilerOpts("-I${projectDir}/src/iosMain/cpp")
+            extraOpts("-libraryPath", sherpaOutput.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName).configure {
+                dependsOn(prepareSherpa)
+                inputs.file(sherpaOutput.map { it.file("libcaraml_sherpa_apple.a") })
+            }
+        }
         val mergeTaskName = "mergeLlamaRunnerStatic${archName.replaceFirstChar { it.uppercase() }}"
         nativeEngineProject.tasks.findByName(mergeTaskName)?.let { mergeTask ->
             tasks.matching { it.name.startsWith("link") && it.name.contains(archName) }.configureEach {
@@ -63,6 +106,11 @@ kotlin {
                 "Foundation",
                 "-framework",
                 "UserNotifications",
+                "-framework",
+                "AVFoundation",
+                "-framework",
+                "AVFAudio",
+                "-lbz2",
                 "-Wl,-no_implicit_dylibs",
             )
         }
@@ -79,6 +127,9 @@ kotlin {
             iosMain { kotlin.srcDir("src/iosBenchmark/kotlin") }
         }
         androidMain.dependencies {
+            implementation(project(":plugin-speech"))
+            implementation(libs.commons.compress)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
@@ -139,6 +190,7 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinx.json)
         }
         jvmMain.dependencies {
+            implementation(libs.commons.compress)
             implementation(project(":native-runtime"))
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutinesSwing)

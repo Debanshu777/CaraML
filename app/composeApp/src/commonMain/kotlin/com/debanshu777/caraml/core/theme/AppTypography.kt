@@ -12,8 +12,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.debanshu777.caraml.generated.resources.Res
 import com.debanshu777.caraml.generated.resources.bricolage_grotesque_600
-import com.debanshu777.caraml.generated.resources.bricolage_grotesque_700
-import com.debanshu777.caraml.generated.resources.bricolage_grotesque_800
 import com.debanshu777.caraml.generated.resources.dm_sans_400
 import com.debanshu777.caraml.generated.resources.dm_sans_500
 import com.debanshu777.caraml.generated.resources.dm_sans_600
@@ -21,14 +19,12 @@ import com.debanshu777.caraml.generated.resources.dm_sans_700
 import com.debanshu777.caraml.generated.resources.dm_sans_italic_400
 import org.jetbrains.compose.resources.Font
 
-/** Bundled, offline typography: expressive headings with a quiet, readable interface. */
+/** Bundled, offline typography: DM Sans task text with Bricolage 600 reserved for brand moments. */
 val AppTypography: Typography
     @Composable
     get() {
         val headingFamily = FontFamily(
             Font(Res.font.bricolage_grotesque_600, FontWeight.SemiBold),
-            Font(Res.font.bricolage_grotesque_700, FontWeight.Bold),
-            Font(Res.font.bricolage_grotesque_800, FontWeight.ExtraBold),
         )
         val bodyFamily = FontFamily(
             Font(Res.font.dm_sans_400, FontWeight.Normal),
@@ -42,13 +38,13 @@ val AppTypography: Typography
 
 internal fun appTypography(headingFamily: FontFamily, bodyFamily: FontFamily): Typography = Typography().run {
     copy(
-        displayLarge = displayLarge.copy(fontFamily = headingFamily, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp),
-        displayMedium = displayMedium.copy(fontFamily = headingFamily, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
-        displaySmall = displaySmall.copy(fontFamily = headingFamily, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
-        headlineLarge = headlineLarge.copy(fontFamily = headingFamily, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp),
-        headlineMedium = headlineMedium.copy(fontFamily = headingFamily, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-        headlineSmall = headlineSmall.copy(fontFamily = headingFamily, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
-        titleLarge = titleLarge.copy(fontFamily = headingFamily, fontWeight = FontWeight.SemiBold),
+        displayLarge = displayLarge.copy(fontFamily = headingFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        displayMedium = displayMedium.copy(fontFamily = headingFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        displaySmall = displaySmall.copy(fontFamily = headingFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        headlineLarge = headlineLarge.copy(fontFamily = bodyFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        headlineMedium = headlineMedium.copy(fontFamily = bodyFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        headlineSmall = headlineSmall.copy(fontFamily = bodyFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        titleLarge = titleLarge.copy(fontFamily = bodyFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
         titleMedium = titleMedium.copy(fontFamily = bodyFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
         titleSmall = titleSmall.copy(fontFamily = bodyFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
         bodyLarge = bodyLarge.copy(fontFamily = bodyFamily, lineHeight = 24.sp, letterSpacing = 0.sp),
@@ -80,15 +76,16 @@ data class AppTypeScale internal constructor(
     val sidebarLabel16: TextStyle = material.bodyLarge.copy(
         fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     ),
-    val sidebarWordmark25: TextStyle = material.titleLarge.copy(
-        fontSize = 25.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp,
+    val sidebarWordmark25: TextStyle = material.displaySmall.copy(
+        fontSize = 25.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     ),
     val heroTitle: TextStyle = material.displayMedium.copy(
-        fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp,
+        fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     ),
+    val brandTitle: TextStyle = material.displaySmall.copy(fontSize = 22.sp, lineHeight = 28.sp),
     val heroTitleCompact: TextStyle = heroTitle.copy(fontSize = 30.sp, lineHeight = 34.sp),
     val pageTitle: TextStyle = material.headlineSmall.copy(
-        fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp,
+        fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
     ),
     val itemTitle: TextStyle = material.titleMedium.copy(
         fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,

@@ -1,6 +1,7 @@
 package com.debanshu777.caraml.core.recommendation
 
 import com.debanshu777.caraml.core.platform.AppLogger
+import com.debanshu777.caraml.core.download.OnboardingChatCatalogPathRebinder
 import com.debanshu777.caraml.core.rating.SdArchitecture
 import com.debanshu777.caraml.core.recommendation.storage.DecodedModelEvidence
 import com.debanshu777.caraml.core.recommendation.storage.EncodedModelEvidence
@@ -57,6 +58,7 @@ class InstalledModelEvidenceRepairer internal constructor(
     private val codec: PersistedModelEvidenceCodec,
     private val ggufMetadataInspector: GgufMetadataInspector,
     private val clock: () -> Long,
+    private val onboardingChatPathRebinder: OnboardingChatCatalogPathRebinder? = null,
 ) {
     constructor(
         artifactResolver: LocalArtifactIdentityResolver,
@@ -68,6 +70,7 @@ class InstalledModelEvidenceRepairer internal constructor(
         codec: PersistedModelEvidenceCodec = PersistedModelEvidenceCodec(),
         ggufMetadataInspector: GgufMetadataInspector = GgufMetadataInspector(),
         clock: () -> Long,
+        onboardingChatPathRebinder: OnboardingChatCatalogPathRebinder? = null,
     ) : this(
         publicationCoordinator = publicationCoordinator,
         catalogSnapshot = catalog::snapshotReady,
@@ -78,6 +81,7 @@ class InstalledModelEvidenceRepairer internal constructor(
         codec = codec,
         ggufMetadataInspector = ggufMetadataInspector,
         clock = clock,
+        onboardingChatPathRebinder = onboardingChatPathRebinder,
     )
 
     suspend fun requireComplete(
@@ -86,6 +90,7 @@ class InstalledModelEvidenceRepairer internal constructor(
     ): EvidenceRepairResult {
         val result = try {
             publicationCoordinator.coalesceRepair(modelId, generationMode.name) {
+                onboardingChatPathRebinder?.rebindIfNeeded(modelId)
                 requireCompleteOnce(modelId, generationMode)
             }
         } catch (cancelled: CancellationException) {

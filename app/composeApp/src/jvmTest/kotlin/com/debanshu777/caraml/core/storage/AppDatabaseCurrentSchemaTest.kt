@@ -3,6 +3,9 @@ package com.debanshu777.caraml.core.storage
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.debanshu777.caraml.core.download.pendingEvidence
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingChatCatalogPathRebinder
+import com.debanshu777.caraml.core.download.OnboardingModelCatalog
 import com.debanshu777.caraml.core.recommendation.LlmModelDescriptor
 import com.debanshu777.caraml.core.recommendation.ModelFileIdentity
 import com.debanshu777.caraml.core.recommendation.QuantizationEvidence
@@ -19,6 +22,7 @@ import com.debanshu777.caraml.core.download.transfer.DownloadArtifactIdentity
 import com.debanshu777.caraml.core.download.transfer.ArtifactManifest
 import com.debanshu777.caraml.core.download.transfer.ArtifactManifestEntry
 import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
+import com.debanshu777.caraml.core.download.transfer.StoredArtifactKind
 import com.debanshu777.caraml.core.download.transfer.StoredArtifactSnapshot
 import com.debanshu777.caraml.core.download.transfer.immutableArtifactStorageLocation
 import java.nio.file.Files
@@ -437,6 +441,110 @@ class AppDatabaseCurrentSchemaTest {
     }
 
     @Test
+    fun verifiedCatalogPathRebindIsCompareAndSetAndPreservesOtherRows() = runTest {
+        val path = Files.createTempDirectory("caraml-catalog-path-rebind").resolve("caraml.db").toString()
+        val database = getRoomDatabase(getDatabaseBuilder(path))
+        val record = catalogRecord("v1", publishedAtEpochMs = 10L)
+        try {
+            val catalog = database.installedModelCatalogDao()
+            catalog.replaceReady(record)
+            val original = requireNotNull(catalog.snapshotReady(MODEL_ID))
+            val reboundPath = "/new-container/Documents/models/$MODEL_ID/model-v1.gguf"
+
+            assertTrue(catalog.rebindReadyModelPathIfMatches(original, reboundPath))
+            val rebound = requireNotNull(catalog.snapshotReady(MODEL_ID))
+            assertEquals(reboundPath, rebound.model.localPath)
+            assertEquals(original.model.copy(localPath = reboundPath), rebound.model)
+            assertEquals(original.components, rebound.components)
+            assertEquals(original.evidence, rebound.evidence)
+            assertFalse(catalog.rebindReadyModelPathIfMatches(original, "/stale/second-attempt.gguf"))
+            assertEquals(rebound, catalog.snapshotReady(MODEL_ID))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun onboardingChatPathRebindRequiresVerifiedPinnedManifestAndCurrentRootFile() = runTest {
+        val path = Files.createTempDirectory("caraml-onboarding-chat-path-rebind").resolve("caraml.db").toString()
+        val database = getRoomDatabase(getDatabaseBuilder(path))
+        val entry = OnboardingModelCatalog.entry(OnboardingCapability.CHAT)
+        val metadata = entry.artifacts.map(entry::metadata)
+        val primary = requireNotNull(metadata.singleOrNull { it.logicalRole == "model" })
+        val oldPath = "/private/old-container/Documents/models/${entry.storageModelId}/${primary.destinationRelativePath}"
+        val expectedPath = "/private/new-container/Documents/models/${entry.storageModelId}/${primary.destinationRelativePath}"
+        val record = InstalledCatalogRecord(
+            model = LocalModelEntity(
+                modelId = entry.storageModelId,
+                filename = primary.layoutRelativePath.substringAfterLast('/'),
+                localPath = oldPath,
+                sizeBytes = primary.sizeBytes,
+                downloadedAt = 1L,
+                author = "HuggingFaceTB",
+                libraryName = "llama.cpp GGUF",
+                pipelineTag = "text-generation",
+                modelType = "text",
+                componentStatus = LocalModelEntity.STATUS_READY,
+            ),
+            components = emptyList(),
+            evidence = InstalledModelEvidenceEntity(
+                modelId = entry.storageModelId,
+                evidenceState = "PENDING",
+                schemaVersion = 1,
+                payload = "{}",
+                sha256 = "0".repeat(64),
+                publishedAtEpochMs = 1L,
+            ),
+        )
+        val manifest = ArtifactManifest.create(metadata.map { item ->
+            val artifact = entry.artifacts.single { it.path == item.artifact.relativePath }
+            requireNotNull(
+                ArtifactManifestEntry.create(
+                    logicalRole = item.logicalRole,
+                    identity = item.artifact,
+                    byteCount = artifact.sizeBytes,
+                    contentSha256 = artifact.sha256,
+                    bundleId = item.bundleId,
+                    localRelativePath = item.destinationRelativePath,
+                    layoutRelativePath = item.layoutRelativePath,
+                ),
+            )
+        })
+        val storage = OnboardingRebindStorage(expectedPath, primary.sizeBytes ?: 0L)
+        try {
+            val catalog = database.installedModelCatalogDao()
+            catalog.replaceReady(record)
+            val rebind = OnboardingChatCatalogPathRebinder(
+                catalog = catalog,
+                storagePaths = storage,
+                verifiedManifest = { modelId -> manifest.takeIf { modelId == entry.storageModelId } },
+                publicationCoordinator = InstalledModelPublicationCoordinator(),
+                enabled = true,
+            )
+
+            assertTrue(rebind.rebindIfNeeded(entry.storageModelId))
+            val rebound = requireNotNull(catalog.snapshotReady(entry.storageModelId))
+            assertEquals(expectedPath, rebound.model.localPath)
+            assertEquals(record.model.copy(id = rebound.model.id, localPath = expectedPath), rebound.model)
+            assertEquals(record.evidence, rebound.evidence)
+            assertFalse(rebind.rebindIfNeeded("another/model"))
+
+            catalog.replaceReady(record)
+            val denied = OnboardingChatCatalogPathRebinder(
+                catalog = catalog,
+                storagePaths = storage,
+                verifiedManifest = { null },
+                publicationCoordinator = InstalledModelPublicationCoordinator(),
+                enabled = true,
+            )
+            assertFalse(denied.rebindIfNeeded(entry.storageModelId))
+            assertEquals(oldPath, catalog.snapshotReady(entry.storageModelId)?.model?.localPath)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun evidenceInsertFailureRollsBackCatalogReplacement() = runTest {
         val path = Files.createTempDirectory("caraml-catalog-rollback").resolve("caraml.db").toString()
         var database = getRoomDatabase(getDatabaseBuilder(path))
@@ -798,4 +906,23 @@ private class FileRemovalStorage : StoragePathProvider {
 
     override fun deleteDownloadedModelContent(modelId: String, localPath: String): Boolean =
         error("Removal must use the secure file boundary, never recursive platform deletion")
+}
+
+private class OnboardingRebindStorage(
+    private val expectedPath: String,
+    private val expectedBytes: Long,
+) : StoragePathProvider {
+    override fun getModelsStorageDirectory(modelId: String): String =
+        "/private/new-container/Documents/models/$modelId"
+    override fun getDatabasePath(): String = "/private/new-container/Documents/databases/caraml.db"
+    override fun fileExists(path: String): Boolean = path == expectedPath
+    override fun getAvailableStorageBytes(): Long = Long.MAX_VALUE
+    override fun getTotalStorageBytes(): Long = Long.MAX_VALUE
+    override fun isModelFileReadable(path: String): Boolean = path == expectedPath
+    override fun isDirectoryReadable(path: String): Boolean = false
+    override fun getFileSize(path: String): Long = expectedBytes.takeIf { path == expectedPath } ?: 0L
+    override fun deleteDownloadedModelContent(modelId: String, localPath: String): Boolean = false
+    override fun inspectDownloadedArtifact(modelId: String, localPath: String): StoredArtifactSnapshot? =
+        StoredArtifactSnapshot(StoredArtifactKind.REGULAR_FILE, expectedBytes, "onboarding-chat-pinned")
+            .takeIf { localPath == expectedPath }
 }

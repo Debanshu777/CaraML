@@ -74,7 +74,7 @@ class ChatBrandInteractionUiTest {
         onAllNodesWithText("Finalizing").assertCountEquals(1)
         onAllNodesWithText("Done").assertCountEquals(0)
         runOnIdle { pending = false }
-        onNodeWithText("Done").assertIsDisplayed()
+        onAllNodesWithText("Done").assertCountEquals(0)
     }
 
     @Test

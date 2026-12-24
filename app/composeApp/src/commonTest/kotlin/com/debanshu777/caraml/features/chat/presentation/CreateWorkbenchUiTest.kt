@@ -108,7 +108,7 @@ class CreateWorkbenchUiTest {
         val style = layoutResults.single().layoutInput.style
         assertEquals(24.sp, style.fontSize)
         assertEquals(32.sp, style.lineHeight)
-        assertEquals(FontWeight.SemiBold, style.fontWeight)
+        assertEquals(FontWeight.Medium, style.fontWeight)
     }
 
     @Test
@@ -307,7 +307,7 @@ class CreateWorkbenchUiTest {
             }
         }
 
-        onAllNodesWithText("Got a\nweird idea?").assertCountEquals(1)
+        onAllNodesWithText("Got a weird idea?").assertCountEquals(1)
         onAllNodesWithText("Good. Let’s do something with it.")
             .assertCountEquals(1)
         onNodeWithTag("create-command").assertIsDisplayed()
@@ -393,7 +393,7 @@ class CreateWorkbenchUiTest {
                 .fetchSemanticsNode().boundsInRoot
             assertEquals(hostBounds, focalBounds)
             onNodeWithTag("generation-destination-heading").assertIsDisplayed()
-            onNodeWithText("Got a\nweird idea?").assertIsDisplayed()
+            onNodeWithText("Got a weird idea?").assertIsDisplayed()
             onNodeWithText(
                 "Choose a local language model to begin.",
             ).assertIsDisplayed()
@@ -460,7 +460,7 @@ class CreateWorkbenchUiTest {
             }
             waitForIdle()
 
-            onAllNodesWithText("CaraML").assertCountEquals(1) // Assistant sender identity.
+            onAllNodesWithText("CaraML").assertCountEquals(0) // Routine sender chrome is omitted.
             onAllNodesWithContentDescription("Chat, selected").assertCountEquals(0)
             onNodeWithTag("chat-model-picker").assertIsDisplayed()
             onAllNodesWithText("Chat").assertCountEquals(0)
@@ -468,8 +468,7 @@ class CreateWorkbenchUiTest {
             onNodeWithText("Thoughts").assertIsDisplayed()
             onAllNodesWithText("Reasoning").assertCountEquals(0)
             onAllNodesWithText("Local", substring = true).assertCountEquals(0)
-            onNodeWithText("Reply details").assertIsDisplayed().performClick()
-            onNodeWithText("42 tokens").assertIsDisplayed()
+            onNodeWithTag("chat-reply-metrics").assertIsDisplayed()
             onNodeWithTag("chat-model-picker").assertIsDisplayed()
             onNodeWithTag("create-command", useUnmergedTree = true).assertIsDisplayed()
             val focusedComposerLeft = onNodeWithTag("create-command", useUnmergedTree = true)
@@ -615,7 +614,7 @@ class CreateWorkbenchUiTest {
 
             runOnIdle { mode = GenerationMode.Image }
             mainClock.advanceTimeByFrame()
-            onNodeWithText("Got a\nweird idea?").assertExists()
+            onNodeWithText("Got a weird idea?").assertExists()
             val entering = onNodeWithText("Images")
                 .fetchSemanticsNode().positionInRoot
             mainClock.advanceTimeBy(220)
@@ -1036,14 +1035,13 @@ class CreateWorkbenchUiTest {
             }
         }
 
-        onNodeWithText("Reply details").performClick()
         val rootNode = onNodeWithTag("inference-stats-root", useUnmergedTree = true)
             .fetchSemanticsNode()
         val pixels = onNodeWithTag("inference-stats-root", useUnmergedTree = true)
             .captureToImage()
             .toPixelMap()
-        listOf("2.5 tokens/s", "42 tokens", "1.23s").forEach { label ->
-            val bounds = onNodeWithText(label, useUnmergedTree = true)
+        listOf("chat-reply-metrics").forEach { label ->
+            val bounds = onNodeWithTag(label, useUnmergedTree = true)
                 .fetchSemanticsNode()
                 .boundsInRoot
                 .translate(-rootNode.boundsInRoot.left, -rootNode.boundsInRoot.top)

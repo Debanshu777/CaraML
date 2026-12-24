@@ -4,6 +4,10 @@ package com.debanshu777.caraml.features.modelhub.presentation.search
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +41,30 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ModelHubControlsUiTest {
+
+    @Test
+    fun shortLandscapeFilterPanelKeepsApplyVisibleAndSectionsReachable() {
+        for (scale in listOf(1f, 2f)) runComposeUiTest {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                    MaterialTheme {
+                        Box(Modifier.requiredSize(700.dp, 280.dp)) {
+                            ModelHubFilterPanel(ModelHubBrowseMode.LanguageModels,
+                                ModelOrdering.Server(ModelSort.TRENDING), ParameterRange.ZERO, ParameterRange.SIX_B,
+                            ) { _, _, _, _, _ -> }
+                        }
+                    }
+                }
+            }
+            onNodeWithText("View models").assertIsDisplayed()
+            val apply = onNodeWithText("View models").fetchSemanticsNode().boundsInRoot
+            assertTrue(apply.top >= 0f && apply.bottom <= 280f)
+            for (section in listOf("Sort", "Size", "Type")) {
+                onNodeWithText(section).performScrollTo().performClick().assertIsDisplayed()
+                assertEquals(apply, onNodeWithText("View models").fetchSemanticsNode().boundsInRoot)
+            }
+        }
+    }
 
     @Test
     fun filterPanelStagesAccessibleModelKindUntilApply() = runComposeUiTest {

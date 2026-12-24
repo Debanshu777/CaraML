@@ -70,7 +70,7 @@ git submodule update --init
 ./gradlew :app:desktopApp:run
 ```
 
-For Android, start with a CPU build:
+Android and iOS offer optional first-run setup for offline chat, dictation and read-aloud. Gradle builds sherpa-onnx against the same ONNX Runtime used for text inference on each platform. See the [Android and iOS prerequisites](docs/getting-started.md#android-and-ios-onboarding-setup) before building. Start with a CPU Android build.
 
 ```bash
 ./gradlew :app:androidApp:assembleDebug -PcaramlAndroidBackend=cpu
@@ -106,7 +106,7 @@ Start with the [architecture guide](docs/architecture.md), [contributing guide](
 | --- | --- |
 | App and shared UI | [App](app/README.md) · [Compose app](app/composeApp/README.md) |
 | SDK contracts and lifecycle | [core-api](core-api/README.md) · [core](core/README.md) · [storage](storage/README.md) |
-| Models and native engines | [discovery](model-discovery/README.md) · [llama](plugin-llama/README.md) · [ONNX](plugin-onnx/README.md) · [diffusion](plugin-diffusion/README.md) · [native builds](nativeEngine/README.md) |
+| Models and native engines | [discovery](model-discovery/README.md) · [llama](plugin-llama/README.md) · [ONNX](plugin-onnx/README.md) · [diffusion](plugin-diffusion/README.md) · [speech](plugin-speech/README.md) · [native builds](nativeEngine/README.md) |
 
 ### Package Conventions
 
@@ -137,6 +137,11 @@ Source-available under [**PolyForm Noncommercial 1.0.0**](LICENSE). Noncommercia
 Dependencies and model weights keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Recent Changes
+
+- [First-run setup](docs/getting-started.md#android-and-ios-onboarding-setup) installs optional chat, dictation and read-aloud models on Android and iOS. Settings can resume setup. Existing model IDs and verified downloads are preserved. The compact chat model has [known quality limits](docs/models.md#android-and-ios-onboarding-models).
+- [Offline speech](plugin-speech/README.md) uses Whisper and Kitten with the app’s ONNX Runtime. Long recordings use balanced clips and read-aloud splits replies to fit Kitten’s 400-token limit.
+- [Chat](docs/demo.md#composer-and-reply-controls) keeps model, microphone and Send controls together. Markdown renders during generation, table cells wrap and code blocks support copying.
+- iOS verifies the onboarding model before repairing stale app-container paths. [Storage details](docs/architecture.md#onboarding-setup-and-speech)
 
 - Windows native builds use compatible mutex initialization when the host JVM loads an older Microsoft C++ runtime. The installed-image CI check reports each engine phase and retains JVM crash diagnostics in the job log; see [Windows troubleshooting](docs/troubleshooting.md#windows-native-runtime-crashes-in-msvcp140dll).
 

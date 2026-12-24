@@ -31,12 +31,13 @@ fun DrawerItemView(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showLabel: Boolean = true,
+    dense: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .heightIn(min = 58.dp)
+            .heightIn(min = if (dense) 48.dp else 58.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) AppTheme.colors.primary else androidx.compose.ui.graphics.Color.Transparent)
             .selectable(
@@ -53,7 +54,7 @@ fun DrawerItemView(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = if (showLabel) AppTheme.spacing.spacing16 else AppTheme.spacing.spacing12, vertical = AppTheme.spacing.spacing16),
+                .padding(horizontal = if (showLabel) AppTheme.spacing.spacing16 else AppTheme.spacing.spacing12, vertical = if (dense) AppTheme.spacing.spacing8 else AppTheme.spacing.spacing16),
             horizontalArrangement = if (showLabel) Arrangement.spacedBy(14.dp) else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

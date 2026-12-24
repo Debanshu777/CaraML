@@ -42,6 +42,10 @@ import com.debanshu777.caraml.features.modelhub.presentation.search.ModelDeviceS
 import com.debanshu777.caraml.features.modelhub.presentation.search.ModelViewModel
 import com.debanshu777.caraml.features.modelhub.presentation.search.SearchScreen
 import com.debanshu777.caraml.features.settings.presentation.SettingsScreen
+import com.debanshu777.caraml.features.settings.presentation.OnboardingSetupScreen
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
+import com.debanshu777.caraml.core.download.OnboardingCapability
 import com.debanshu777.caraml.features.settings.presentation.SettingsViewModel
 import com.debanshu777.caraml.core.ui.motion.AuroraMotionPolicy
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
@@ -238,6 +242,14 @@ fun NavigationHost(
     val modelViewModel: ModelViewModel = koinViewModel()
     val downloadedModelsViewModel: DownloadedModelsViewModel = koinViewModel()
     val settingsViewModel: SettingsViewModel = koinViewModel()
+    val onboardingRuntimeSupport: OnboardingRuntimeSupport = org.koin.compose.koinInject()
+    val onboardingModelsSupported = OnboardingCapability.entries.all(onboardingRuntimeSupport::isSupported)
+    val onboardingInstallRepository = if (onboardingModelsSupported) {
+        org.koin.compose.koinInject<OnboardingInstallRepository>()
+    } else null
+    val onboardingSetupSnapshot = if (onboardingModelsSupported && onboardingInstallRepository != null) {
+        onboardingInstallRepository.observe().collectAsState(initial = null).value
+    } else null
     // Read during composition so inventory changes invalidate this reporting scope.
     val inventoryInitialized = chatViewModel.inventoryInitialized.collectAsState().value
     val reportInventory = LocalChatInventoryReporter.current
@@ -259,9 +271,21 @@ fun NavigationHost(
                     ChatScreen(
                         viewModel = chatViewModel,
                         onNavigateToSearch = { backStack.add(AppScreen.Search) },
+                        onNavigateToOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        showOnboardingSetupResume = onboardingModelsSupported && onboardingSetupSnapshot?.allReady == false,
                         onNavigateToModelDetail = { modelId, mode ->
                             backStack.add(AppScreen.Search)
                             backStack.add(AppScreen.Details(modelId, mode))
+                        },
+                    )
+                }
+                entry(AppScreen.OnboardingSetup) {
+                    OnboardingSetupScreen(
+                        repository = onboardingInstallRepository
+                            ?: org.koin.compose.koinInject<OnboardingInstallRepository>(),
+                        onStartChat = {
+                            backStack.clear()
+                            backStack.add(AppScreen.Home)
                         },
                     )
                 }
@@ -341,6 +365,8 @@ fun NavigationHost(
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         onOpenDownloads = { openDownloads(backStack) },
+                        onOpenOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        onboardingSetupReady = if (onboardingModelsSupported) onboardingSetupSnapshot?.allReady == true else null,
                     )
                 }
             },

@@ -59,6 +59,10 @@ import com.debanshu777.caraml.core.download.DownloadRuntime
 import com.debanshu777.caraml.core.download.DownloadTaskStore
 import com.debanshu777.caraml.core.download.ModelCatalogPublisher
 import com.debanshu777.caraml.core.download.ModelDownloadFinalizer
+import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingChatCatalogPathRebinder
+import com.debanshu777.caraml.core.download.OnboardingSpeechBundlePublisher
 import com.debanshu777.caraml.core.download.RepositoryModelCatalogPublisher
 import com.debanshu777.caraml.core.download.storage.DownloadDatabase
 import com.debanshu777.caraml.core.download.storage.RoomDownloadTaskStore
@@ -98,6 +102,7 @@ import kotlin.time.Clock
 
 expect val platformHuggingFaceModule: Module
 internal expect fun platformIsDebugBuild(): Boolean
+internal expect fun platformIsIos(): Boolean
 
 val appModule = module {
     includes(platformHuggingFaceModule)
@@ -127,7 +132,19 @@ val appModule = module {
     single<DownloadCheckpointCleaner> { DownloadManagerCheckpointCleaner(get()) }
     single<BundlePublisher> { DownloadManagerBundlePublisher(get()) }
     single<ModelCatalogPublisher> { RepositoryModelCatalogPublisher(get(), get()) }
-    single<BatchFinalizer> { ModelDownloadFinalizer(get(), get(), get(), get()) }
+    single { OnboardingSpeechBundlePublisher(get(), get(), get()) }
+    single {
+        val downloadManager = get<DownloadManager>()
+        OnboardingChatCatalogPathRebinder(
+            catalog = get(),
+            storagePaths = get(),
+            verifiedManifest = downloadManager::validatedBundle,
+            publicationCoordinator = get(),
+            enabled = platformIsIos(),
+        )
+    }
+    single { OnboardingInstallRepository(get(), get(), get(), get(), get(), get(), get(), get<DownloadRuntimeScope>().scope, onboardingChatPathRebinder = get()) }
+    single<BatchFinalizer> { ModelDownloadFinalizer(get(), get(), get(), get(), get()) }
     single { DownloadBatchRunner(get(), get(), get(), { Clock.System.now().toEpochMilliseconds() }) }
     single { DownloadRuntimeScope(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single { PublishedDownloadReconciler(get(), get(), get(), get(), get(), get(), { Clock.System.now().toEpochMilliseconds() }, get()) }
@@ -191,6 +208,7 @@ val appModule = module {
             metadataSource = get(),
             manifestSource = get(),
             publicationCoordinator = get(),
+            onboardingChatPathRebinder = get(),
             codec = get(),
             clock = { Clock.System.now().toEpochMilliseconds() },
         )

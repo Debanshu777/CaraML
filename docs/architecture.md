@@ -4,8 +4,7 @@ description: Explore CaraML’s Kotlin Multiplatform modules, inference engines,
 
 # Architecture and SDK boundaries
 
-
-Model Hub Model search and Downloads use a shared `ModelRow` renderer. Pure mappers convert network and storage records into `ModelRowUiState`; the renderer consumes presentation values and callbacks without depending on those data sources. Recommendation metadata enrichment remains in the existing domain flow.
+Model search and Downloads use a shared `ModelRow` renderer. Downloads shows the repository owner for Hub models and the catalog name for the pinned chat model. Pure mappers convert network and storage records into `ModelRowUiState`; the renderer consumes presentation values and callbacks without depending on those data sources. Recommendation metadata enrichment remains in the existing domain flow.
 
 ## Module structure
 
@@ -44,6 +43,18 @@ and optionally `ArtifactSource`; they do not need a separate Gradle project.
 
 See each module's own README for details.
 
+### Onboarding setup and speech
+
+The onboarding catalog pins three capability manifests in the shared app. Standard Android and iOS app builds package the speech runtime, and a fresh installation opens setup when the runtimes are supported. Setup combines persisted installation intent, durable download tasks, and local artifact evidence. The onboarding GGUF owns a separate catalog identity and goes through the regular llama.cpp load path. The speech resolver returns capability-specific files to the audio service.
+
+`OnboardingInstallRepository` owns one shared setup snapshot for startup, navigation, and the setup screen. It publishes durable batch progress before checking already-completed files; those rows remain `VERIFYING` until the full SHA-256 readiness check finishes. Readiness work is single-flight per capability and completed batch identity, so byte updates from another download only refresh progress. Opening setup checks secure file presence and sizes to catch removed or truncated files without hashing every installed bundle again. This cache only avoids duplicate UI/reconciliation checks: model resolution and inference continue to call full validation, and repair/replacement invalidates the cached result.
+
+The Android speech plugin builds sherpa-onnx JNI against the same ONNX Runtime as the text plugin. iOS uses the sherpa C API with the Apple runtime prepared by `:plugin-onnx`. The app resolves verified files and owns native sessions, permissions, capture and playback. Shared code balances Whisper clips of up to 29 seconds and splits normalized replies to fit Kitten’s token budget. Cancellation discards pending results. Desktop speech is unavailable. [Speech checks](development.md#offline-speech-verification)
+
+iOS secure artifact publication opens the exact Foundation-resolved Documents directory once, then traverses `models`, repository, and model directories using descriptor-relative `openat` calls with `O_NOFOLLOW`. This avoids opening sandbox ancestors individually while retaining symlink rejection at every app-controlled storage boundary. Other absolute roots keep strict component-by-component validation. This covers the import step after URLSession has completed and captured a download; it does not change transfer provenance or digest checks.
+
+The onboarding chat catalog stores an absolute local path. If iOS replaces the app data container, that path can retain the prior container UUID even though the pinned onboarding files and manifest remain in the new Documents root. `OnboardingChatCatalogPathRebinder` handles only `caraml/starter-chat`: it validates the complete pinned manifest and payload digests, checks the expected file through the secure current-root storage provider, and compare-and-sets the catalog path. It does not rewrite model IDs or evidence. Other models and any mismatching manifest or payload remain fail-closed.
+
 ## Package Conventions
 
 First-party Kotlin packages use `com.debanshu777.caraml` as their common root.
@@ -67,8 +78,6 @@ are stable identifiers and do not change when source packages move. Rebuild
 native binaries with their Kotlin bridges when JNI packages change.
 
 ---
-
-
 
 ## SDK Boundaries and Ownership
 
@@ -202,8 +211,6 @@ view models, coroutine jobs, persistence and native ownership.
 | SDK inference | Assessment holds an artifact lease. Loading consumes the plan and transfers ownership to a session. Generation serializes operations and releases operation admission before terminal delivery. Failed session teardown quarantines the owner, artifact lease and reservation. The diffusion SDK probe holds the shared gate for the duration of synchronous preflight. Diffusion stops progress polling before publication and keeps the native gate through failed release. | `InferenceClient`, `InferenceSession`, `NativeRuntimeGate` |
 
 ---
-
-
 
 ### NativeRunnerConfig
 

@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -55,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.theme.AuroraSurfaceLevel
 import com.debanshu777.caraml.core.ui.components.CaraMLPane
-import com.debanshu777.caraml.core.ui.components.BrandPal
 import com.debanshu777.caraml.core.ui.components.BrandPalState
 import com.debanshu777.caraml.core.ui.graphics.decodePngToImageBitmap
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
@@ -71,7 +73,6 @@ import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.presentation.components.providers.ChatMessagePreviewProvider
-import com.mikepenz.markdown.m3.Markdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -98,6 +99,13 @@ fun MessageBubble(
     imageGenRequestedSteps: Int = 0,
     imageGenElapsedSeconds: Int = 0,
     loadMedia: suspend (String) -> ByteArray? = { null },
+    onReadAloud: ((String, String) -> Unit)? = null,
+    onStopReadAloud: (() -> Unit)? = null,
+    onPauseReadAloud: (() -> Unit)? = null,
+    onResumeReadAloud: (() -> Unit)? = null,
+    readAloudActive: Boolean = false,
+    readAloudPaused: Boolean = false,
+    readAloudPreparing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isUser = message.role == MessageRole.User
@@ -150,23 +158,11 @@ fun MessageBubble(
                     )
                 }
             }
-        } else if (output.isNotEmpty()) {
+        } else if (message.role == MessageRole.Assistant && output.isNotEmpty()) {
             val outputModifier = Modifier
                 .fillMaxWidth()
-            if (isStreaming) {
-                Text(
-                    text = output,
-                    modifier = outputModifier,
-                    style = AppTheme.typography.conversationBody,
-                    color = textColor,
-                )
-            } else {
-                Markdown(
-                    content = output,
-                    modifier = outputModifier,
-                    typography = chatMarkdownTypography(),
-                )
-            }
+                .then(if (message.role == MessageRole.Assistant) Modifier.testTag("chat-assistant-reply-${message.id}") else Modifier)
+            ChatMarkdownContent(content = output, modifier = outputModifier)
         }
 
         if (!isUser && showMediaPending) {
@@ -261,39 +257,70 @@ fun MessageBubble(
             }
         }
 
-        if (!isUser && message.inferenceMetrics != null) {
-            var detailsExpanded by rememberSaveable(message.id) { mutableStateOf(false) }
-            androidx.compose.material3.TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
-                Text(if (detailsExpanded) "Hide details" else "Reply details", style = AppTheme.typography.labelBase)
-            }
-            AnimatedVisibility(visible = detailsExpanded) {
-                val inferenceStatsColor = AppTheme.colors.onSurfaceVariant
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.padding(top = AppTheme.spacing.spacing8),
-                    horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
-                ) {
-
-                    val tokensPerSec =
-                        ((message.inferenceMetrics.tokensPerSecond * 100).toInt() / 100.0)
-                    StatItem(
-                        icon = AppIcons.Speed,
-                        text = "$tokensPerSec tokens/s",
-                        textColor = inferenceStatsColor,
+        val canReadAloud = message.role == MessageRole.Assistant && output.isNotBlank() && !isStreaming &&
+            (message.delivery == null || message.delivery == MessageDelivery.Complete) && onReadAloud != null
+        if (canReadAloud || (!isUser && message.inferenceMetrics != null)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = AppTheme.spacing.spacing4),
+                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (canReadAloud) {
+                    ChatIconAction(
+                        label = when {
+                            readAloudPreparing -> "Preparing read aloud"
+                            !readAloudActive -> "Read aloud"
+                            readAloudPaused -> "Resume playback"
+                            else -> "Pause playback"
+                        },
+                        icon = when {
+                            readAloudPreparing -> AppIcons.Clock
+                            !readAloudActive -> AppIcons.Speaker
+                            readAloudPaused -> AppIcons.Play
+                            else -> AppIcons.Pause
+                        },
+                        onClick = when {
+                            !readAloudActive -> ({ onReadAloud(message.id, output) })
+                            readAloudPaused -> onResumeReadAloud ?: {}
+                            else -> onPauseReadAloud ?: {}
+                        },
+                        enabled = !readAloudPreparing,
+                        modifier = Modifier.testTag(when {
+                            readAloudPreparing -> "chat-read-aloud-preparing"
+                            !readAloudActive -> "chat-read-aloud-${message.id}"
+                            readAloudPaused -> "chat-read-aloud-resume"
+                            else -> "chat-read-aloud-pause"
+                        }).semantics {
+                            stateDescription = when {
+                                readAloudPreparing -> "Preparing"
+                                readAloudPaused -> "Paused"
+                                readAloudActive -> "Playing"
+                                else -> "Ready"
+                            }
+                        },
                     )
-
-                    StatItem(
-                        icon = AppIcons.Memory,
-                        text = "${message.inferenceMetrics.tokenCount} tokens",
-                        textColor = inferenceStatsColor,
-                    )
-
-                    val timeSec = ((message.inferenceMetrics.generationTimeMs / 10.0).toInt() / 100.0)
-                    StatItem(
-                        icon = AppIcons.Clock,
-                        text = "${timeSec}s",
-                        textColor = inferenceStatsColor,
-                    )
+                    if (readAloudActive) {
+                        ChatIconAction("Stop playback", AppIcons.Stop, onStopReadAloud ?: {},
+                            Modifier.testTag("chat-read-aloud-stop"))
+                    }
+                }
+                if (!isUser && message.inferenceMetrics != null) {
+                    val metrics = message.inferenceMetrics
+                    val rate = ((metrics.tokensPerSecond * 10).toInt() / 10.0)
+                    val seconds = ((metrics.generationTimeMs / 100.0).toInt() / 10.0)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.weight(1f).testTag("chat-reply-metrics")
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "${metrics.tokenCount} tokens, $rate tokens per second, $seconds seconds"
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf("${metrics.tokenCount} tokens", "$rate tok/s", "${seconds}s").forEach { value ->
+                            Text(value, style = AppTheme.typography.labelSmall,
+                                color = AppTheme.colors.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
                 }
             }
         }
@@ -348,10 +375,7 @@ private fun ReplyNotice(message: ChatMessage) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing12)
             .semantics(mergeDescendants = true) {
-                // These outcomes replace the identity's live status with this notice.
-                if (message.delivery in setOf(MessageDelivery.TokenLimit, MessageDelivery.ContextLimit, MessageDelivery.NoAnswer)) {
-                    liveRegion = LiveRegionMode.Polite
-                }
+                liveRegion = LiveRegionMode.Polite
             },
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
     ) {
@@ -368,53 +392,25 @@ private fun MessageIdentity(
     mediaPending: Boolean,
     mediaPhase: GenerationActivityPhase,
 ) {
-    val isAssistant = message.role == MessageRole.Assistant
-    val state = messageCharacterState(message, isStreaming, thinking, mediaPending, mediaPhase)
-    Row(
-        modifier = Modifier.then(if (isAssistant) Modifier.fillMaxWidth() else Modifier).padding(bottom = AppTheme.spacing.spacing8),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (isAssistant) BrandPal(state, Modifier.size(32.dp))
-        Text(
-            modifier = if (isAssistant) Modifier.weight(1f) else Modifier,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            text = when (message.role) {
-                MessageRole.User -> "You"
-                MessageRole.Assistant -> "CaraML"
-                MessageRole.System -> "Notice"
-            },
-            style = AppTheme.typography.labelLarge,
-            color = AppTheme.colors.onSurface,
-        )
-        val status = if (isStreaming && mediaPending) {
-            when (mediaPhase) {
-                GenerationActivityPhase.Generating -> "Generating"
-                GenerationActivityPhase.Finalizing -> "Finalizing"
-                else -> "Getting ready"
-            }
-        } else when {
-            message.delivery in setOf(MessageDelivery.TokenLimit, MessageDelivery.ContextLimit, MessageDelivery.NoAnswer) -> null
-            else -> when (state) {
-                BrandPalState.Loading -> "Getting ready"
-                BrandPalState.Thinking -> "Thinking"
-                BrandPalState.Replying -> "Writing…"
-                BrandPalState.Success -> "Done"
-                BrandPalState.Error -> "Couldn’t reply"
-                BrandPalState.Paused -> "Stopped"
-                BrandPalState.Idle -> null
-            }
-        }
-        if (isAssistant && status != null) {
-            Text(
-                text = status,
-                style = AppTheme.typography.labelSmall,
-                color = if (state == BrandPalState.Error) AppTheme.colors.error else AppTheme.colors.onSurface,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+    if (message.role == MessageRole.System) {
+        Text("Notice", style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
+        return
     }
+    if (message.role != MessageRole.Assistant || !isStreaming || (!mediaPending && message.text.isNotBlank())) return
+    val status = if (mediaPending) {
+        when (mediaPhase) {
+            GenerationActivityPhase.Generating -> "Generating"
+            GenerationActivityPhase.Finalizing -> "Finalizing"
+            else -> "Getting ready"
+        }
+    } else if (thinking.isNotBlank()) "Thinking" else "Getting ready"
+    Text(
+        text = status,
+        style = AppTheme.typography.labelBase,
+        color = AppTheme.colors.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = AppTheme.spacing.spacing8)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable
@@ -526,31 +522,5 @@ private fun ThoughtsDisclosure(
                     .padding(AppTheme.spacing.spacing12),
             )
         }
-    }
-}
-
-@Composable
-private fun StatItem(
-    icon: ImageVector,
-    text: String,
-    textColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(AppTheme.spacing.spacing12)
-        )
-        Text(
-            text = text,
-            style = AppTheme.typography.labelSmall,
-            color = textColor,
-        )
     }
 }

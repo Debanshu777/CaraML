@@ -217,6 +217,7 @@ fun DownloadsScreen(
                     ) {
                         ModelRow(
                             state = downloadedModelRow(model, selectionMode, model.id in selectedIds),
+                            showDivider = index != visibleDownloadedModels.lastIndex,
                             onOpenModel = {
                                 scope.launch { viewModel.trackModelUsage(model) }
                                 onSelectModelAndGoBack(model)

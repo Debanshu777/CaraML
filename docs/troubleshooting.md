@@ -10,6 +10,24 @@ Run `java -version` and `./gradlew --version`. Use a full JDK 21, not a JRE, and
 
 Set `ANDROID_HOME` or put `sdk.dir=/your/actual/sdk/path` in untracked `local.properties`. Install the versions in [Build and run](getting-started.md). An Android configuration error can appear during a desktop build because the full project includes Android modules.
 
+## Chat moves offscreen when the Android keyboard opens
+
+Install a current build and check that the merged `MainActivity` manifest retains `android:windowSoftInputMode="adjustResize"`. The edge-to-edge Compose scaffold already reserves IME space; allowing native window panning can move controls above the status bar at large text sizes. Recheck at 320dp and 200% text with the keyboard fully open. See the [native keyboard capture check](development.md#native-chat-keyboard-bounds).
+
+## Speech runtime preparation fails
+
+Speech native preparation is implemented as Gradle tasks and does not need Python. Android requires the configured NDK and CMake packages; iOS requires Xcode, CMake and Ninja. The tasks download only pinned archives, check SHA-256 before use, and can run offline after those archives and the Android ONNX Runtime AAR are cached. The separate plugin-onnx Apple runtime archive task still invokes its Python helper on iOS.
+
+For Android, install NDK 28.2.13676358 and CMake 3.31.1 in the selected SDK. Run `./gradlew :plugin-speech:prepareAndroidSherpa` online once to populate the native source and dependency caches.
+
+If the APK has duplicate ONNX libraries, ensure the speech and text plugins resolve the same Android runtime version. Only the JNI wrapper and a single shared ONNX Runtime are needed per ABI.
+
+For `prepareSherpaIosSimulatorArm64` or `prepareSherpaIosArm64`, check Xcode selection and CMake/Ninja discovery. Pass `-PCMAKE_PATH=/absolute/path/to/cmake` and `-PNINJA_PATH=/absolute/path/to/ninja` for IDE environments with limited PATH. [Verification commands](development.md#offline-speech-verification)
+
+## Android exits while reading a reply aloud
+
+If Logcat reports `/bert/Expand`, `invalid expand shape`, and `OfflineTts.generate`, update the app and retry the same reply with the installed Kitten voice. Earlier builds could send a long reply to Kitten in a single call. The current build splits it before native synthesis. [Speech model limits](models.md#android-and-ios-onboarding-models)
+
 ## Native source files are missing
 
 From the repository root, run:
@@ -46,6 +64,12 @@ Rebuild with `./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke`. Its p
 Check the exact architecture, quantization, complete shard/component set, and [supported formats](models.md). A file extension or successful download is not proof of compatibility. ONNX bundles must contain matching graph, tokenizer, configuration, and external data.
 
 If admission reports insufficient memory, try a smaller model or shorter context and stop other memory-intensive apps. Storage capacity and available working memory are different. Do not bypass admission checks to force a large model onto the device.
+
+## Onboarding setup needs attention
+
+If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Manage onboarding models** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
+
+An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 
 ## Browsing or downloads fail while chat still works
 

@@ -68,6 +68,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -133,6 +135,7 @@ fun AppNavigationPanel(
     revealProgress: Float = 1f,
     navigationItemsWidth: Dp? = null,
     navigationHeaderWidth: Dp? = null,
+    shortHeight: Boolean = false,
 ) {
     val modal = onClose != null
     val accent = AppTheme.brandColors.accent
@@ -171,11 +174,7 @@ fun AppNavigationPanel(
                 .then(panelBackground)
                 .windowInsetsPadding(contentInsets.only(contentInsetSides)),
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-            ) {
+            val headerContent: @Composable () -> Unit = {
                 if (!compact) {
                     Row(
                         modifier = Modifier
@@ -183,8 +182,8 @@ fun AppNavigationPanel(
                             .padding(
                             start = if (modal) 19.dp else 16.dp,
                             end = if (modal) 19.dp else 8.dp,
-                            top = if (modal) 17.dp else 16.dp,
-                            bottom = if (modal) 52.dp else 38.dp,
+                            top = if (shortHeight) 8.dp else if (modal) 17.dp else 16.dp,
+                            bottom = if (shortHeight) 8.dp else if (modal) 52.dp else 38.dp,
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -216,19 +215,29 @@ fun AppNavigationPanel(
                     Spacer(modifier = Modifier.padding(top = AppTheme.spacing.spacing16))
                 }
 
+            }
+            if (shortHeight) headerContent()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                if (!shortHeight) headerContent()
+
                 items.forEachIndexed { index, item ->
                     val itemReveal = (revealProgress * 1.4f - index * 0.12f).coerceIn(0f, 1f)
                     DrawerItemView(
                         item = item,
                         selected = item.id == selectedItemId,
                         showLabel = !compact,
+                        dense = shortHeight,
                         onClick = { onItemClick(item) },
                         modifier = Modifier
                             .padding(
                                 start = if (modal) 19.dp else 14.dp,
                                 end = if (modal) 0.dp else 14.dp,
                                 top = if (modal) 0.dp else 6.dp,
-                                bottom = if (modal) 12.dp else 6.dp,
+                                bottom = if (shortHeight) 4.dp else if (modal) 12.dp else 6.dp,
                             )
                             .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier)
                             .graphicsLayer {
@@ -268,9 +277,9 @@ fun AppNavigationPanel(
                         start = if (modal) 19.dp else 16.dp,
                         end = if (modal) 0.dp else 16.dp,
                         top = if (modal) 0.dp else 12.dp,
-                        bottom = 18.dp,
+                        bottom = if (shortHeight) 8.dp else 18.dp,
                     ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
-                    color = AppTheme.colors.outlineVariant,
+                    color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
                 )
             }
             footerItems.forEach { item ->
@@ -278,6 +287,7 @@ fun AppNavigationPanel(
                     item = item,
                     selected = item.id == selectedItemId,
                     showLabel = !compact,
+                    dense = shortHeight,
                     onClick = { onFooterItemClick(item) },
                     modifier = Modifier.padding(
                         start = if (modal) 19.dp else 14.dp,
@@ -287,7 +297,7 @@ fun AppNavigationPanel(
                     ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
                 )
             }
-            Spacer(modifier = Modifier.height(if (modal) 30.dp else AppTheme.spacing.spacing8))
+            Spacer(modifier = Modifier.height(if (shortHeight) 8.dp else if (modal) 30.dp else AppTheme.spacing.spacing8))
         }
     }
 }
@@ -462,6 +472,8 @@ private fun ModalSidebarNavigation(
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
     val softEffects = AppTheme.softEffects
+    val keyboard = LocalSoftwareKeyboardController.current
+    val windowSize = LocalWindowInfo.current.containerSize
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
     val selectAndClose: ((DrawerItem) -> Unit) -> (DrawerItem) -> Unit = { action ->
         { item ->
@@ -474,9 +486,13 @@ private fun ModalSidebarNavigation(
         if (controller.isOpen) {
             contentFocusRequester.saveFocusedChild()
             closeFocusRequester.requestFocus()
+            keyboard?.hide()
         } else {
             contentFocusRequester.restoreFocusedChild()
         }
+    }
+    LaunchedEffect(controller.isOpen, windowSize) {
+        if (controller.isOpen) keyboard?.hide()
     }
 
     BoxWithConstraints(
@@ -511,7 +527,14 @@ private fun ModalSidebarNavigation(
             (navigationInsets.getLeft(density, layoutDirection) + navigationInsets.getRight(density, layoutDirection)).toDp()
         }
         val navigationItemsWidth = ((safeWidth - 38.dp) * .66f - 10.dp).coerceAtLeast(0.dp)
-        val translation = with(density) { (maxWidth * .66f).toPx() } *
+        val leadingInset = with(density) {
+            if (layoutDirection == LayoutDirection.Ltr) navigationInsets.getLeft(density, layoutDirection).toDp()
+            else navigationInsets.getRight(density, layoutDirection).toDp()
+        }
+        // Panel widths are inside the safe area; the preview boundary must start
+        // in that same coordinate system on either camera-cutout edge.
+        val revealedSafeWidth = safeWidth * .66f
+        val translation = with(density) { (leadingInset + revealedSafeWidth).toPx() } *
             if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
         val pageShape = SidebarPageShape(reveal)
         val wordmarkLineHeight = AppTheme.typography.sidebarWordmark25.lineHeight
@@ -524,7 +547,7 @@ private fun ModalSidebarNavigation(
         // Short windows cannot expose the full header above the preview. Keep its close
         // action inside the revealed leading area, without changing the portrait layout.
         val navigationHeaderWidth = if (safeHeight * .1f < headerClearance) {
-            minOf(safeWidth, maxWidth * .66f)
+            revealedSafeWidth
         } else null
         if (controller.isOpen || reveal > 0f) {
             AppNavigationPanel(
@@ -563,6 +586,7 @@ private fun ModalSidebarNavigation(
                 revealProgress = if (motion.spatialMovementEnabled) reveal else 1f,
                 navigationItemsWidth = navigationItemsWidth,
                 navigationHeaderWidth = navigationHeaderWidth,
+                shortHeight = with(density) { safeHeight.toDp() } < 400.dp,
             )
         }
 

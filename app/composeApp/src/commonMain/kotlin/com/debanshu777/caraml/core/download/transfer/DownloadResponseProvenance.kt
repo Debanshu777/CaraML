@@ -22,7 +22,9 @@ data class DownloadResponseProvenance private constructor(
         private fun isAllowedHost(host: String): Boolean =
             host == "huggingface.co" || host.endsWith(".huggingface.co") ||
                 host == "hf.co" || host.endsWith(".hf.co") ||
-                host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
+                host == "xethub.hf.co" || host.endsWith(".xethub.hf.co") ||
+                host == "github.com" || host == "release-assets.githubusercontent.com" ||
+                host == "objects.githubusercontent.com"
     }
 
 }

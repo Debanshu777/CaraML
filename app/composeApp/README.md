@@ -52,7 +52,11 @@ com.debanshu777.caraml/
 
 ### chat
 
-LLM and diffusion inference chat interface.
+LLM and diffusion inference chat interface. `ChatInputBar` shares one compact model/speech/Send toolbar between empty and ongoing conversations. Model selection is a text action at normal text size and a named icon during recording or enlarged text; the picker and accessibility label retain the full model identity. Send, dictation, recording Stop/Discard and transcription Cancel use 48dp icon targets with tooltips and keyboard focus rings. Reply playback uses speaker/Pause/Resume/Stop icons; token count, speed (`tok/s`) and elapsed seconds are visible by default and wrap as complete metrics. There is no Reply details disclosure or routine You/CaraML/Done row. Errors and live waiting/generation phases remain explicit.
+
+Conversation headers omit the privacy subtitle and use a plain navigation icon. Conversations opt into the scaffold's opaque neutral backdrop; empty states retain the authored brand illustration in ordinary flow layout, stacking at enlarged text instead of overlapping. DM Sans supplies task text and Markdown headings; Bricolage 600 is limited to the wordmark and onboarding/empty-state brand headings. Semantic Markdown bold/italic and platform monospace code remain available. `ChatMarkdownContent` uses the library’s incremental streaming state for live and completed replies, appending only unseen content and resetting on replacement. `ChatMarkdownComponents` wraps table headers/cells instead of ellipsizing, and presents literal code with a language header, Copy action and conditional horizontal-scroll cue.
+
+Filters use spacing between individual choices, with a quiet rail/footer boundary. Model and artifact rows keep lighter separators between entries and omit the trailing separator. The model picker and technical metric group omit redundant internal rules. Run the `ComposerReflowUiTest` component and `ChatWindowUiTest` full-screen screenshot matrices described in [development](../../docs/development.md#composer-and-reply-control-regressions).
 
 **Key files:**
 - `ChatViewModel.kt` — inference orchestration, model lifecycle, state management
@@ -64,7 +68,9 @@ LLM and diffusion inference chat interface.
 - `ManageContextUseCase.kt` — context window management, truncation
 - `ChatScreen.kt` — main chat Composable
 - `MessageBubble.kt` — markdown-rendered message display
-- `ChatMarkdownTypography.kt` — Material3 typography mapped to markdown styles
+- `ChatMarkdownContent.kt` — incremental live/completed reply rendering and corrected-output reset
+- `ChatMarkdownComponents.kt` — wrapping tables and accessible code blocks
+- `ChatMarkdownTypography.kt` — app typography mapped to Markdown roles
 - `GenerationStatsBar.kt` — live tokens/sec, TTFT, context % display
 
 **Inference flow:**
@@ -210,6 +216,10 @@ The performance budgets are enforced only when both `CARAML_ENFORCE_RECOMMENDATI
 Search cards load author avatars through Coil Compose with SVG decoding and Ktor networking. Android uses OkHttp, iOS Darwin and desktop CIO; dependency versions live in `gradle/libs.versions.toml`. Avatars share the model monogram’s square frame, rounded corners, rotation and task colors. `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept `size: Dp = 36.dp`; pass, for example, `size = 48.dp` to choose the frame dimensions. Artwork fills the frame; initial typography and the 12 dp corner radius retain their existing sizes. The monogram remains visible while loading or after failure. Recommendation metadata acquisition runs independently of image loading.
 
 ## Recent Changes
+
+- Setup keeps completed transfers in **Verifying** until SHA-256 validation finishes. Android prompts for notifications at most once per process. iOS validates the pinned chat payload before rebinding its path after a container change.
+- [Shared speech code](../../docs/architecture.md#onboarding-setup-and-speech) splits Whisper recordings and Kitten replies. Android uses `:plugin-speech` and iOS calls the local C bridge.
+- [Chat controls and Markdown](../../docs/demo.md#composer-and-reply-controls) adapt to keyboard and font size changes. Downloads retains repository owners while the compact chat picker uses short names.
 
 - Fixed the iOS restoration/command lock cycle and stale installation flags on retained detail re-entry. Regression tests cover startup order, newer stop intent, cancellation while waiting, deleted installations, same-batch reinstall, and stale local reads. Consolidated persisted-snapshot validation, removed unused DAO operations, migrated removal tests to the production selected-row transaction, and replaced legacy layout composition locals with explicit arguments.
 

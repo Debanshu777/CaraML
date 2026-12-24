@@ -483,7 +483,8 @@ private fun assertChatSurfaceAlignment(
         }
     }
 
-    val body = onNodeWithText(messageText).fetchSemanticsNode().boundsInRoot
+    onNodeWithText(messageText).assertExists()
+    val body = onNodeWithTag("chat-assistant-reply-${message.id}").fetchSemanticsNode().boundsInRoot
     val composer = onNodeWithTag("create-command").fetchSemanticsNode().boundsInRoot
     assertBoundsWidth(expectedBodyWidth, body, "conversation body")
     assertAligned(body.left, composer.left, "composer left")

@@ -19,6 +19,7 @@ internal fun ModelRow(
     state: ModelRowUiState?,
     onOpenModel: () -> Unit,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
     onToggleSelect: () -> Unit = {},
     onLongPress: (() -> Unit)? = null,
     sharedTransitionKey: String? = null,
@@ -28,7 +29,7 @@ internal fun ModelRow(
     state ?: return
     val role = if (state.selectionMode) Role.Checkbox else Role.Button
     ModelHubCard(
-        title = state.title, task = state.task, emphasized = state.isSelected,
+        title = state.title, task = state.task, emphasized = state.isSelected, showDivider = showDivider,
         titleModifier = Modifier.modelIdentityTransition(sharedTransitionKey),
         modifier = modifier.then(state.testTag?.let { Modifier.testTag(it) } ?: Modifier)
             .combinedClickable(role = role, onLongClick = onLongPress, onClick = {

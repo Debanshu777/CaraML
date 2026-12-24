@@ -35,7 +35,8 @@ internal fun ModelDetailTabsBar(
     variantsLabel: String = "Variants",
 ) {
     Column(modifier.fillMaxWidth()) {
-        HorizontalDivider(Modifier.fillMaxWidth().testTag("detail-section-divider"))
+        HorizontalDivider(Modifier.fillMaxWidth().testTag("detail-section-divider"),
+            color = AppTheme.colors.outlineVariant.copy(alpha = .5f))
         ModelDetailTabs(listOf(variantsLabel, "Model card", "Technical details"), state, onSelect,
             Modifier.padding(start = startInset, end = endInset,
                 top = AppTheme.spacing.spacing4, bottom = AppTheme.spacing.spacing8

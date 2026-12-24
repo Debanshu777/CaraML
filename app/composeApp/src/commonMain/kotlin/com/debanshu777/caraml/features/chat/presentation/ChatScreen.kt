@@ -13,11 +13,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextRange
+import com.debanshu777.caraml.core.speech.SpeechService
+import com.debanshu777.caraml.core.speech.SpeechState
+import com.debanshu777.caraml.core.speech.rememberMicrophonePermissionRequester
+import org.koin.compose.koinInject
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
 import com.debanshu777.caraml.core.ui.components.BrandPageHeader
 import com.debanshu777.caraml.core.ui.components.BrandNavigationButton
@@ -26,10 +29,6 @@ import com.debanshu777.caraml.core.ui.components.BrandPalState
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +80,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.drawer.DrawerController
@@ -104,6 +105,7 @@ import com.debanshu777.caraml.features.chat.presentation.components.providers.Lo
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import com.debanshu777.caraml.features.chat.presentation.components.ChatInputBar
+import com.debanshu777.caraml.core.ui.components.LocalCompactImeLayout
 import com.debanshu777.caraml.features.chat.presentation.components.ContextStatsIndicator
 import com.debanshu777.caraml.features.chat.presentation.components.ChatMessageList
 import com.debanshu777.caraml.features.chat.presentation.components.GenerationStatsBar
@@ -113,6 +115,8 @@ import com.debanshu777.caraml.features.modelhub.presentation.search.ModelHubBrow
 
 internal val LocalCreateSafeDrawingInsetsOverride =
     staticCompositionLocalOf<WindowInsets?> { null }
+
+internal val LocalCreateImeInsetsOverride = staticCompositionLocalOf<WindowInsets?> { null }
 
 @Immutable
 data class ChatEmptyStateCopy(
@@ -135,11 +139,16 @@ internal fun emptyStateCopy(mode: GenerationMode): ChatEmptyStateCopy = ChatEmpt
 fun ChatScreen(
     viewModel: ChatViewModel,
     onNavigateToSearch: () -> Unit,
+    onNavigateToOnboardingSetup: () -> Unit = {},
+    showOnboardingSetupResume: Boolean = false,
     onNavigateToModelDetail: (modelId: String, mode: ModelHubBrowseMode) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    val speechService: SpeechService = koinInject()
+    val requestMicrophonePermission = rememberMicrophonePermissionRequester()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val streamingState by viewModel.streamingState.collectAsStateWithLifecycle()
+    val speechState by speechService.state.collectAsStateWithLifecycle()
     val modeController = LocalGenerationModeController.current
 
     LaunchedEffect(modeController.mode) {
@@ -151,6 +160,9 @@ fun ChatScreen(
         streamingState = streamingState,
         onSelectModel = viewModel::selectModel,
         onSendMessage = viewModel::sendMessage,
+        speechService = speechService,
+        speechState = speechState,
+        requestMicrophonePermission = requestMicrophonePermission,
         onCancelGeneration = viewModel::cancelGeneration,
         onConfirmLoad = viewModel::confirmPendingLoad,
         onAcceptAlternative = viewModel::acceptSaferPlan,
@@ -159,6 +171,8 @@ fun ChatScreen(
         onCancelLoad = viewModel::cancelPendingLoad,
         loadMedia = viewModel::loadGeneratedMedia,
         onNavigateToSearch = onNavigateToSearch,
+        onNavigateToOnboardingSetup = onNavigateToOnboardingSetup,
+        showOnboardingSetupResume = showOnboardingSetupResume,
         onNavigateToModelDetail = onNavigateToModelDetail,
         contextIndicator = {
             ContextStatsIndicator(liveStats = streamingState.liveStats)
@@ -182,10 +196,15 @@ fun ChatScreenContent(
     onCancelLoad: (PendingLoadAction) -> Unit = {},
     loadMedia: suspend (String) -> ByteArray? = { null },
     onNavigateToSearch: () -> Unit,
+    onNavigateToOnboardingSetup: () -> Unit = {},
+    showOnboardingSetupResume: Boolean = false,
     onNavigateToModelDetail: (modelId: String, mode: ModelHubBrowseMode) -> Unit = { _, _ -> },
     contextIndicator: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
     controlledGenerationMode: GenerationMode? = null,
+    speechService: SpeechService? = null,
+    speechState: SpeechState = SpeechState.Idle,
+    requestMicrophonePermission: suspend () -> Boolean = { false },
 ) {
     val listState = rememberLazyListState()
     val emptyListState = rememberLazyListState()
@@ -202,8 +221,97 @@ fun ChatScreenContent(
     }
     val hasConversation = ready?.messages?.isNotEmpty() == true
     val messageCount = ready?.messages?.size ?: 0
-    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val conversationKey = ready?.messages?.firstOrNull()?.id to generationMode
+    val activeConversationKey by rememberUpdatedState(conversationKey)
+    val imeInsets = LocalCreateImeInsetsOverride.current ?: WindowInsets.ime
+    val imeBottomPadding = imeInsets.asPaddingValues().calculateBottomPadding()
     var draft by rememberSaveable { mutableStateOf("") }
+    var selectionStart by rememberSaveable { mutableIntStateOf(0) }
+    var selectionEnd by rememberSaveable { mutableIntStateOf(0) }
+    var pendingTranscript by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    var microphonePermissionDenied by remember { mutableStateOf(false) }
+    var capturedDraft by remember { mutableStateOf("") }
+    var capturedSelection by remember { mutableStateOf(TextRange.Zero) }
+    val speechScope = rememberCoroutineScope()
+    val dictateAction: (() -> Unit)? = if (speechService?.isAvailable == true && generationMode == GenerationMode.Text) {
+        {
+            speechScope.launch {
+                when (speechState) {
+                    SpeechState.Recording -> {
+                        val owner = conversationKey
+                        val transcript = speechService.stopRecording().orEmpty().trim()
+                        if (transcript.isNotEmpty() && activeConversationKey == owner) {
+                            if (draft == capturedDraft && selectionStart == capturedSelection.start && selectionEnd == capturedSelection.end) {
+                                val start = capturedSelection.min.coerceIn(0, draft.length)
+                                val end = capturedSelection.max.coerceIn(start, draft.length)
+                                draft = draft.replaceRange(start, end, transcript)
+                                selectionStart = start + transcript.length
+                                selectionEnd = selectionStart
+                            } else pendingTranscript = transcript
+                        }
+                    }
+                    SpeechState.Transcribing -> speechService.cancelRecording()
+                    else -> {
+                        if (speechState is SpeechState.Preparing || speechState is SpeechState.Playing || speechState is SpeechState.Paused) {
+                            speechService.stopPlayback()
+                        }
+                        capturedDraft = draft
+                        capturedSelection = TextRange(selectionStart.coerceIn(0, draft.length), selectionEnd.coerceIn(0, draft.length))
+                        val granted = requestMicrophonePermission() && speechService.ensureRecordingPermission()
+                        microphonePermissionDenied = !granted
+                        if (granted && activeConversationKey == conversationKey) speechService.startRecording()
+                    }
+                }
+            }
+        }
+    } else null
+    val dictationLabel = when (speechState) {
+        SpeechState.Recording -> "Stop"
+        SpeechState.Transcribing -> "Cancel"
+        else -> "Dictate"
+    }
+    val dictationStatus = when (speechState) {
+        SpeechState.Recording -> "Recording…"
+        SpeechState.Transcribing -> "Transcribing…"
+        is SpeechState.Error -> speechState.message
+        else -> if (microphonePermissionDenied) "Microphone permission is needed. Enable it in Settings, then tap the microphone." else null
+    }
+    val activeReadAloudMessageId = when (speechState) {
+        is SpeechState.Preparing -> speechState.messageId
+        is SpeechState.Playing -> speechState.messageId
+        is SpeechState.Paused -> speechState.messageId
+        else -> null
+    }
+    val speakReply: ((String, String) -> Unit)? = if (speechService?.isAvailable == true) ({ id, text ->
+        speechScope.launch {
+            if (speechState == SpeechState.Recording || speechState == SpeechState.Transcribing) speechService.cancelRecording()
+            speechService.speak(id, text)
+        }
+        Unit
+    }) else null
+    if (speechService != null) {
+        DisposableEffect(speechService, conversationKey) {
+            onDispose {
+                speechService.cancelRecording()
+                speechService.stopPlayback()
+            }
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+            speechService.cancelRecording()
+            speechService.stopPlayback()
+        }
+    }
+    val insertPendingTranscript: () -> Unit = {
+        val transcript = pendingTranscript
+        if (transcript != null) {
+            val start = selectionStart.coerceIn(0, draft.length)
+            val end = selectionEnd.coerceIn(start, draft.length)
+            draft = draft.replaceRange(start, end, transcript)
+            selectionStart = start + transcript.length
+            selectionEnd = selectionStart
+            pendingTranscript = null
+        }
+    }
     val inputFocusRequester = remember { FocusRequester() }
     var inputAttached by remember { mutableStateOf(false) }
     var inputFocused by remember { mutableStateOf(false) }
@@ -245,6 +353,9 @@ fun ChatScreenContent(
         kind = AppContentKind.Chat,
         modifier = modifier.fillMaxSize().testTag("create-route-canvas"),
         safeInsets = safeDrawingInsets,
+        mutedBackdrop = hasConversation,
+        compactWhenIme = true,
+        imeInsets = imeInsets,
         header = {
             if (hasConversation) {
                 ConversationHeading(
@@ -264,7 +375,7 @@ fun ChatScreenContent(
         bottomBar = {
             if (ready != null && hasConversation) {
                 Box(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = if (LocalCompactImeLayout.current) 0.dp else 12.dp)) {
                         if (streamingState.isCompacting) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("chat-context-maintenance"),
@@ -286,7 +397,22 @@ fun ChatScreenContent(
                             onCancelGeneration = onCancelGeneration,
                             contextIndicator = contextIndicator,
                             draftText = draft,
-                            onDraftTextChange = { draft = it },
+                            onDraftTextChange = {
+                                draft = it
+                                if (it.isEmpty()) {
+                                    selectionStart = 0
+                                    selectionEnd = 0
+                                    pendingTranscript = null
+                                }
+                            },
+                            draftSelection = TextRange(selectionStart, selectionEnd),
+                            onDraftSelectionChange = { selectionStart = it.start; selectionEnd = it.end },
+                            onDictate = dictateAction,
+                            onCancelDictation = { speechService?.cancelRecording() },
+                            dictationLabel = dictationLabel,
+                            dictationStatus = dictationStatus,
+                            pendingTranscript = pendingTranscript,
+                            onInsertTranscript = insertPendingTranscript,
                             isConversation = true,
                             liveStats = streamingState.liveStats,
                             inputFocusRequester = inputFocusRequester,
@@ -330,6 +456,13 @@ fun ChatScreenContent(
                         streamingMessageId = streamingState.streamingMessageId,
                         streamingState = streamingState,
                         loadMedia = loadMedia,
+                        onReadAloud = speakReply,
+                        onStopReadAloud = { speechService?.stopPlayback() },
+                        onPauseReadAloud = { speechService?.pausePlayback() },
+                        onResumeReadAloud = { speechService?.resumePlayback() },
+                        activeReadAloudMessageId = activeReadAloudMessageId,
+                        readAloudPaused = speechState is SpeechState.Paused,
+                        readAloudPreparing = speechState is SpeechState.Preparing,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(top = paddingValues.calculateTopPadding() + 8.dp, bottom = paddingValues.calculateBottomPadding() + 20.dp),
                         footer = if (recoverable) ({
@@ -340,7 +473,7 @@ fun ChatScreenContent(
                                     ready.messages.lastOrNull { it.role == MessageRole.User }?.text
                                         ?.takeIf(String::isNotBlank)?.let(onSendMessage)
                                 },
-                                onNewIdea = { draft = ""; focusDraftRequest++ },
+                                onNewIdea = { draft = ""; selectionStart = 0; selectionEnd = 0; focusDraftRequest++ },
                             )
                         }) else null,
                     )
@@ -348,11 +481,26 @@ fun ChatScreenContent(
                     LazyColumn(
                         state = emptyListState,
                         modifier = Modifier.fillMaxSize().onSizeChanged { emptyViewportHeight = it.height },
-                        contentPadding = PaddingValues(top = paddingValues.calculateTopPadding() + 18.dp, bottom = paddingValues.calculateBottomPadding() + 24.dp),
+                        contentPadding = PaddingValues(top = paddingValues.calculateTopPadding() + 18.dp,
+                            bottom = paddingValues.calculateBottomPadding() + if (LocalCompactImeLayout.current) 4.dp else 24.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         item {
-                            CreateWelcome(generationMode, null)
+                            CreateWelcome(generationMode)
+                        }
+                        if (ready != null && showOnboardingSetupResume) item(key = "onboarding-setup-resume") {
+                            BrandButton(
+                                style = BrandButtonStyle.Secondary,
+                                onClick = onNavigateToOnboardingSetup,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("chat-resume-onboarding-setup"),
+                            ) { Text("Resume setup") }
+                        }
+                        if (ready == null && showOnboardingSetupResume) item(key = "onboarding-setup-resume") {
+                            BrandButton(
+                                style = BrandButtonStyle.Secondary,
+                                onClick = onNavigateToOnboardingSetup,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("chat-resume-onboarding-setup"),
+                            ) { Text("Resume setup") }
                         }
                         item {
                             if (ready != null) {
@@ -367,7 +515,22 @@ fun ChatScreenContent(
                                     onCancelGeneration = onCancelGeneration,
                                     contextIndicator = contextIndicator,
                                     draftText = draft,
-                                    onDraftTextChange = { draft = it },
+                                    onDraftTextChange = {
+                                        draft = it
+                                        if (it.isEmpty()) {
+                                            selectionStart = 0
+                                            selectionEnd = 0
+                                            pendingTranscript = null
+                                        }
+                                    },
+                                    draftSelection = TextRange(selectionStart, selectionEnd),
+                                    onDraftSelectionChange = { selectionStart = it.start; selectionEnd = it.end },
+                                    onDictate = dictateAction,
+                                    onCancelDictation = { speechService?.cancelRecording() },
+                                    dictationLabel = dictationLabel,
+                                    dictationStatus = dictationStatus,
+                                    pendingTranscript = pendingTranscript,
+                                    onInsertTranscript = insertPendingTranscript,
                                     inputFocusRequester = inputFocusRequester,
                                     onInputAttachmentChanged = { inputAttached = it },
                                     onInputFocusChanged = { inputFocused = it },
@@ -377,7 +540,12 @@ fun ChatScreenContent(
                             }
                         }
                         if (ready != null) item {
-                            StarterIdeas(onChoose = { draft = it; focusDraftRequest++ })
+                            SuggestedPrompts(onChoose = {
+                                draft = it
+                                selectionStart = it.length
+                                selectionEnd = it.length
+                                focusDraftRequest++
+                            })
                         }
                     }
                 } else {
@@ -415,11 +583,15 @@ private fun ConversationHeading(title: String, onMenuClick: (() -> Unit)?) {
     val conversationTitle = words.take(4).joinToString(" ").let { if (words.size > 4) "$it…" else it }
     Box(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            onMenuClick?.let { BrandNavigationButton(it, Modifier.testTag("focus-navigation-action")) }
+            onMenuClick?.let {
+                androidx.compose.material3.IconButton(it, Modifier.size(48.dp).testTag("focus-navigation-action")) {
+                    Icon(AppIcons.Menu, contentDescription = "Open navigation menu")
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = conversationTitle.ifBlank { "A little conversation" },
@@ -428,79 +600,37 @@ private fun ConversationHeading(title: String, onMenuClick: (() -> Unit)?) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = "Private · on your device",
-                    style = AppTheme.typography.labelBase,
-                    color = AppTheme.colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+
             }
         }
     }
 }
 
 @Composable
-private fun CreateWelcome(mode: GenerationMode, onMenuClick: (() -> Unit)?) {
+private fun CreateWelcome(mode: GenerationMode) {
     val copy = emptyStateCopy(mode)
-    var booped by remember(mode) { mutableStateOf(false) }
-    val motion = LocalAuroraMotionPolicy.current
-    val boop by animateFloatAsState(
-        targetValue = if (booped && motion.spatialTransitionsEnabled) 1f else 0f,
-        animationSpec = AppTheme.motion.pressSpec(),
-        label = "Pocket pal hello",
-    )
-    LaunchedEffect(booped) {
-        if (booped) {
-            delay(650)
-            booped = false
-        }
-    }
     val appearance = when (mode) {
         GenerationMode.Text -> BrandPalAppearance.Write
         GenerationMode.Image -> BrandPalAppearance.Imagine
         GenerationMode.Video -> BrandPalAppearance.Animate
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 192.dp).testTag("create-empty-state")) {
-        val compact = maxWidth < 330.dp
-        onMenuClick?.let { BrandNavigationButton(it, Modifier.align(Alignment.TopStart)) }
-        Column(Modifier.padding(top = 12.dp, end = if (compact) 72.dp else 92.dp, bottom = 12.dp)) {
-            Text(
-                text = buildAnnotatedString {
-                    append(copy.title.substringBefore('\n'))
-                    append("\n")
-                    withStyle(SpanStyle(color = AppTheme.actionColor)) { append(copy.title.substringAfter('\n')) }
-                },
-                style = if (compact) AppTheme.typography.heroTitleCompact else AppTheme.typography.heroTitle,
-                color = AppTheme.colors.onSurface,
-            )
-            Text(
-                copy.supportingText,
-                modifier = Modifier.padding(top = 17.dp).widthIn(max = 220.dp),
-                style = AppTheme.typography.bodySmall,
-                color = AppTheme.colors.onSurface,
-            )
-        }
-        Column(
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp)
-                .widthIn(min = if (compact) 64.dp else 85.dp)
-                .clickable(role = Role.Button, onClickLabel = "Say hello to CaraML") { booped = true },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BrandPal(
-                state = BrandPalState.Idle,
-                appearance = appearance,
-                modifier = Modifier.size(if (compact) 68.dp else 88.dp).graphicsLayer {
-                    scaleX = 1f + boop * .06f
-                    scaleY = 1f + boop * .06f
-                    translationY = -8.dp.toPx() * boop
-                },
-            )
-            Text(
-                if (booped) "oh, hi!" else "psst. tap me.",
-                style = AppTheme.typography.labelSmall,
-                color = AppTheme.colors.onSurface,
-            )
+    val title: @Composable () -> Unit = {
+        Text(copy.title.replace('\n', ' '), style = AppTheme.typography.heroTitleCompact,
+            color = AppTheme.colors.onSurface, modifier = Modifier.testTag("chat-empty-title"))
+        Text(copy.supportingText, style = AppTheme.typography.bodySmall,
+            color = AppTheme.colors.onSurfaceVariant)
+    }
+    Column(Modifier.fillMaxWidth().testTag("create-empty-state"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) {
+            BrandPal(BrandPalState.Idle, Modifier.size(56.dp).testTag("chat-empty-pal"), appearance)
+            title()
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { title() }
+                BrandPal(BrandPalState.Idle, Modifier.size(64.dp).testTag("chat-empty-pal"), appearance)
+            }
         }
     }
 }
@@ -534,7 +664,7 @@ private fun CreateModelPrompt(mode: GenerationMode, onBrowseModels: () -> Unit) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StarterIdeas(onChoose: (String) -> Unit) {
+private fun SuggestedPrompts(onChoose: (String) -> Unit) {
     var surpriseIndex by remember { mutableIntStateOf(0) }
     val surprises = listOf(
         "Invent a tiny holiday for people who love rainy days.",
@@ -544,15 +674,15 @@ private fun StarterIdeas(onChoose: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Or try", style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurface)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StarterChip("Space noodles") { onChoose("Write a story about a tiny astronaut who opens a noodle shop.") }
-            StarterChip("Bad band names") { onChoose("Pitch three wonderfully bad names for a band.") }
-            StarterChip("Surprise me") { onChoose(surprises[surpriseIndex++ % surprises.size]) }
+            PromptChip("Space noodles") { onChoose("Write a story about a tiny astronaut who opens a noodle shop.") }
+            PromptChip("Bad band names") { onChoose("Pitch three wonderfully bad names for a band.") }
+            PromptChip("Surprise me") { onChoose(surprises[surpriseIndex++ % surprises.size]) }
         }
     }
 }
 
 @Composable
-private fun StarterChip(label: String, onClick: () -> Unit) {
+private fun PromptChip(label: String, onClick: () -> Unit) {
     BrandButton(
         style = BrandButtonStyle.Secondary,
         onClick = onClick,
@@ -565,8 +695,8 @@ private fun StarterChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun ReplyRecoveryActions(stopped: Boolean, onContinue: () -> Unit, onRetry: () -> Unit, onNewIdea: () -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (stopped) StarterChip("Continue", onContinue)
-        StarterChip("Try again", onRetry)
+        if (stopped) PromptChip("Continue", onContinue)
+        PromptChip("Try again", onRetry)
         BrandButton(
             style = BrandButtonStyle.Secondary,
             onClick = onNewIdea,

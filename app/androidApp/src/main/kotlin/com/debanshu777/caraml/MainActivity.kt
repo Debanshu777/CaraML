@@ -37,7 +37,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         initPreferencesDataStore(applicationContext)
         KoinPlatform.getKoin().get<AndroidDownloadNotificationPermissionController>().attach {
-            if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runOnUiThread {
+                if (Build.VERSION.SDK_INT >= 33 && !isFinishing && !isDestroyed &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         }
         setContent {
             var startupReady by remember { mutableStateOf(false) }

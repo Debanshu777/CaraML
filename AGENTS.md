@@ -11,6 +11,9 @@ Shared guidance for AI coding agents working in this repository.
 ```bash
 # Android
 ./gradlew :app:androidApp:assembleDebug
+# Android onboarding setup and physical-device verification
+./gradlew :app:androidApp:assembleBenchmark
+python3 benchmarks/run.py android onboarding --serial SERIAL
 
 # Desktop (JVM) - run directly
 ./gradlew :app:desktopApp:run
@@ -22,6 +25,8 @@ Shared guidance for AI coding agents working in this repository.
 ./gradlew :nativeEngine:mergeLlamaRunnerStaticIosArm64     # iOS native libs
 
 # Tests
+./gradlew :buildSrc:test                                  # iOS tool discovery
+./gradlew :app:composeApp:jvmTest --tests '*core.speech.*' # Dictation and long-reply regressions
 ./gradlew verifyProject                                   # Preferred local/CI JVM + native gate
 ./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke # Relocated packaged runtime check
 ./gradlew :app:composeApp:allTests                             # All platform tests
@@ -35,8 +40,10 @@ Shared guidance for AI coding agents working in this repository.
 - **`:app:androidApp`** - Android launcher and APK packaging
 - **`:app:desktopApp`** - Desktop launcher, hot reload and distribution packaging
 - **`app/iosApp`** - Xcode host consuming the shared `ComposeApp` framework
+- **`buildSrc`** - Gradle tasks for Android and iOS speech builds, iOS archive extraction and tool discovery. Keep inputs, outputs and platform dependencies declared in Gradle.
 - **`:model-discovery`** - Provider-neutral discovery and Hugging Face API; legacy platform downloads live in `:app:composeApp`
 - **`:plugin-llama`**, **`:plugin-onnx`**, **`:plugin-diffusion`** - Engine adapters and their platform bridges
+- **`:plugin-speech`** - Android sherpa-onnx adapters for Whisper dictation and Kitten read-aloud. The iOS C bridge lives in `:app:composeApp`. Shared speech code limits each inference call and verifies model installations.
 - **`:core-api`**, **`:core`**, **`:storage`**, **`:native-runtime`** - SDK contracts, lifecycle, storage and native ownership
 - **`:nativeEngine`** - CMake build orchestration for native C/C++ libs; produces static libs for iOS + shared libs for JVM
 

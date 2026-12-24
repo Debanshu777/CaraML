@@ -164,6 +164,19 @@ class DownloadBatchRunner(
                 checkpointCancellation(batchId, artifact.artifactId, owner)
                 return stop.result
             } catch (error: Exception) {
+                val currentBatch = store.getBatch(batchId)
+                if (currentBatch?.modelType.isOnboardingBatchType() && error.isConnectivityUnavailable()) {
+                    AppLogger.i("Download") {
+                        "stage=transfer outcome=waiting reason=NETWORK_UNAVAILABLE kinds=${boundedDownloadFailureKinds(error)}"
+                    }
+                    store.transitionArtifact(
+                        artifact.artifactId,
+                        DownloadArtifactState.WAITING_FOR_NETWORK,
+                        DownloadFailureCode.NETWORK,
+                        clock(),
+                    )
+                    return DownloadRunResult.Retry(DownloadFailureCode.NETWORK)
+                }
                 AppLogger.i("Download") {
                     "stage=transfer outcome=failed reason=${downloadTransportFailure(error).name} kinds=${boundedDownloadFailureKinds(error)} httpStatus=${(error as? DownloadHttpException)?.statusCode ?: 0} elapsedMs=${(clock() - transferStartedMs).coerceAtLeast(0L)}"
                 }
@@ -343,3 +356,32 @@ private fun boundedDownloadFailureKinds(error: Throwable): String {
     }
     return kinds.joinToString(",")
 }
+
+private fun String?.isOnboardingBatchType(): Boolean = this in setOf(
+    modelType(OnboardingCapability.CHAT),
+    modelType(OnboardingCapability.DICTATION),
+    modelType(OnboardingCapability.READ_ALOUD),
+)
+
+/** Class names are used instead of platform exception imports so commonMain stays multiplatform. */
+private fun Throwable.isConnectivityUnavailable(): Boolean {
+    var cause: Throwable? = this
+    repeat(8) {
+        val name = cause?.let { runCatching { it::class.simpleName }.getOrNull() }
+        if (name in CONNECTIVITY_UNAVAILABLE_EXCEPTION_NAMES) return true
+        val next = cause?.cause
+        if (next === cause) return false
+        cause = next
+    }
+    return false
+}
+
+private val CONNECTIVITY_UNAVAILABLE_EXCEPTION_NAMES = setOf(
+    "ConnectException",
+    "ConnectTimeoutException",
+    "HttpConnectTimeoutException",
+    "NoRouteToHostException",
+    "UnknownHostException",
+    "SocketException",
+    "ErrnoException",
+)

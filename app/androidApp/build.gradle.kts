@@ -5,6 +5,7 @@ plugins {
 
 val onnxWebGpuEnabled = providers.gradleProperty("onnxWebGpu").map(String::toBoolean).getOrElse(false)
 val benchmarkR8Enabled = providers.gradleProperty("benchmarkR8").map(String::toBoolean).getOrElse(false)
+val onboardingSpeechTraceEnabled = providers.gradleProperty("onboardingSpeechTrace").map(String::toBoolean).getOrElse(false)
 val onnxWebGpuOutput = layout.buildDirectory.dir("generated/onnxWebGpuJni")
 val buildOnnxWebGpu = tasks.register<Exec>("buildOnnxWebGpu") {
     onlyIf { onnxWebGpuEnabled }
@@ -27,6 +28,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["onboardingSpeechTrace"] = onboardingSpeechTraceEnabled.toString()
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -79,6 +81,9 @@ dependencies {
     "benchmarkImplementation"(libs.navigation3.compose.ui)
     "benchmarkImplementation"(libs.kotlinx.collections.immutable)
     "benchmarkImplementation"(libs.kotlinx.coroutinesCore)
+    "benchmarkImplementation"(project(":plugin-llama"))
+    "benchmarkImplementation"(project(":plugin-speech"))
+    "benchmarkImplementation"(project(":plugin-onnx"))
     debugImplementation(project(":model-discovery"))
     debugImplementation(project(":plugin-diffusion"))
     implementation(project(":app:composeApp"))

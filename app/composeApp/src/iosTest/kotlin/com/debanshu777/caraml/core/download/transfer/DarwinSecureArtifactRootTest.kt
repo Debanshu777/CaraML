@@ -14,6 +14,26 @@ import kotlin.test.assertFalse
 
 class DarwinSecureArtifactRootTest {
     @Test
+    fun modelsRootSymlinkIsRejected() = withDarwinRoots { base, outside ->
+        NSFileManager.defaultManager.createSymbolicLinkAtPath("$base/models", outside, null)
+
+        assertFailsWith<ArtifactFileAccessException> {
+            SecureArtifactRoot("$base/models/org/model".toPath())
+        }
+        assertFalse(NSFileManager.defaultManager.fileExistsAtPath("$outside/org"))
+    }
+
+    @Test
+    fun nonDocumentsAncestorSymlinkIsRejected() = withDarwinRoots { base, outside ->
+        NSFileManager.defaultManager.createSymbolicLinkAtPath("$base/alias", outside, null)
+
+        assertFailsWith<ArtifactFileAccessException> {
+            SecureArtifactRoot("$base/alias/models/org/model".toPath())
+        }
+        assertFalse(NSFileManager.defaultManager.fileExistsAtPath("$outside/models"))
+    }
+
+    @Test
     fun intermediateSymlinkIsRejected() = withDarwinRoots { base, outside ->
         val models = "$base/models"
         NSFileManager.defaultManager.createDirectoryAtPath(models, true, null, null)

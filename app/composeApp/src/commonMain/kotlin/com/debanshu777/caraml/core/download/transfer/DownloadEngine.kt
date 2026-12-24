@@ -164,6 +164,7 @@ internal fun downloadArtifact(
 fun artifactDownloadUrl(
     identity: DownloadArtifactIdentity,
 ): String {
+    com.debanshu777.caraml.core.download.OnboardingModelCatalog.sourceUrl(identity)?.let { return it }
     val baseUrl = com.debanshu777.caraml.sdk.discovery.huggingface.HuggingFaceConstants.DEFAULT_BASE_URL
     val base = URLBuilder(baseUrl).build()
     check(base.protocol.name == "https" && base.host == "huggingface.co") { "Invalid download host" }
@@ -171,6 +172,7 @@ fun artifactDownloadUrl(
 }
 
 private fun buildArtifactDownloadUrl(identity: DownloadArtifactIdentity, baseUrl: String): String {
+    com.debanshu777.caraml.core.download.OnboardingModelCatalog.sourceUrl(identity)?.let { return it }
     validateDownloadRequest(identity.repositoryId, identity.relativePath)
     require(identity.immutableRevision.isNotBlank()) { "Invalid immutable revision" }
     val base = URLBuilder(baseUrl).build()

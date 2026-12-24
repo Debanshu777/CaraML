@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -108,7 +109,7 @@ internal fun ModelHubFilterPanel(
     var draftFormat by remember { mutableStateOf(languageModelFormat) }
     var section by remember { mutableStateOf("Type") }
     val sections = listOf("Type", "Sort", "Size")
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 620.dp)) {
         val spacing = AppTheme.spacing
         Row(
             Modifier.fillMaxWidth().padding(horizontal = spacing.spacing12, vertical = spacing.spacing8),
@@ -123,16 +124,18 @@ internal fun ModelHubFilterPanel(
                 draftFormat = "gguf"
             }) { Text("Reset") }
         }
-        HorizontalDivider()
-        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = AppTheme.dimensions.size240, max = AppTheme.dimensions.size440)) {
+        // Measure header and Apply first; only the choices consume the remaining
+        // sheet height. A fixed minimum here pushed Apply below landscape windows.
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)
+            .heightIn(max = AppTheme.dimensions.size440)) {
             val railWidth = (maxWidth * 0.32f).coerceAtMost(AppTheme.dimensions.size132)
             Row(Modifier.fillMaxSize()) {
-                Column(Modifier.width(railWidth).fillMaxHeight()) {
+                Column(Modifier.width(railWidth).fillMaxHeight().verticalScroll(rememberScrollState())) {
                     sections.forEach { item ->
                         FilterSection(item, section == item) { section = item }
                     }
                 }
-                Box(Modifier.fillMaxHeight().width(AppTheme.dimensions.size1).background(AppTheme.colors.outlineVariant))
+                Box(Modifier.fillMaxHeight().width(AppTheme.dimensions.size1).background(AppTheme.colors.outlineVariant.copy(alpha = .5f)))
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                     FilterChoices(section, draftMode, draftOrdering, draftMin, draftMax, draftFormat,
                         { draftMode = it }, { draftOrdering = it },
@@ -142,7 +145,7 @@ internal fun ModelHubFilterPanel(
                 }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = AppTheme.colors.outlineVariant.copy(alpha = .5f))
         BrandButton(
             onClick = { onApply(draftMode, draftOrdering, draftMin, draftMax, draftFormat) },
             modifier = Modifier.fillMaxWidth().padding(spacing.spacing12).heightIn(min = AppTheme.spacing.spacing48),
@@ -167,7 +170,6 @@ private fun FilterSection(label: String, selected: Boolean, onClick: () -> Unit)
             modifier = Modifier.padding(horizontal = AppTheme.spacing.spacing12, vertical = AppTheme.dimensions.size14),
         )
     }
-    HorizontalDivider()
 }
 
 @Composable
@@ -192,7 +194,7 @@ private fun FilterChoices(
                 ModelHubBrowseMode.DiffusionVideo to "Video",
             ).forEach { (value, label) -> FilterOption(label, value == mode) { onMode(value) } }
             if (mode == ModelHubBrowseMode.LanguageModels) {
-                HorizontalDivider()
+                Spacer(Modifier.height(AppTheme.spacing.spacing12))
                 Text(
                     "Format",
                     style = AppTheme.typography.headingXSmall,
@@ -273,5 +275,4 @@ private fun FilterOption(label: String, selected: Boolean, onClick: () -> Unit) 
         Text(label, style = AppTheme.typography.bodyLarge,
             color = if (selected) AppTheme.colors.onSurface else AppTheme.colors.onSurfaceVariant)
     }
-    HorizontalDivider()
 }

@@ -24,10 +24,7 @@ class IosStoragePathProvider : StoragePathProvider {
 
     @OptIn(ExperimentalForeignApi::class)
     private fun modelsRoot(): String {
-        val docsUrl = NSFileManager.defaultManager
-            .URLForDirectory(NSDocumentDirectory, NSUserDomainMask, null, false, null)!!
-        val docs = docsUrl.URLByResolvingSymlinksInPath?.path ?: docsUrl.path!!
-        return "$docs/models"
+        return "${iosDocumentsDirectory()}/models"
     }
 
     @OptIn(ExperimentalForeignApi::class)
@@ -158,6 +155,13 @@ class IosStoragePathProvider : StoragePathProvider {
         } catch (_: Exception) {
             false
         }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal fun iosDocumentsDirectory(): String {
+    val docsUrl = NSFileManager.defaultManager
+        .URLForDirectory(NSDocumentDirectory, NSUserDomainMask, null, false, null)!!
+    return docsUrl.URLByResolvingSymlinksInPath?.path ?: docsUrl.path!!
 }
 
 private fun isPathWithinModelRoot(root: String, target: String): Boolean {

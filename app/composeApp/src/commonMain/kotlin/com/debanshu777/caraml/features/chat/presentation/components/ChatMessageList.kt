@@ -84,6 +84,13 @@ fun ChatMessageList(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     footer: (@Composable () -> Unit)? = null,
+    onReadAloud: ((String, String) -> Unit)? = null,
+    onStopReadAloud: (() -> Unit)? = null,
+    onPauseReadAloud: (() -> Unit)? = null,
+    onResumeReadAloud: (() -> Unit)? = null,
+    activeReadAloudMessageId: String? = null,
+    readAloudPaused: Boolean = false,
+    readAloudPreparing: Boolean = false,
 ) {
     val initialMessageIds = remember { messages.mapTo(mutableSetOf()) { it.id } }
     val completedEntryIds = remember { mutableStateMapOf<String, Boolean>() }
@@ -152,6 +159,13 @@ fun ChatMessageList(
                                 streamingMessageId = streamingMessageId,
                                 streamingState = itemStreamingState,
                                 loadMedia = loadMedia,
+                                onReadAloud = onReadAloud,
+                                onStopReadAloud = onStopReadAloud,
+                                onPauseReadAloud = onPauseReadAloud,
+                                onResumeReadAloud = onResumeReadAloud,
+                                activeReadAloudMessageId = activeReadAloudMessageId,
+                                readAloudPaused = readAloudPaused,
+                                readAloudPreparing = readAloudPreparing,
                             )
                         }
                     } else {
@@ -160,6 +174,13 @@ fun ChatMessageList(
                             streamingMessageId = streamingMessageId,
                             streamingState = itemStreamingState,
                             loadMedia = loadMedia,
+                            onReadAloud = onReadAloud,
+                            onStopReadAloud = onStopReadAloud,
+                            onPauseReadAloud = onPauseReadAloud,
+                            onResumeReadAloud = onResumeReadAloud,
+                            activeReadAloudMessageId = activeReadAloudMessageId,
+                            readAloudPaused = readAloudPaused,
+                            readAloudPreparing = readAloudPreparing,
                         )
                     }
                 }
@@ -174,6 +195,13 @@ private fun ChatMessageListItem(
     streamingMessageId: String?,
     streamingState: StreamingState?,
     loadMedia: suspend (String) -> ByteArray?,
+    onReadAloud: ((String, String) -> Unit)?,
+    onStopReadAloud: (() -> Unit)?,
+    onPauseReadAloud: (() -> Unit)?,
+    onResumeReadAloud: (() -> Unit)?,
+    activeReadAloudMessageId: String?,
+    readAloudPaused: Boolean,
+    readAloudPreparing: Boolean,
 ) {
     if (message.id == streamingMessageId && streamingState != null) {
         if (streamingState.isCompacting) return
@@ -183,6 +211,16 @@ private fun ChatMessageListItem(
             loadMedia = loadMedia,
         )
     } else {
-        MessageBubble(message, loadMedia = loadMedia)
+        MessageBubble(
+            message,
+            loadMedia = loadMedia,
+            onReadAloud = onReadAloud,
+            onStopReadAloud = onStopReadAloud,
+            onPauseReadAloud = onPauseReadAloud,
+            onResumeReadAloud = onResumeReadAloud,
+            readAloudActive = activeReadAloudMessageId == message.id,
+            readAloudPaused = readAloudPaused && activeReadAloudMessageId == message.id,
+            readAloudPreparing = readAloudPreparing && activeReadAloudMessageId == message.id,
+        )
     }
 }

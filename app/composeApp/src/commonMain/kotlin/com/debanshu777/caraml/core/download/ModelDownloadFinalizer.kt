@@ -184,6 +184,7 @@ class ModelDownloadFinalizer(
     private val bundlePublisher: BundlePublisher,
     private val catalogPublisher: ModelCatalogPublisher,
     private val publicationCoordinator: InstalledModelPublicationCoordinator,
+    private val onboardingSpeechPublisher: OnboardingSpeechBundlePublisher? = null,
     private val evidenceCodec: PersistedModelEvidenceCodec = PersistedModelEvidenceCodec(),
 ) : BatchFinalizer {
     override suspend fun finalize(batchId: String) {
@@ -210,7 +211,9 @@ class ModelDownloadFinalizer(
             stage = "PUBLICATION_LOCK"
             publicationCoordinator.withArtifactPublication(batch.ownerModelId, storageKeys) {
                 stage = "CATALOG_SNAPSHOT"
-                catalogPublisher.snapshot(batch.ownerModelId)
+                val speechBatch = batch.modelType == modelType(OnboardingCapability.DICTATION) ||
+                    batch.modelType == modelType(OnboardingCapability.READ_ALOUD)
+                if (!speechBatch) catalogPublisher.snapshot(batch.ownerModelId)
                 stage = "BUNDLE_PUBLISH"
                 if (!bundlePublisher.publish(batch.ownerModelId, artifacts)) throw ArtifactVerificationException()
                 stage = "BUNDLE_VALIDATE"
@@ -218,7 +221,8 @@ class ModelDownloadFinalizer(
                 stage = "PENDING_REPLACEMENT"
                 val previous = bundlePublisher.pendingReplacement(batch.ownerModelId, artifacts)
                 stage = "CATALOG_PUBLISH"
-                catalogPublisher.publish(batch, evidence)
+                if (speechBatch) requireNotNull(onboardingSpeechPublisher) { "Onboarding speech publication is unavailable" }.publish(batch)
+                else catalogPublisher.publish(batch, evidence)
                 stage = "PRIOR_CLEANUP"
                 if (previous != null && !catalogPublisher.cleanupPrior(previous, artifacts)) {
                     throw ReplacementCleanupException()

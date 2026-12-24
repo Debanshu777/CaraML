@@ -38,6 +38,8 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.roundToInt
 
+internal val LocalCompactImeLayout = staticCompositionLocalOf { false }
+
 /** Scroll content fills the window behind the glass. Insets belong inside each scroller,
  * keeping its first and last items clear of the fixed controls at rest. */
 @Composable
@@ -49,6 +51,8 @@ fun FrostedPageScaffold(
     scrollableHeader: Boolean = false,
     // A quieter brand wash and opaque chrome keep dense reading pages legible.
     mutedBackdrop: Boolean = false,
+    compactWhenIme: Boolean = false,
+    imeInsets: WindowInsets = WindowInsets.ime,
     bottomBar: (@Composable () -> Unit)? = null,
     snackbarHost: @Composable () -> Unit = {},
     // Drawn outside the scrolling haze source, without changing the page's top inset.
@@ -71,8 +75,9 @@ fun FrostedPageScaffold(
     val chrome = if (glass) Modifier else Modifier.background(surface)
     // Blank chrome must also own its hit area; blurred rows behind it are not tap targets.
     val chromeHitArea = Modifier.pointerInput(Unit) { detectTapGestures { } }
-    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+    BoxWithConstraints(modifier.fillMaxSize().windowInsetsPadding(imeInsets)) {
         val viewportHeight = maxHeight
+        val compactIme = compactWhenIme && maxHeight < 240.dp && imeInsets.getBottom(density) > 0
         val maxHeaderHeight = maxHeight * .45f
         val headerOverflow = scrollableHeader && maxHeight < 480.dp
         Scaffold(
@@ -83,7 +88,7 @@ fun FrostedPageScaffold(
                 Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.then(chrome).then(chromeHitArea).testTag("page-sticky-chrome")) {
                     if (glass) ChromeBackdrop(haze, style, fadeAtBottom = true,
                         fade = if (stickyHeader == null) effects.chromeFade else 0.dp)
-                    if (header == null) {
+                    if (header == null || compactIme) {
                         // Scrolling page controls still need glass behind the status bar.
                         Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(safeInsets))
                     } else {
@@ -100,10 +105,16 @@ fun FrostedPageScaffold(
                 }
             },
             bottomBar = {
-                Box(Modifier.fillMaxWidth().then(chrome).then(chromeHitArea)) {
+                Box(Modifier.fillMaxWidth().then(
+                    if (compactIme) Modifier.heightIn(max = (viewportHeight - with(density) {
+                        safeInsets.getTop(density).toDp()
+                    }).coerceAtLeast(0.dp)) else Modifier,
+                ).then(chrome).then(chromeHitArea)) {
                     if (glass) ChromeBackdrop(haze, style, fadeAtBottom = false)
                     Column(Modifier.fillMaxWidth()) {
-                        if (bottomBar != null) ResponsiveContentPane(kind = kind, fillMaxHeight = false, modifier = Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))) { bottomBar() }
+                        if (bottomBar != null) ResponsiveContentPane(kind = kind, fillMaxHeight = false, modifier = Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))) {
+                            CompositionLocalProvider(LocalCompactImeLayout provides compactIme) { bottomBar() }
+                        }
                         Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(safeInsets))
                     }
                 }
@@ -123,16 +134,18 @@ fun FrostedPageScaffold(
                     modifier = Modifier.modelTransitionContent().consumeWindowInsets(padding)
                         .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal)),
                 ) {
-                    content(PaddingValues(
-                        top = topChrome + topFade,
-                        bottom = bottomChrome + bottomFade,
-                    ))
+                    CompositionLocalProvider(LocalCompactImeLayout provides compactIme) {
+                        content(PaddingValues(
+                            top = topChrome + topFade,
+                            bottom = bottomChrome + bottomFade,
+                        ))
+                    }
                 }
             }
             val backdropModifier = Modifier.then(if (glass) Modifier.hazeSource(haze) else Modifier)
             AuroraBackdrop(
                 backdropModifier,
-                washStrength = if (!mutedBackdrop) 1f else if (surface.luminance() < .5f) .65f else .3f,
+                washStrength = if (mutedBackdrop) 0f else 1f,
             ) {
                 if (mutedBackdrop) {
                     // Blend the wash into opaque chrome. This fades only the background,

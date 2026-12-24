@@ -3,6 +3,7 @@ package com.debanshu777.caraml.features.modelhub.presentation.components
 import com.debanshu777.caraml.core.download.diffusion.DIFFUSERS_BUNDLE_DB_FILENAME
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.ui.icons.AppIcons
+import com.debanshu777.caraml.core.ui.modelDisplayName
 import com.debanshu777.caraml.core.recommendation.BrowseResourceFit
 import com.debanshu777.caraml.core.recommendation.RecommendationCategory
 import com.debanshu777.caraml.features.modelhub.domain.DescriptorState
@@ -53,9 +54,10 @@ internal fun discoveryModelRow(model: ListModelsResponse.Model?, recommendationS
 internal fun downloadedModelRow(model: LocalModelEntity, selectionMode: Boolean = false, isSelected: Boolean = false): ModelRowUiState {
     val supported = PipelineTag.isSupported(model.pipelineTag) || model.filename == DIFFUSERS_BUNDLE_DB_FILENAME ||
         listOf(".gguf", ".safetensors", ".ckpt", ".pth").any { model.filename.endsWith(it, ignoreCase = true) }
+    val title = model.modelDisplayName(includeOwner = true)
     val partial = model.componentStatus == LocalModelEntity.STATUS_PARTIAL
     return ModelRowUiState(
-        id = model.modelId, title = model.modelId, task = model.pipelineTag,
+        id = model.modelId, title = title, task = model.pipelineTag,
         metrics = model.sizeBytes?.let { listOf(ModelRowMetric(AppIcons.Storage, formatSize(it), "${formatSize(it)} on disk")) } ?: emptyList(),
         statuses = buildList {
             if (partial) add(ModelRowStatus("Needs setup", "Partial download. Missing components need setup.", AppIcons.Warning, ModelRowTone.Caution))
@@ -63,7 +65,7 @@ internal fun downloadedModelRow(model: LocalModelEntity, selectionMode: Boolean 
             if (!supported) add(ModelRowStatus("Unsupported", "Unsupported. Chat is not available for this model type.", AppIcons.Block, ModelRowTone.Neutral))
         },
         selectionMode = selectionMode, isSelected = isSelected, canOpen = supported, canRepair = partial && !selectionMode,
-        description = if (!selectionMode) "Open model ${model.modelId}" else if (isSelected) "Selected ${model.modelId}, tap to deselect" else "Not selected ${model.modelId}, tap to select",
+        description = if (!selectionMode) "Open model $title" else if (isSelected) "Selected $title, tap to deselect" else "Not selected $title, tap to select",
     )
 }
 

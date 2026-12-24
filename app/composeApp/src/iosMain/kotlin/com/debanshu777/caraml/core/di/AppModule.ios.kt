@@ -1,6 +1,11 @@
 package com.debanshu777.caraml.core.di
 
 import com.debanshu777.caraml.core.storage.AppDatabase
+import com.debanshu777.caraml.core.speech.SpeechService
+import com.debanshu777.caraml.core.speech.IosOfflineSpeechService
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
+import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
+import com.debanshu777.caraml.core.download.IosOnboardingArchivePreparer
 import com.debanshu777.caraml.core.storage.getDatabaseBuilder
 import com.debanshu777.caraml.core.storage.getRoomDatabase
 import com.debanshu777.caraml.core.recommendation.storage.RecommendationDatabaseOwner
@@ -23,6 +28,9 @@ import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 
 actual val platformHuggingFaceModule = module {
+    single<OnboardingArchivePreparer> { IosOnboardingArchivePreparer() }
+    single<OnboardingRuntimeSupport> { OnboardingRuntimeSupport { true } }
+    single<SpeechService> { IosOfflineSpeechService(get()) }
     single<StoragePathProvider> { IosStoragePathProvider() }
 
     single<AppDatabase> {
@@ -59,3 +67,4 @@ actual val platformHuggingFaceModule = module {
 
 @OptIn(ExperimentalNativeApi::class)
 internal actual fun platformIsDebugBuild(): Boolean = Platform.isDebugBinary
+internal actual fun platformIsIos(): Boolean = true

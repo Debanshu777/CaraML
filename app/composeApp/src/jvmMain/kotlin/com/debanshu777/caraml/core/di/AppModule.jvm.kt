@@ -16,8 +16,17 @@ import com.debanshu777.caraml.core.download.storage.getDownloadRoomDatabase
 import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
 import com.debanshu777.caraml.core.download.transfer.JvmStoragePathProvider
 import org.koin.dsl.module
+import com.debanshu777.caraml.core.speech.SpeechService
+import com.debanshu777.caraml.core.speech.UnavailableSpeechService
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
+import com.debanshu777.caraml.core.download.JavaOnboardingArchivePreparer
 
 actual val platformHuggingFaceModule = module {
+    single<OnboardingArchivePreparer> { JavaOnboardingArchivePreparer() }
+    single<OnboardingRuntimeSupport> { OnboardingRuntimeSupport { it == OnboardingCapability.CHAT } }
+    single<SpeechService> { UnavailableSpeechService() }
     single<StoragePathProvider> { JvmStoragePathProvider() }
 
     single<AppDatabase> {
@@ -43,5 +52,7 @@ actual val platformHuggingFaceModule = module {
 
 internal actual fun platformIsDebugBuild(): Boolean =
     System.getProperty(RECOMMENDATION_DEBUG_PROPERTY)?.toBooleanStrictOrNull() == true
+
+internal actual fun platformIsIos(): Boolean = false
 
 private const val RECOMMENDATION_DEBUG_PROPERTY = "caraml.recommendation.debugBuild"

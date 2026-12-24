@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,7 +82,6 @@ internal fun ModelMetadataSection(model: ModelDetailResponse) {
                             stats(Modifier.weight(1f))
                         }
                     }
-                    if (modelEntries.isNotEmpty()) HorizontalDivider(color = AppTheme.colors.outlineVariant)
                 }
                 MetadataRows(modelEntries)
             }
@@ -123,7 +121,7 @@ private fun TechnicalSection(title: String, icon: ImageVector, content: @Composa
         Surface(
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             color = AppTheme.colors.surface.copy(alpha = AppTheme.effects.workspaceGlyphSurface),
-            border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
+            border = BorderStroke(1.dp, AppTheme.colors.outlineVariant.copy(alpha = .5f)),
         ) {
             Column(Modifier.padding(spacing.spacing16), verticalArrangement = Arrangement.spacedBy(spacing.spacing16), content = content)
         }

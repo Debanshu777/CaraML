@@ -1,0 +1,124 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package com.debanshu777.caraml.features.chat.presentation
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.debanshu777.caraml.core.drawer.FocusModeController
+import com.debanshu777.caraml.core.drawer.LocalFocusModeController
+import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
+import com.debanshu777.caraml.core.speech.SpeechService
+import com.debanshu777.caraml.core.speech.SpeechState
+import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
+import com.debanshu777.caraml.core.theme.CaraMLTheme
+import com.debanshu777.caraml.core.theme.ThemeMode
+import com.debanshu777.caraml.core.theme.ThemePreferences
+import com.debanshu777.caraml.features.chat.data.*
+import com.debanshu777.caraml.features.modelhub.presentation.search.saveModelHubEvidence
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Full production screen composition. Speech is available for rendering only; no microphone use. */
+class ChatWindowUiTest {
+    @Test
+    fun fullChatWindowsKeepCompactControlsAndExplicitRecovery() {
+        for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            for (scale in listOf(1f, 2f)) {
+                for (width in listOf(320, 376)) {
+                    for (state in listOf("empty", "answer", "generating", "error")) {
+                        renderWindow(theme, scale, width, 740, state)
+                    }
+                }
+                renderWindow(theme, scale, 320, 400, "answer")
+            }
+        }
+    }
+
+    private fun renderWindow(theme: ThemeMode, scale: Float, width: Int, height: Int, state: String) = runComposeUiTest {
+        val model = LocalModelEntity(id = 1, modelId = "caraml/starter-chat",
+            filename = "SmolLM2-135M-Instruct-Q4_K_M.gguf", localPath = "/fixture/model.gguf",
+            sizeBytes = 105454432, downloadedAt = 0, author = "bartowski", libraryName = null,
+            pipelineTag = "text-generation")
+        val speech = RenderOnlySpeech()
+        setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, scale),
+                LocalCreateSafeDrawingInsetsOverride provides WindowInsets(0),
+                LocalNavigationMenuAction provides {},
+                LocalFocusModeController provides FocusModeController(),
+            ) {
+                CaraMLTheme(ThemePreferences(themeMode = theme, reduceMotion = true)) {
+                    Box(Modifier.requiredSize(width.dp, height.dp).testTag("visual-root")) {
+                        ChatScreenContent(
+                            uiState = ChatUiState.Ready(
+                                messages = if (state == "empty") persistentListOf() else persistentListOf(
+                                    ChatMessage(id = "prompt", role = MessageRole.User, text = "Name a robot gardener"),
+                                    ChatMessage(id = "answer", role = MessageRole.Assistant,
+                                        text = if (state == "generating") "" else "BotTend, GreenBot, and SoilMate.",
+                                        delivery = when (state) {
+                                            "generating" -> null
+                                            "error" -> MessageDelivery.Error
+                                            else -> MessageDelivery.Complete
+                                        },
+                                        inferenceMetrics = if (state == "answer") InferenceMetrics(100.0, 42, 4200) else null),
+                                ),
+                                isGenerating = state == "generating", selectedModel = model,
+                                topModels = persistentListOf(model),
+                            ),
+                            streamingState = if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState(),
+                            onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                            speechService = speech,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        mainClock.advanceTimeBy(500)
+        waitForIdle()
+        onNodeWithText("Private · on your device").assertDoesNotExist()
+        onNodeWithText("Done").assertDoesNotExist()
+        onNodeWithText("You", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("CaraML", useUnmergedTree = true).assertDoesNotExist()
+        if (state == "empty") {
+            val title = onNodeWithTag("chat-empty-title").fetchSemanticsNode().boundsInRoot
+            val pal = onNodeWithTag("chat-empty-pal").fetchSemanticsNode().boundsInRoot
+            assertFalse(title.overlaps(pal), "The empty-state illustration must not overlap the title")
+            onNodeWithText("psst. tap me.").assertDoesNotExist()
+        } else {
+            onNodeWithTag("chat-send").assertIsDisplayed()
+            val toolbar = onNodeWithTag("chat-composer-actions").fetchSemanticsNode().boundsInRoot
+            assertTrue(toolbar.height <= 56f)
+            if (state == "answer" && height == 740) {
+                onNodeWithTag("chat-reply-metrics").assertIsDisplayed()
+                onNodeWithContentDescription("Read aloud").assertIsDisplayed()
+            }
+            if (state == "error") onNodeWithText("Couldn’t finish this reply").assertExists()
+        }
+        saveModelHubEvidence("window-${theme.name.lowercase()}-$width-$height-$scale-$state.png")
+    }
+
+    internal class RenderOnlySpeech : SpeechService {
+        override val state = MutableStateFlow<SpeechState>(SpeechState.Idle)
+        override val isAvailable = true
+        override suspend fun ensureRecordingPermission() = false
+        override suspend fun startRecording() = error("Microphone must never be used in visual tests")
+        override suspend fun stopRecording(): String? = null
+        override fun cancelRecording() = Unit
+        override suspend fun speak(messageId: String, text: String) = Unit
+        override fun pausePlayback() = Unit
+        override fun resumePlayback() = Unit
+        override fun stopPlayback() = Unit
+    }
+}
