@@ -7,13 +7,14 @@ import subprocess
 
 
 MODULES = {"core-api", "core", "storage", "native-runtime", "model-discovery",
-           "plugin-llama", "plugin-diffusion", "plugin-onnx", "nativeEngine"}
+           "plugin-llama", "plugin-diffusion", "plugin-onnx", "plugin-speech", "nativeEngine"}
 SOURCE_SUFFIXES = {".kt", ".kts", ".java", ".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".mm",
                    ".swift", ".def", ".xml", ".proto", ".cmake", ".py", ".sh", ".sql",
                    ".pro", ".keep", ".patch", ".svg", ".png", ".webp", ".ttf", ".otf"}
 EXCLUDED_PARTS = {"build", "generated", "results", "__pycache__", "node_modules", "private", "secrets"}
 BUILD_INPUTS = {"build.gradle.kts", "settings.gradle.kts", "gradle.properties",
-                "gradle/libs.versions.toml", "gradle/wrapper/gradle-wrapper.properties"}
+                "gradle/libs.versions.toml", "gradle/wrapper/gradle-wrapper.properties",
+                "buildSrc/build.gradle.kts", "buildSrc/settings.gradle.kts"}
 
 
 def is_build_source(relative):
@@ -28,7 +29,7 @@ def is_build_source(relative):
         return True
     module_source = (len(parts) >= 3 and parts[0] in MODULES and parts[1] == "src") or (
         len(parts) >= 4 and parts[0] == "app" and parts[1] in {"androidApp", "composeApp", "desktopApp"}
-        and parts[2] == "src")
+        and parts[2] == "src") or (len(parts) >= 4 and parts[0] == "buildSrc" and parts[1] == "src")
     module_build = (len(parts) == 2 and parts[0] in MODULES) or (
         len(parts) == 3 and parts[0] == "app" and parts[1] in {"androidApp", "composeApp", "desktopApp"})
     if module_build and relative.name in {"build.gradle.kts", "gradle.properties"}:

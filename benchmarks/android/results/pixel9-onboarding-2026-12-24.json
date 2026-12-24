@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-24",
+  "deviceModel": "Pixel 9",
+  "androidVersion": 17,
+  "scope": "Functional checks on locally built APKs. No controlled latency comparison or physical iOS run.",
+  "setup": {
+    "variant": "Isolated debug install with a separate application ID",
+    "downloadMiB": 235.2,
+    "notificationRequestsAfterDenial": 0,
+    "readyModels": 3,
+    "existingUserDataCleared": false
+  },
+  "interaction": {
+    "firstMicrophoneTrial": "Give one short fact about the moon.",
+    "offlineMethod": "Updated the isolated debug app in place with android.permission.INTERNET removed from its merged manifest. Device connectivity stayed on.",
+    "offlineColdStart": "Chat with the verified SmolLM2 onboarding model selected.",
+    "offlineMicrophoneTrial": "The draft contained the reference and additional background words. The draft was edited to the reference before sending.",
+    "offlinePrompt": "Give one short fact about the moon.",
+    "offlineReplyReceived": true,
+    "offlinePlaybackStates": [
+      "Playing",
+      "Stopped"
+    ]
+  },
+  "longReply": {
+    "variant": "Benchmark with onboardingSpeechTrace enabled and verified app-managed models",
+    "apkSha256": "9aeee8c17e6b3aa953a1fca52a8649be0f82f72b80c86f9c76f873f6fab299c6",
+    "apkBytes": 154606989,
+    "unpackedNativeBytes": {
+      "arm64-v8a": 129774896,
+      "x86_64": 97481192
+    },
+    "finiteNonSilentPcm": true,
+    "fixture": {
+      "manifestVersion": 2,
+      "textRuntimeVersion": "onnxruntime-1.31.0-caraml-v1",
+      "synthesisCharacters": 779,
+      "transcript": "The quick brown fox jumps over the lazy dog.",
+      "transcriptionMs": 1576,
+      "synthesisMs": 10153,
+      "sampleRateHz": 24000,
+      "sampleCount": 1820864,
+      "localModels": false
+    }
+  },
+  "chatCheck": {
+    "method": "OnnxGgufBenchmark in the isolated debug app without internet permission. Separate invocation for each model and prompt, one warm-up followed by one recorded reply. These examples check output quality only.",
+    "config": {
+      "engine": "llama.cpp",
+      "threads": 4,
+      "gpuLayers": 0,
+      "temperature": 0,
+      "tokenLimit": 48,
+      "systemPrompt": "You are a helpful assistant."
+    },
+    "models": [
+      {
+        "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+        "bytes": 105454432,
+        "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+        "examples": [
+          {
+            "prompt": "Reply with just the number. What is two plus three?",
+            "reply": "Two plus three is equal to four.",
+            "tokens": 8
+          },
+          {
+            "prompt": "Give one short fact about the moon.",
+            "reply": "The moon is the only natural satellite in our solar system that orbits around Earth. It was discovered by Italian astronomer Galileo Galilei on March 31, 1610.",
+            "tokens": 37
+          },
+          {
+            "prompt": "Return only the last word of this sentence: The cat sat on the mat",
+            "reply": "The cat sat on the mat",
+            "tokens": 6
+          }
+        ]
+      },
+      {
+        "file": "smollm2-360m-instruct-q8_0.gguf",
+        "bytes": 386404992,
+        "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+        "examples": [
+          {
+            "prompt": "Reply with just the number. What is two plus three?",
+            "reply": "2 + 3 = 5",
+            "tokens": 7
+          },
+          {
+            "prompt": "Give one short fact about the moon.",
+            "reply": "The moon is the largest natural satellite in our solar system, orbiting Earth at a distance of approximately 239,000 miles (384,000 kilometers).",
+            "tokens": 38
+          },
+          {
+            "prompt": "Return only the last word of this sentence: The cat sat on the mat",
+            "reply": "The cat sat on the mat.",
+            "tokens": 7
+          }
+        ]
+      },
+      {
+        "file": "qwen2.5-0.5b-instruct-q8_0.gguf",
+        "bytes": 675710816,
+        "sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e",
+        "examples": [
+          {
+            "prompt": "Reply with just the number. What is two plus three?",
+            "reply": "5",
+            "tokens": 1
+          },
+          {
+            "prompt": "Give one short fact about the moon.",
+            "reply": "The moon is approximately 384,400 kilometers (235,900 miles) in diameter and takes about 27.3 days to orbit the Earth.",
+            "tokens": 39
+          },
+          {
+            "prompt": "Return only the last word of this sentence: The cat sat on the mat",
+            "reply": "The mat.",
+            "tokens": 3
+          }
+        ]
+      }
+    ]
+  }
+}

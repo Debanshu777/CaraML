@@ -10,5 +10,9 @@
         <activity
             android:name="com.debanshu777.caraml.benchmark.BenchmarkPreferencesActivity"
             android:exported="true" />
+        <activity
+            android:name="com.debanshu777.caraml.benchmark.OnboardingSpeechFixtureActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

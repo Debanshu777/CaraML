@@ -138,7 +138,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- [First-run setup](docs/getting-started.md#android-and-ios-onboarding-setup) installs optional chat, dictation and read-aloud models on Android and iOS. Settings can resume setup. Existing model IDs and verified downloads are preserved. The compact chat model has [known quality limits](docs/models.md#android-and-ios-onboarding-models).
+- [First-run setup](docs/getting-started.md#android-and-ios-onboarding-setup) installs optional chat, dictation and read-aloud models on Android and iOS. Settings can resume setup. Existing model IDs and verified downloads are preserved. The [Pixel 9 checks](docs/benchmarks.md#pixel-9-functional-checks-on-24-december-2026) cover offline use and show where the compact chat model gives incorrect answers.
 - [Offline speech](plugin-speech/README.md) uses Whisper and Kitten with the app’s ONNX Runtime. Long recordings use balanced clips and read-aloud splits replies to fit Kitten’s 400-token limit.
 - [Chat](docs/demo.md#composer-and-reply-controls) keeps model, microphone and Send controls together. Markdown renders during generation, table cells wrap and code blocks support copying.
 - iOS verifies the onboarding model before repairing stale app-container paths. [Storage details](docs/architecture.md#onboarding-setup-and-speech)

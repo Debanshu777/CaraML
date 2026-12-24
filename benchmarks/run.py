@@ -25,6 +25,7 @@ COMMANDS = {
         "ui": ("android/ui.py", "main", "Startup, scrolling and Baseline Profile benchmarks"),
         "load": ("android/model_load.py", "main", "Fresh-process GGUF engine loads"),
         "journey": ("android/journey_matrix.py", "main", "Matched CPU/Vulkan installed-model journeys"),
+        "onboarding": ("android/onboarding.py", "main", "Real onboarding installation and cold offline chat and speech"),
         "perfetto": ("android/profiling.py", "perfetto_main", "Capture or validate a native Perfetto diagnostic"),
         "simpleperf": ("android/profiling.py", "simpleperf_main", "Capture or summarize native sampled stacks"),
         "analyze": ("android/analysis.py", "traces_main", "Validate and summarize archived UI traces"),
@@ -76,15 +77,22 @@ def main(argv=None):
         parser = argparse.ArgumentParser(prog=prog, description=__doc__,
                                          epilog="\n".join(descriptions),
                                          formatter_class=argparse.RawDescriptionHelpFormatter)
-        parser.add_argument("command", choices=routes)
+        parser.add_argument("command", metavar="COMMAND")
         if not argv:
             parser.print_help()
             return 2
         # Parse only the command, forwarding every remaining argument verbatim.
         # In particular, the -- separating a profiler's host workload is retained.
         args = parser.parse_args(argv[:1])
-        routes = routes[args.command]
-        prog += " " + args.command
+        # Keep the established invocation working during the rename, but omit
+        # the legacy spelling from help so new scripts use `onboarding`.
+        selected = args.command
+        if routes is COMMANDS["android"] and selected == "starter":
+            selected = "onboarding"
+        if selected not in routes:
+            parser.error(f"invalid choice: {args.command!r} (choose from {', '.join(routes)})")
+        routes = routes[selected]
+        prog += " " + selected
         argv = argv[1:]
     script, function, _ = routes
     old_argv, old_path = sys.argv, sys.path[:]

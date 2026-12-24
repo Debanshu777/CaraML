@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-16",
+  "deviceModel": "Pixel 9",
+  "deviceFingerprint": "google/tokay/tokay:17/CP3A.261005.005/16271449:user/release-keys",
+  "variant": "non-debuggable Android benchmark APK with starter opt-in",
+  "gitRevision": "e5e579c0f047fae0495bd69d988bef675f459ac6",
+  "worktreeBuild": true,
+  "apkSha256": "226ee898c31499811b63e202237a6858e21b852000dca5eec313c7dd0f8a120f",
+  "apkBytes": 155818677,
+  "apkUnpackedNativeBytes": {
+    "arm64-v8a": 131493624,
+    "x86_64": 99487656
+  },
+  "modelManifest": "app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/download/StarterModelCatalog.kt",
+  "modelSource": "exact pinned files loaded from an ADB-staged benchmark fixture after size and SHA-256 checks",
+  "defaultNetwork": "absent during the fixture test",
+  "reference": "Give one short fact about the Moon",
+  "fixture": "macOS Samantha voice rendered locally to 16 kHz mono PCM",
+  "measurement": {
+    "transcript": " Give one short fact about the moon.",
+    "transcriptionMs": 1995,
+    "synthesisMs": 2150,
+    "sampleRateHz": 24000,
+    "sampleCount": 141099,
+    "localModels": true,
+    "chat": {
+      "loadMs": 255.941569,
+      "prompt": "Reply with just the number. What is two plus three?",
+      "turns": [
+        {
+          "pass": 0,
+          "firstTokenMs": 171.833944,
+          "reply": "Two plus three is equal to four."
+        },
+        {
+          "pass": 1,
+          "firstTokenMs": 61.168905,
+          "reply": "Two plus three is equal to four."
+        }
+      ]
+    },
+    "wordErrorRate": 0.0
+  },
+  "memorySamples": 8,
+  "peakSampledPssKiB": 348918,
+  "peakSampledRssKiB": 465388,
+  "functionalPass": true,
+  "arithmeticPass": false,
+  "radioStateRestored": true,
+  "scope": "Engine fixture only. Includes an isolated GGUF load and repeated empty-context prompts, direct Whisper transcription, and Kitten PCM generation. Setup transfer, microphone capture, and playback UI are separate tests.",
+  "fixturePcmSha256": "532644653f853c6b98078149015400082738f92636fa5c58fc708224a6d9391c",
+  "offlineWelcomeAndQueue": {
+    "passed": true,
+    "welcomeObservationToQueuedObservationMs": 1349
+  }
+}

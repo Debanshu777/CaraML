@@ -8,6 +8,13 @@ profileable `benchmark` variant of `:app:androidApp`. It inherits the current
 release build settings (including **minification off**), uses local debug signing,
 and installs as `com.debanshu777.caraml.benchmark` beside the normal app.
 
+## Recent Changes
+
+- [Pixel 9 functional checks](results/pixel9-onboarding-2026-12-24.json) cover offline chat and speech, the 779-character read-aloud regression and three model comparisons. All three models made a factual error.
+- The onboarding fixture runs Whisper and Kitten with the text ONNX Runtime initialized. Use the [long reply check](../../docs/benchmarks.md#android-onboarding-setup-and-offline-journey) to exercise multiple synthesis calls.
+
+- Previous Android-only onboarding snapshot: verified manifest version 2 on Pixel 9 through clean setup, upgrade, three cold offline runs, cancellation, and direct speech fixtures. The pinned SmolLM2 missed the arithmetic and instruction-following quality gate. These results do not cover the newer default iOS build. [Shared runtime measurements](results/pixel9-starter-sherpa-2026-11-16.json) · [Version 1 baseline](results/pixel9-starter-journey-2026-11-16.json)
+
 ## Current findings — October 24, 2026
 
 These are separate Pixel 9 experiments, not interchangeable scores. Full model
@@ -34,6 +41,8 @@ remaining gate passes with only `:nativeEngine:verifyNativeSubmodulePins` exclud
 No remotes were changed. [Validation record](results/pixel9-measurement-validation-2026-10-24.json).
 
 ## What is measured
+
+The [onboarding model journey](#onboarding-model-journey) measures the real onboarding and offline interaction path in the same isolated benchmark package.
 
 | Test | Workload | Metric |
 | --- | --- | --- |
@@ -95,6 +104,34 @@ enable effects before DataStore emits. Keep effects and cache-state comparisons
 independent, and leave R8 off until its separate native/reflection validation passes.
 
 ## Run
+
+### Onboarding model journey
+
+Use an unlocked USB device with room for the onboarding pack. The runner builds and installs the non-debuggable `.benchmark` APK, clears that benchmark package's data, and restores the original radio settings at the end. The normal CaraML package can remain installed. The upgrade and repair scenarios require separate runs.
+
+```bash
+python3 benchmarks/run.py android onboarding --serial SERIAL --trials 3 \
+  --reference "Give one short fact about the Moon"
+```
+
+Speak the exact reference after the runner reports `recording`. On macOS, an optional `--fixture /path/to/utterance.wav` plays a 16 kHz, mono, 16-bit PCM clip through the host speakers so the phone still captures it through its microphone. Adjust `--recording-ms` for the clip. The same clip runs directly through installed Whisper inside the benchmark APK for a separate word error rate, alongside a Kitten synthesis check. The fixture run also cancels a transcription, checks the draft, and starts a new recording to verify that the speech worker released its resources. Running without a reference uses a typed warm prompt and records a partial offline journey.
+
+The controller checks that each APK ABI packages one sherpa-onnx JNI library and one shared ONNX Runtime. It waits for the initial setup screen offline, downloads and publishes the three models online, then verifies the default network is absent for each cold launch. It sends a short arithmetic prompt, dictates and sends a second prompt when a reference is available, then starts and stops reply playback. Each trial archives its exact reply, accessibility event timings, sampled PSS/RSS, and thermal state under `build/benchmark-results/onboarding`. UI timings include accessibility observation latency. An arithmetic mismatch fails the quality gate even if inference completes. A single English fixture can verify integration and gives a WER for that recording.
+
+Use `--skip-build` only with fresh `-PonboardingSpeechTrace=true` benchmark and instrumentation APKs. Keep the device unlocked, its audio output available, and its network enabled before starting.
+
+If the device cannot reach the download sources, use `--local-models DIRECTORY` with `--fixture` and `--reference` for an independent offline engine check. Supply the pinned GGUF, `tiny-encoder.int8.onnx`, `tiny-decoder.int8.onnx`, `tiny-tokens.txt`, and the Kitten graph, voices, tokens, and lexicon in that directory. The benchmark activity checks their lengths and SHA-256 digests against the app catalog before running both chat generations and both speech operations. This mode leaves setup and audio UI coverage pending.
+
+To check migration, start with the version 1 benchmark pack installed and replace the app and instrumentation APKs using `adb install -r -t`. Keep the existing benchmark app data. The upgrade test checks that chat and read-aloud are ready, then installs the ONNX dictation bundle.
+
+```bash
+adb -s SERIAL shell am instrument -w -r \
+  -e class 'com.debanshu777.caraml.benchmark.tests.OnboardingModelJourney#upgradeDictation' \
+  -e journeyRun upgrade \
+  com.debanshu777.caraml.benchmark.tests/androidx.test.runner.AndroidJUnitRunner
+```
+
+### UI performance and baseline profiles
 
 Requirements: repository Android build prerequisites, Python 3.11+, `adb` on PATH,
 and an authorized **physical Android 12+ device**. Unlock it, keep it in portrait,
@@ -629,7 +666,6 @@ and compilation timing before attributing load delay to shaders, and investigate
 the default-compiler DIAG rebuild discrepancy separately. Cold-storage
 loads, release performance, heap allocation, publication/recovery hashing and real
 inference concurrent with scrolling remain separate workloads.
-
 
 ## Perfetto audit — October 23, 2026
 

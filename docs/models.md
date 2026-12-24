@@ -14,7 +14,7 @@ CaraML discovers models through Hugging Face Hub. Being visible in search does n
 
 ## Android and iOS onboarding models
 
-The standard Android and iOS app builds include the speech runtime and offer a first-run setup for three local capabilities. The setup screen calculates the remaining download size from the pinned artifact lengths. This does not require a Gradle opt-in. The model and runtime measurements below are from an earlier Android-only snapshot and do not establish iOS performance or transcription quality.
+The standard Android and iOS app builds include the speech runtime and offer a first-run setup for three local capabilities. The setup screen calculates the remaining download size from the pinned artifact lengths. This does not require a Gradle opt-in. The [Pixel 9 checks](benchmarks.md#pixel-9-functional-checks-on-24-december-2026) cover Android. Physical iOS speech quality remains unverified for this build.
 
 | Capability | Pinned model | Language |
 | --- | --- | --- |

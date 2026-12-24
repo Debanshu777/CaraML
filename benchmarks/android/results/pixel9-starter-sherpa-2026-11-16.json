@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "manifestVersion": 2,
+  "date": "2026-11-16",
+  "deviceModel": "Pixel 9",
+  "deviceFingerprint": "google/tokay/tokay:17/CP3A.261005.005/16271449:user/release-keys",
+  "gitRevision": "e5e579c0f047fae0495bd69d988bef675f459ac6",
+  "worktreeBuild": true,
+  "variant": "non-debuggable Android benchmark with starter speech tracing",
+  "apkSha256": "5f3805e4d4e9b3e16b8ffd0abb58fe6fff2dc84b4f18b203e6dfbe5c45a9a1ec",
+  "apkBytes": 154307284,
+  "apkUnpackedNativeBytes": {
+    "arm64-v8a": 129769408,
+    "x86_64": 97478472
+  },
+  "downloadBytes": 246590798,
+  "dictationDownloadBytes": 103609903,
+  "cleanSetup": {
+    "offlineWelcomePass": true,
+    "offlineQueuePass": true,
+    "resumedAfterForceStop": true,
+    "onlineResumeToAllReadyMs": 57459,
+    "chatHandoffPass": true
+  },
+  "upgradeCheck": {
+    "method": "UI inspection on the Pixel after installing the version 2 APK over the existing version 1 pack",
+    "chatAndReadAloudAlreadyReady": true,
+    "onlyDictationDownloaded": true,
+    "tapToAllReadyApproxSeconds": 28.1
+  },
+  "arithmeticAndInstructionGatePass": false,
+  "functionalPass": true,
+  "measurementValid": true,
+  "radioStateRestored": true,
+  "dictationReference": "Give one short fact about the Moon",
+  "installedEnglishSpeechFixture": {
+    "fixturePcmSha256": "532644653f853c6b98078149015400082738f92636fa5c58fc708224a6d9391c",
+    "manifestVersion": 2,
+    "transcript": "give one short fact about the moon.",
+    "transcriptionMs": 1056,
+    "synthesisMs": 2256,
+    "sampleRateHz": 24000,
+    "sampleCount": 141133,
+    "localModels": false,
+    "wordErrorRate": 0.0
+  },
+  "dictationCancellation": {
+    "keptDraft": true,
+    "nextRecordingStarted": true,
+    "stopTraceToCancelCleanupMs": 326
+  },
+  "additionalDirectFixtures": [
+    {
+      "durationSeconds": 1.529375,
+      "fixturePcmSha256": "9d4d366984333df1185f8a3e30a898eba85066e0ca0093180a1be5b4e791b5b9",
+      "reference": "Dame un dato sobre la luna",
+      "transcript": "Ndami un datos sa bire",
+      "wordErrorRate": 0.8333333333333334,
+      "transcriptionMs": 1026
+    },
+    {
+      "durationSeconds": 6.6595,
+      "fixturePcmSha256": "5590973835e2b0d011c874d177f144053ff8e947bd1d8229b034e681156ad040",
+      "reference": "La luna refleja la luz del sol. Su superficie tiene muchos cráteres. Desde la Tierra siempre vemos el mismo lado de la luna.",
+      "transcript": "La luna refleja la luz del sol, su superficie tiene muchos grateres, desde la tierra siempre vemos el mismo lado de la luna.",
+      "wordErrorRate": 0.043478260869565216,
+      "transcriptionMs": 1354
+    },
+    {
+      "durationSeconds": 29.5,
+      "fixturePcmSha256": "87df9257536bfe6c07e64cb8d8db59997b391ea6822953a772cf6d3b52f96c14",
+      "transcript": "This is the first part of the recording. The moon reflects light from the sun. We can see creators on its surface. This sentence finishes the first part. This is the second part of the recording. Jupiter is the largest planet in the solar system. It has a large storm called the Great Red Spot. This sentence finishes the second part.",
+      "transcriptionMs": 2326
+    }
+  ],
+  "offlineTrials": [
+    {
+      "launchToComposerMs": 3103,
+      "usedSaferPlan": false,
+      "typedReply": "Two plus three is equal to four.",
+      "coldTapToFirstVisibleTextMs": 641,
+      "warmTapToFirstVisibleTextMs": 622,
+      "dictationTranscript": "Good one short fact about the moon.",
+      "wordErrorRate": 0.14285714285714285,
+      "tapToDraftMs": 1508,
+      "playedReply": "warm",
+      "tapToFirstPcmWriteMs": 2125,
+      "tapToPlaybackStopMs": 33,
+      "tapToFinalTranscriptMs": 1213,
+      "peakSampledPssKiB": 771417,
+      "peakSampledRssKiB": 884396,
+      "startBatteryTemperatureC": 32.2,
+      "endBatteryTemperatureC": 33.9,
+      "timingValid": true
+    },
+    {
+      "launchToComposerMs": 2695,
+      "usedSaferPlan": false,
+      "typedReply": "Two plus three equals two and three.",
+      "coldTapToFirstVisibleTextMs": 488,
+      "warmTapToFirstVisibleTextMs": 405,
+      "dictationTranscript": "Give one short fact about the moon.",
+      "wordErrorRate": 0.0,
+      "tapToDraftMs": 1281,
+      "playedReply": "warm",
+      "tapToFirstPcmWriteMs": 2284,
+      "tapToPlaybackStopMs": 47,
+      "tapToFinalTranscriptMs": 1221,
+      "peakSampledPssKiB": 834979,
+      "peakSampledRssKiB": 947276,
+      "startBatteryTemperatureC": 33.9,
+      "endBatteryTemperatureC": 34.0,
+      "timingValid": true
+    },
+    {
+      "launchToComposerMs": 2670,
+      "usedSaferPlan": false,
+      "typedReply": "Two plus three is a classic example of an arithmetic series. It's formed by adding 3 to the sum of two and three, which equals five.",
+      "coldTapToFirstVisibleTextMs": 504,
+      "warmTapToFirstVisibleTextMs": 426,
+      "dictationTranscript": "Good one short fact about the moon.",
+      "wordErrorRate": 0.14285714285714285,
+      "tapToDraftMs": 1241,
+      "playedReply": "warm",
+      "tapToFirstPcmWriteMs": 2481,
+      "tapToPlaybackStopMs": 51,
+      "tapToFinalTranscriptMs": 1180,
+      "peakSampledPssKiB": 773478,
+      "peakSampledRssKiB": 886148,
+      "startBatteryTemperatureC": 34.0,
+      "endBatteryTemperatureC": 34.0,
+      "timingValid": true
+    }
+  ],
+  "scope": "Three cold offline UI trials recorded the same synthetic English reference from a host speaker. Audio onset is the first PCM write. PSS and RSS are sampled. Additional direct PCM fixtures used macOS Mónica for Spanish and Samantha for the 29.5-second two-window check.",
+  "renamedAdapterSmoke": {
+    "apkSha256": "3c9fde72d1e824d8a89ea9b5cebb6eb3c9a0313bba8bf7e7cb7496b291d530ae",
+    "apkBytes": 154307448,
+    "functionalPass": true,
+    "timingValid": true,
+    "arithmeticAndInstructionGatePass": false,
+    "dictationWordErrorRate": 0.42857142857142855,
+    "directFixtureWordErrorRate": 0.0,
+    "cancellationPass": true,
+    "radioStateRestored": true
+  }
+}

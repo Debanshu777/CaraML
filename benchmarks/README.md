@@ -10,6 +10,11 @@ The [image-generation suite](diffusion/README.md) adds pinned image-model downlo
 
 ## Recent Changes
 
+- [Pixel 9 functional checks](android/results/pixel9-onboarding-2026-12-24.json) cover offline chat and speech, the 779-character read-aloud regression and three model comparisons. All three models made a factual error.
+- The onboarding fixture runs Whisper and Kitten with the text ONNX Runtime initialized. Use the [long reply check](../docs/benchmarks.md#android-onboarding-setup-and-offline-journey) to exercise multiple synthesis calls.
+
+- The previous Android onboarding snapshot checks shared speech runtime packaging and measures chat, dictation, playback, and sampled process memory offline. The acoustic fixture also verifies dictation cancellation; it is not evidence about the newly defaulted iOS runtime. [Run the onboarding journey](android/README.md#onboarding-model-journey)
+
 - Consolidated diffusion benchmarks from 19 files to 12: one named-suite configuration, one model manifest, one supporting-evidence record and one Python test module. Generated trial results remain separate; trial arguments, checksums and recorded evidence are preserved.
 
 ## Measured improvements
