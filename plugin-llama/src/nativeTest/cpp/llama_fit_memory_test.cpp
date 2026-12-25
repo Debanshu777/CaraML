@@ -1,5 +1,6 @@
 #include "fit-memory-pool.h"
 #include "ggml-backend-impl.h"
+#include "llama_weight_pages_test.h"
 
 #include <array>
 #include <stdexcept>
@@ -24,6 +25,7 @@ bool host_layout(ggml_backend_buffer_type_t) { return true; }
 } // namespace
 
 int main() {
+    check_copied_weight_pages();
     ggml_backend_device cpu{};
     cpu.iface.get_type = cpu_type;
     ggml_backend_device gpu{};

@@ -14,6 +14,8 @@ Shared guidance for AI coding agents working in this repository.
 # Android onboarding setup and physical-device verification
 ./gradlew :app:androidApp:assembleBenchmark
 python3 benchmarks/run.py android onboarding --serial SERIAL
+# Isolated native comparison. See benchmarks/android/cpp-study/README.md for APK and device setup.
+python3 benchmarks/run.py android cpp --help
 
 # Desktop (JVM) - run directly
 ./gradlew :app:desktopApp:run

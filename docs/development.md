@@ -32,13 +32,14 @@ After the [full setup](getting-started.md):
 ./gradlew verifyProject
 ```
 
-This is the preferred local and CI JVM gate. If personal Git URL rewrites cause the native HTTPS origin check to fail, apply the [checkout-local remote fix](troubleshooting.md#native-submodule-https-allowlist). It includes portable SDK verification, plugin/app JVM tests, desktop launcher compilation, native pin checks, and selected native tests, including all four llama hardening/history/stream-finalization/memory checks. It is not a substitute for Android assembly, iOS compilation, packaged-app checks, or real-model runs.
+This is the preferred local and CI JVM gate. If personal Git URL rewrites cause the native HTTPS origin check to fail, apply the [checkout-local remote fix](troubleshooting.md#native-submodule-https-allowlist). It includes portable SDK verification, plugin/app JVM tests, desktop launcher compilation, native pin checks, and selected native tests, including llama hardening, history, stream finalization and memory checks. On macOS and Linux, the native gate also injects allocation failures into the Android CPU cache allocator and checks zeroed padding, views, fallback and cleanup. After an Android arm64 build, run `python3 nativeEngine/src/nativeTest/scripts/android_q4_repack_test.py --sanitize` to compare the Q4_0 packing paths with the pinned reference. It is not a substitute for Android assembly, iOS compilation, packaged-app checks, or real-model runs.
 
 | Change | Additional relevant check |
 | --- | --- |
 | Android UI or packaging | `./gradlew :app:androidApp:assembleDebug` and a device/emulator journey |
 | iOS bridge or shared Kotlin | `./gradlew :app:composeApp:compileKotlinIosArm64 :app:composeApp:compileKotlinIosSimulatorArm64` on macOS |
 | Desktop packaging | `./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke` |
+| Android GGUF load, cache or streaming | [Pixel C++ study](benchmarks.md#android-c-runner-comparison) and `python3 benchmarks/run.py test` |
 | Native engine fixtures | `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest :plugin-diffusion:jvmTest` |
 | Docs or public assets | `python -m mkdocs build --strict` and `python tools/docs/check_site.py` after [docs setup](maintaining-docs.md) |
 

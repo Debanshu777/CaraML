@@ -112,6 +112,8 @@ PYTHON
 
 ## Recent Changes
 
+- The [C++ runner study](cpp-study/README.md) uses a separate offline APK and validates placement, token streams and cache reuse across repeated CPU or Vulkan trials.
+
 - The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech. [Pixel 9 functional checks](results/pixel9-optional-speech-2026-12-25.json) cover chat-only setup, adding speech in Settings, resuming interrupted downloads with one or both speech options, offline use and a version 2 upgrade.
 - Added [chat model size and inference measurements](#small-chat-models-on-pixel-9). The earlier [version 2 check](results/pixel9-onboarding-2026-12-24.json) covers offline use and long-reply playback.
 

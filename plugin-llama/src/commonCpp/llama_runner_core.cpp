@@ -12,6 +12,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <limits>
@@ -55,6 +56,11 @@ int g_actual_gpu_layers = 0;
 LlamaOperationGate g_operation_gate;
 bool g_backend_initialized = false;
 std::string g_backend_path;
+#if defined(CARAML_LLAMA_BENCHMARK)
+bool g_reuse_buffers = false;
+#else
+constexpr bool g_reuse_buffers = false;
+#endif
 
 class ScopedSessionEnd {
 public:
@@ -577,14 +583,17 @@ static void resolve_threadpool_fns() {
 // to the tokenizer — the templates struct is opaque so we can't read its
 // add_bos/add_eos flags here.
 static std::optional<common_chat_params> try_apply_chat_template(
-    const std::vector<common_chat_msg> &messages, bool add_generation_prompt) {
+    const std::vector<common_chat_msg> &messages, bool add_generation_prompt,
+    const common_chat_msg *next = nullptr) {
     if (!g_chat_templates || !g_chat_templates.get()) {
         return std::nullopt;
     }
     try {
         common_chat_templates_inputs inputs;
         inputs.use_jinja = true;
+        if (next) inputs.messages.reserve(messages.size() + 1);
         inputs.messages = messages;
+        if (next) inputs.messages.push_back(*next);
         inputs.add_generation_prompt = add_generation_prompt;
         inputs.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
         inputs.enable_thinking = true;
@@ -776,16 +785,28 @@ void finalize_assistant_turn() {
     // next user creates invalid consecutive user roles in strict templates.
     const bool pending_user = !g_chat_msgs.empty() && g_chat_msgs.back().role == ROLE_USER;
     if (g_chat_templates && (!g_assistant_buffer.empty() || pending_user)) {
-        // Format for side-effect logging only; we always record into history,
-        // even if the template can't render an isolated diff.
-        try_chat_format_single(ROLE_ASSISTANT, g_assistant_buffer);
+        // EOG processing already rendered any required post-token residual.
+        // Other stops only need to commit the assistant text for the next turn.
+        if (!g_reuse_buffers) try_chat_format_single(ROLE_ASSISTANT, g_assistant_buffer);
         common_chat_msg asst_msg;
         asst_msg.role = ROLE_ASSISTANT;
         asst_msg.content = g_assistant_buffer;
-        g_chat_msgs.push_back(asst_msg);
+        if (g_reuse_buffers) g_chat_msgs.push_back(std::move(asst_msg));
+        else g_chat_msgs.push_back(asst_msg);
         g_assistant_buffer.clear();
         // The streaming caller still drains final parsed deltas after next_token
         // returns null. Preserve offsets until the next turn to avoid replay.
+    }
+}
+
+// One sequence owns every slot in the runner's preallocated llama_batch.
+// Keep common_batch_add's upstream assertions without allocating {0} per token.
+static void add_token(llama_batch &batch, llama_token token, llama_pos position, bool logits) {
+    if (g_reuse_buffers) {
+        static const std::vector<llama_seq_id> sequence{0};
+        common_batch_add(batch, token, position, sequence, logits);
+    } else {
+        common_batch_add(batch, token, position, {0}, logits);
     }
 }
 
@@ -794,18 +815,19 @@ int decode_tokens_in_batches(
     llama_batch &batch,
     const std::vector<llama_token> &tokens,
     llama_pos start_pos,
-    bool compute_last_logit) {
+    bool compute_last_logit,
+    size_t offset = 0) {
+    if (offset > tokens.size()) return -1;
+    const int token_count = static_cast<int>(tokens.size() - offset);
     const int batch_size = g_config.n_batch;
-    for (int i = 0; i < static_cast<int>(tokens.size()); i += batch_size) {
-        const int cur_batch_size =
-            std::min(static_cast<int>(tokens.size()) - i, batch_size);
+    for (int i = 0; i < token_count; i += batch_size) {
+        const int cur_batch_size = std::min(token_count - i, batch_size);
         common_batch_clear(batch);
         for (int j = 0; j < cur_batch_size; j++) {
-            const llama_token token_id = tokens[i + j];
+            const llama_token token_id = tokens[offset + i + j];
             const llama_pos position = start_pos + i + j;
-            const bool want_logit =
-                compute_last_logit && (i + j == static_cast<int>(tokens.size()) - 1);
-            common_batch_add(batch, token_id, position, {0}, want_logit);
+            const bool want_logit = compute_last_logit && (i + j == token_count - 1);
+            add_token(batch, token_id, position, want_logit);
         }
         const int ret = trace_native_call("CaraML.native.prefillBatch", [&] {
             return llama_decode(context, batch);
@@ -1425,6 +1447,10 @@ bool llama_runner_core_load_model(const char *model_path, const LlamaRunnerConfi
     }
 
     ScopedNativeDiagnostic diagnostic("LOAD");
+#if defined(CARAML_LLAMA_BENCHMARK)
+    const char *reuse = std::getenv("CARAML_REUSE_BUFFERS");
+    g_reuse_buffers = reuse && std::strcmp(reuse, "1") == 0;
+#endif
     log_line(LLAMA_LOG_INFO, "native stage=CONFIG ctx=%d batch=%d ubatch=%d threads=%d batch_threads=%d gpu_layers=%d flash=%d kv_k=%d kv_v=%d auto_fit=%d mmap=%d",
         config.n_ctx, config.n_batch, config.n_ubatch, config.n_threads, config.n_threads_batch,
         config.n_gpu_layers, config.flash_attn, config.type_k, config.type_v, config.auto_fit ? 1 : 0, config.use_mmap ? 1 : 0);
@@ -1704,7 +1730,7 @@ const char *llama_runner_core_next_token() {
         // position as the EOG, leaking the EOG bytes back into KV at the wrong
         // offset and causing template misalignment on multi-turn chats.
         common_batch_clear(g_batch);
-        common_batch_add(g_batch, token, g_current_position, {0}, false);
+        add_token(g_batch, token, g_current_position, false);
         if (llama_decode(g_context, g_batch) == 0) {
             g_kv_token_history.push_back(token);
             g_current_position++;
@@ -1771,7 +1797,7 @@ const char *llama_runner_core_next_token() {
     common_sampler_accept(g_sampler, token, true);
 
     common_batch_clear(g_batch);
-    common_batch_add(g_batch, token, g_current_position, {0}, true);
+    add_token(g_batch, token, g_current_position, true);
 
     int decode_ret;
     {
@@ -1960,9 +1986,12 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
         // A completed template may close a truncated assistant message or
         // rewrite earlier reasoning. Reconcile against actual decoded tokens,
         // rather than assuming an incremental string diff matches the KV cache.
-        std::vector<common_chat_msg> full = g_chat_msgs;
-        full.push_back(user_msg);
         turn_params = trace_native_call("CaraML.native.userTemplate", [&] {
+            if (g_reuse_buffers) {
+                return try_apply_chat_template(g_chat_msgs, /*add_generation_prompt*/ true, &user_msg);
+            }
+            std::vector<common_chat_msg> full = g_chat_msgs;
+            full.push_back(user_msg);
             return try_apply_chat_template(full, /*add_generation_prompt*/ true);
         });
         if (!turn_params.has_value()) {
@@ -2013,6 +2042,7 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
         return 3;
     }
 
+    size_t token_offset = 0;
     if (has_template) {
         ScopedNativeTrace trace("CaraML.native.historyReconcile");
         auto prefix = llama_runner_reconcile_history(g_kv_token_history, tokens,
@@ -2024,15 +2054,22 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
             log_line(LLAMA_LOG_ERROR, "process_user_prompt: unable to reconcile model memory");
             return 2;
         }
+#if defined(CARAML_LLAMA_BENCHMARK)
+        log_line(LLAMA_LOG_INFO, "native stage=HISTORY cached=%zu reused=%zu decoded=%zu buffers=%d",
+            g_kv_token_history.size(), *prefix, tokens.size() - *prefix, g_reuse_buffers ? 1 : 0);
+#endif
         decode_start_pos = static_cast<llama_pos>(*prefix);
         g_kv_token_history.resize(*prefix);
         g_current_position = decode_start_pos;
         g_system_prompt_position = std::min(g_system_prompt_position, decode_start_pos);
-        tokens.erase(tokens.begin(), tokens.begin() + *prefix);
+        // Decode the suffix in place. Offset zero still handles a full replay
+        // after a rejected recurrent rollback, and untemplated incremental input.
+        if (g_reuse_buffers) token_offset = *prefix;
+        else tokens.erase(tokens.begin(), tokens.begin() + *prefix);
     }
 
     if (trace_native_call("CaraML.native.userPrefill", [&] {
-            return decode_tokens_in_batches(g_context, g_batch, tokens, decode_start_pos, true);
+            return decode_tokens_in_batches(g_context, g_batch, tokens, decode_start_pos, true, token_offset);
         }) != 0) {
         llama_memory_seq_rm(llama_get_memory(g_context), 0, -1, -1);
         g_current_position = 0;
@@ -2042,8 +2079,8 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
         return 2;
     }
 
-    g_kv_token_history.insert(g_kv_token_history.end(), tokens.begin(), tokens.end());
-    g_current_position = decode_start_pos + static_cast<llama_pos>(tokens.size());
+    g_kv_token_history.insert(g_kv_token_history.end(), tokens.begin() + token_offset, tokens.end());
+    g_current_position = decode_start_pos + static_cast<llama_pos>(tokens.size() - token_offset);
     g_max_tokens_remaining = response_budget;
     g_streaming_tokens.clear();
     g_chat_msgs.push_back(user_msg);

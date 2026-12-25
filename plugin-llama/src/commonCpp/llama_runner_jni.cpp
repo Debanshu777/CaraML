@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <array>
+#include <chrono>
 #include <exception>
 #include <new>
 #include <string>
@@ -443,6 +444,40 @@ Java_com_debanshu777_caraml_sdk_plugin_llama_bridge_LlamaRunner_nativeNextToken(
             return static_cast<jstring>(nullptr);
         }
         return caraml::jni_utf8::to_java(env, tok, std::strlen(tok), &g_token_decoder, false);
+    });
+}
+
+// Structured consumers only need to know whether a token was produced. Keep
+// the raw bytes in the native parser and marshal just the nonempty channels.
+// Kotlin clears and reuses the two slots for each event, including the final
+// read, which can still contain a replacement delta from the parser.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_debanshu777_caraml_sdk_plugin_llama_bridge_LlamaRunner_nativeNextChunk(
+    JNIEnv *env, jobject, jobjectArray deltas) {
+    constexpr jlong failed = -2;
+    constexpr jlong terminal = -1;
+    return jni_guard<jlong>("nativeNextChunk failed", failed, [&]() -> jlong {
+        if (!deltas || env->GetArrayLength(deltas) != 2 || env->ExceptionCheck()) return failed;
+        using Clock = std::chrono::steady_clock;
+        const auto started = Clock::now();
+        const bool has_token = llama_runner_core_next_token() != nullptr;
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - started);
+        const char *reasoning = llama_runner_core_get_reasoning_delta();
+        const char *content = llama_runner_core_get_content_delta();
+        std::lock_guard<std::mutex> lock(g_utf8_decoder_mutex);
+        g_generation_finished = !has_token;
+        auto write = [&](jsize index, const char *value, caraml::jni_utf8::Utf8StreamDecoder &decoder) {
+            if ((!value || !*value) && (!g_generation_finished || !decoder.has_pending())) return true;
+            ScopedLocalRef string(env, caraml::jni_utf8::to_java(
+                env, value, value ? std::strlen(value) : 0, &decoder, g_generation_finished));
+            if (!string.get() || env->ExceptionCheck()) return false;
+            env->SetObjectArrayElement(deltas, index, string.get());
+            return !env->ExceptionCheck();
+        };
+        if (!write(0, reasoning, g_reasoning_delta_decoder) || !write(1, content, g_content_delta_decoder)) {
+            return failed;
+        }
+        return has_token ? static_cast<jlong>(elapsed.count()) : terminal;
     });
 }
 

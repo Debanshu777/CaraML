@@ -51,6 +51,27 @@ internal fun structuredChunkFlow(
     }
 }
 
+/**
+ * One caller-owned array per collection. Native writes only active channels
+ * and returns the decode duration in ns, -1 at end, or -2 on native failure.
+ */
+internal fun fusedChunkFlow(read: (Array<String?>) -> Long): Flow<InferenceChunk> = flow {
+    val deltas = arrayOfNulls<String>(2)
+    while (true) {
+        deltas[0] = null
+        deltas[1] = null
+        val elapsed = read(deltas)
+        check(elapsed >= -1L) { "Native structured token read failed" }
+        val reasoning = parseDelta(deltas[0].orEmpty())
+        val content = parseDelta(deltas[1].orEmpty())
+        val token = elapsed >= 0L
+        if (token || reasoning.hasUpdate || content.hasUpdate) {
+            emit(reasoning.toChunk(content, isTokenEvent = token, nativeDecodeNanoseconds = elapsed))
+        }
+        if (!token) break
+    }
+}
+
 private data class ParsedDelta(
     val text: String,
     val isResync: Boolean,

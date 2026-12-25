@@ -486,17 +486,22 @@ val compileLlamaRunnerDesktop by tasks.registering(Exec::class) {
     }
 }
 
+val llamaNativeTestTargets = buildList {
+    add("llama_runner_hardening_test")
+    add("llama_chat_history_test")
+    add("llama_stream_finalization_test")
+    add("llama_fit_memory_test")
+    if (desktopPlatform == "macos" || desktopPlatform == "linux") add("llama_demand_zero_kv_test")
+}
+
 val compileLlamaRunnerHardeningTestDesktop by tasks.registering(Exec::class) {
     group = "verification"
     description = "Build native parameter, memory, conversation, and ownership regressions"
     dependsOn(buildLlamaRunnerDesktop)
     doFirst {
-        commandLine(
-            desktopCmakePath.get(),
-            "--build", desktopJniBuildDir.absolutePath,
-            "--target", "llama_runner_hardening_test", "llama_chat_history_test", "llama_stream_finalization_test", "llama_fit_memory_test",
-            "--config", "Release",
-        )
+        commandLine(listOf(
+            desktopCmakePath.get(), "--build", desktopJniBuildDir.absolutePath, "--config", "Release", "--target",
+        ) + llamaNativeTestTargets)
     }
 }
 
@@ -532,7 +537,7 @@ val testLlamaRunnerNativeDesktop by tasks.registering(Exec::class) {
         commandLine(
             nativeTool("ctest").get(), "--test-dir", desktopJniBuildDir.absolutePath,
             "--build-config", "Release", "--output-on-failure",
-            "-R", "^llama_(runner_hardening|chat_history|stream_finalization|fit_memory)_test$",
+            "-R", llamaNativeTestTargets.joinToString("|", "^(", ")$"),
         )
     }
 }

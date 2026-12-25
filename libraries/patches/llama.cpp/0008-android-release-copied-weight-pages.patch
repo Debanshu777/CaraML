@@ -1,0 +1,116 @@
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -36,6 +36,9 @@
+         size_t   offs; // tensor data offset in the original file
+ 
+         ggml_tensor * tensor;
++#ifdef __ANDROID__
++        bool duplicated = false; // The same GGUF span may also back a directly mapped tensor.
++#endif
+ 
+         llama_tensor_weight(const llama_file * file, uint16_t idx, const struct gguf_context * gguf_ctx, ggml_tensor * tensor) : idx(idx), tensor(tensor) {
+             const int tensor_idx = gguf_find_tensor(gguf_ctx,  ggml_get_name(tensor));
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -13,6 +13,13 @@
+ #include <cstring>
+ #include <future>
+ #include <regex>
++
++#ifdef __ANDROID__
++#include "llama-weight-pages.h"
++#include <cstdlib>
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
+ 
+ static const size_t kiB = 1024;
+ static const size_t MiB = 1024*kiB;
+@@ -1381,6 +1388,10 @@
+     ggml_set_name(tensor, ggml_get_name(&t_meta));
+ 
+     if (duplicated) {
++#ifdef __ANDROID__
++        // All tensor contexts are built before the first weight copy.
++        weights_map.at(ggml_get_name(cur)).duplicated = true;
++#endif
+         size_data += ggml_nbytes(&t_meta);
+     } else {
+         n_created++;
+@@ -1622,6 +1633,14 @@
+         });
+     }
+ 
++#ifdef __ANDROID__
++    const char * release = std::getenv("CARAML_RELEASE_WEIGHT_PAGES");
++    const bool release_pages = release && std::strcmp(release, "1") == 0 &&
++        use_mmap && !lmlocks && !check_tensors && !lazy.any();
++    const long page_size = release_pages ? sysconf(_SC_PAGESIZE) : 0;
++    size_t advised_bytes = 0;
++#endif
++
+     for (struct ggml_tensor * cur : tensors) {
+         const auto * weight = get_weight(ggml_get_name(cur));
+         if (weight == nullptr) {
+@@ -1668,6 +1687,16 @@
+                 mmap_used.second = std::max(mmap_used.second, weight->offs + n_size);
+             } else {
+                 ggml_backend_tensor_set(cur, data, 0, n_size);
++#ifdef __ANDROID__
++                // The synchronous set has copied the bytes. Directly mapped tensors
++                // take the other branch. GGUF stores non-overlapping file spans.
++                if (page_size > 0 && !weight->duplicated && !cur->view_src && cur->data != data) {
++                    const auto span = llama_copied_weight_pages(mapping->size(), weight->offs, n_size, page_size);
++                    if (span.length && madvise((uint8_t *) mapping->addr() + span.begin, span.length, MADV_DONTNEED) == 0) {
++                        advised_bytes += span.length;
++                    }
++                }
++#endif
+             }
+         } else {
+             const auto & file = files.at(weight->idx);
+@@ -1750,6 +1779,12 @@
+         size_done += n_size;
+     }
+ 
++#ifdef __ANDROID__
++    if (advised_bytes) {
++        LLAMA_LOG_INFO("%s: released copied weight mappings, advised_bytes=%zu\n", __func__, advised_bytes);
++    }
++#endif
++
+     // free temporary resources used for async uploads
+     for (auto * event : events) {
+         ggml_backend_event_synchronize(event);
+diff --git a/src/llama-weight-pages.h b/src/llama-weight-pages.h
+new file mode 100644
+--- /dev/null
++++ b/src/llama-weight-pages.h
+@@ -0,0 +1,25 @@
++#pragma once
++
++#include <cstddef>
++
++struct llama_weight_page_span {
++    size_t begin;
++    size_t length;
++};
++
++// Android maps the GGUF read-only with MAP_SHARED. Drop only complete pages
++// within a copied tensor. Shared edge pages may contain live neighboring norms.
++// Avoid one syscall per small tensor and do not assume 4 KiB device pages.
++inline llama_weight_page_span llama_copied_weight_pages(
++        size_t file_size, size_t offset, size_t bytes, size_t page_size) {
++    if (!page_size || bytes < 256 * 1024 || offset > file_size || bytes > file_size - offset) {
++        return {0, 0};
++    }
++    const size_t remainder = offset % page_size;
++    const size_t skip = remainder ? page_size - remainder : 0;
++    if (skip >= bytes) {
++        return {0, 0};
++    }
++    const size_t length = (bytes - skip) / page_size * page_size;
++    return {offset + skip, length};
++}

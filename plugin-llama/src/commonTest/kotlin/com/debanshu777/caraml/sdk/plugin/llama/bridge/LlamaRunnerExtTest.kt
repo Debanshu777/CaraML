@@ -4,8 +4,41 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class LlamaRunnerExtTest {
+    @Test
+    fun fusedFlowReusesStorageWithoutReplayingInactiveChannels() = runTest {
+        var index = 0
+        var firstBuffer: Array<String?>? = null
+        val chunks = fusedChunkFlow { deltas ->
+            if (index == 0) firstBuffer = deltas
+            check(deltas === firstBuffer && deltas.all { it == null })
+            when (index++) {
+                0 -> { deltas[0] = "draft"; 42L }
+                1 -> 0L // The token is still an event while its UTF-8 bytes are incomplete.
+                2 -> { deltas[1] = "content"; 31L }
+                3 -> { deltas[0] = "\u0001"; deltas[1] = "\u0001final"; -1L }
+                else -> error("read past terminal event")
+            }
+        }.toList()
+        assertEquals(
+            listOf(
+                InferenceChunk("draft", "", nativeDecodeNanoseconds = 42L),
+                InferenceChunk("", ""),
+                InferenceChunk("", "content", nativeDecodeNanoseconds = 31L),
+                InferenceChunk("", "final", reasoningResync = true, contentResync = true, isTokenEvent = false),
+            ),
+            chunks,
+        )
+    }
+
+    @Test
+    fun fusedFlowDistinguishesEmptyEndFromNativeFailure() = runTest {
+        assertEquals(emptyList(), fusedChunkFlow { -1L }.toList())
+        assertFailsWith<IllegalStateException> { fusedChunkFlow { -2L }.toList() }
+    }
+
     @Test
     fun deltaFlow_emitsOnlyNewTextForEachNativeToken() = runTest {
         val tokens = ArrayDeque(listOf("a", "b", "c"))

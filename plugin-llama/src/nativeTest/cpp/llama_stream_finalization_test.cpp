@@ -14,6 +14,21 @@ void expect(bool condition, const char *message) {
 }
 
 int main() {
+    // The runner owns one reusable sequence. Refilling the same batch must
+    // replace positions and logit flags, including the no-logits EOG slot.
+    auto batch = llama_batch_init(2, 0, 1);
+    add_token(batch, 41, 513, false);
+    add_token(batch, 42, 514, true);
+    expect(batch.n_tokens == 2 && batch.token[0] == 41 && batch.token[1] == 42 &&
+           batch.pos[0] == 513 && batch.pos[1] == 514 && batch.logits[0] == 0 && batch.logits[1] == 1,
+           "uncached suffix must use absolute positions and only final logits");
+    common_batch_clear(batch);
+    add_token(batch, 7, 515, false);
+    expect(batch.n_tokens == 1 && batch.token[0] == 7 && batch.pos[0] == 515 &&
+           batch.n_seq_id[0] == 1 && batch.seq_id[0][0] == 0 && batch.logits[0] == 0,
+           "batch reuse must reset EOG metadata");
+    llama_batch_free(batch);
+
     // UI cancellation stops the Kotlin collector before another next_token()
     // call can observe the flag. Finalization must settle the native reason,
     // while a late cancel must preserve an already reached terminal boundary.
@@ -40,6 +55,22 @@ int main() {
         "{% for message in messages %}{{ message['role'] + ':' + message['content'] + '\\n' }}{% endfor %}"
         "{% if add_generation_prompt %}assistant:{% endif %}");
     expect(g_chat_templates != nullptr, "test chat template unavailable");
+    {
+        common_chat_msg first, next;
+        first.role = ROLE_SYSTEM;
+        first.content = "Use concise answers.";
+        next.role = ROLE_USER;
+        next.content = "Where?";
+        const std::vector<common_chat_msg> previous{first};
+        const auto reference = try_apply_chat_template({first, next}, true);
+        const auto pending = try_apply_chat_template(previous, true, &next);
+        expect(reference && pending && reference->prompt == pending->prompt &&
+               reference->generation_prompt == pending->generation_prompt &&
+               reference->format == pending->format && reference->parser == pending->parser,
+               "pending message changed template output or parser");
+        expect(previous.size() == 1 && previous.front().content == first.content,
+               "rendering committed a user message before admission");
+    }
 
     // Every stop path reaches the same finalizer. Simulate an already drained
     // partial stream and a final parser correction, then drain as Kotlin does.

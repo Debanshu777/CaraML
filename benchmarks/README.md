@@ -28,6 +28,8 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- Run [isolated C++ comparisons](android/cpp-study/README.md) with `android cpp` to measure fresh-process loads, timed replies, follow-ups and memory in balanced blocks.
+
 - The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech.
 
 - Added a [chat model comparison](#small-chat-models-on-pixel-9) alongside the [offline onboarding and long-reply checks](android/results/pixel9-onboarding-2026-12-24.json).

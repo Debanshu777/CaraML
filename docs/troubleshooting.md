@@ -77,6 +77,10 @@ An older iOS build could finish downloading an onboarding file and then mark it 
 
 Local inference and Hub access are separate. Check connectivity, gated-model access, token validity, and the repository's current revision. A fully downloaded supported model can run without Hub access.
 
+## Android C++ study stops before reporting timings
+
+Check the isolated package ID, APK and GGUF hashes and keep the dedicated phone unlocked with the study activity in front. Confirm that the requested GPU path can actually offload. Let the device cool before retrying a thermally rejected run. Keep the incomplete file for diagnosis and use a new output path. The [benchmark protocol](benchmarks.md#android-c-runner-comparison) describes the checks.
+
 ## Report a reproducible issue
 
 Use the [bug report form](https://github.com/Debanshu777/CaraML/issues/new?template=bug_report.yml). Include your commit, device/OS, build command, exact model/revision, expected behavior, actual behavior, and redacted logs. Never include access tokens or private prompts.

@@ -12,6 +12,8 @@ resolution. The build scripts include this directory explicitly in both targets.
 
 ## Recent Changes
 
+- The [Android runner study](../benchmarks/android/cpp-study/README.md) checks complete output and cache reuse while comparing native allocation and JNI streaming choices. Native regression tests also cover copied weight page boundaries.
+
 - Consolidated Android/JVM runner implementation while preserving JNI descriptors, validation, cancellation and teardown behavior. Platform library loading and existing diagnostics remain separate; Kotlin now supplies the plugin's standard library dependency.
 - JVM JNI loading uses the shared desktop resolver, supporting packaged resources and explicit SDK directory overrides without a build-checkout path. Desktop installed-image smoke initializes the selected runtime from relocated resources; native hardening/history/stream/memory tests are included in `verifyProject`.
 

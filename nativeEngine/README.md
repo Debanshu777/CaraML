@@ -144,7 +144,10 @@ libraries/patches/
     ├── 0004-vulkan-gate-xe-flash-attention-shaders.patch
     ├── 0005-fit-account-cpu-repack-memory.patch
     ├── 0006-vulkan-forward-host-build-tool.patch
-    └── 0007-cpu-repack-constant-interleave.patch
+    ├── 0007-cpu-repack-constant-interleave.patch
+    ├── 0008-android-release-copied-weight-pages.patch
+    ├── 0009-android-demand-zero-cpu-kv.patch
+    └── 0010-android-specialize-q4-repack.patch
 ```
 
 `preparePatchedLlamaSource` recreates `nativeEngine/build/patched-native-sources/llama.cpp` from the pinned upstream tree, then applies each patch with `git apply`. Submodule worktrees stay immutable, so a submodule bump requires only checking that this task still succeeds.
@@ -166,6 +169,8 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 ---
 
 ## Recent Changes
+
+- Added Android experiments for copied GGUF pages, demand-zero CPU KV memory and Q4_0 packing. See the [Pixel protocol](../benchmarks/android/cpp-study/README.md) and [native tests](../docs/development.md#verify-the-application).
 
 - Chat and image builds use Android compile SDK 37. Speech is built separately by [plugin-speech](../plugin-speech/README.md) and the iOS app bridge.
 

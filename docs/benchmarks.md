@@ -4,6 +4,10 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 # On-device AI benchmarks
 
+## Android C++ runner comparison
+
+Use the [isolated Android runner](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/README.md) for per-change comparisons. It measures load, time to first token, decode speed, complete reply latency, follow-up and whole-process memory. It uses a fixed configuration and a separate foreground instrumentation package. The earlier model survey below used a different workload and configuration.
+
 ## Small chat models on Pixel 9
 
 **Android 17 · 24–25 December 2026** · [All prompts, model hashes and measured replies](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-chat-models-2026-12-24.json)

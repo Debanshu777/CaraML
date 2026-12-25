@@ -105,6 +105,10 @@ Custom engines, providers and stores implement the neutral contracts; discovery
 and default storage are optional for local-file inference. `nativeEngine` builds
 the selected native code, with GGML shared by both engines.
 
+### Android GGUF memory ownership
+
+The [Android C++ comparison](benchmarks.md#android-c-runner-comparison) exercises two independent lifetimes. The read-only model mapping can outlive copies made for CPU packing or Vulkan upload. Complete interior file pages are eligible for release only after synchronous copying. Directly mapped tensors and shared edge pages remain available. The CPU attention cache uses a separate zero-initialized allocation, owned by its canonical GGML buffer. Context reuse still depends on the matching token prefix. No tensor pointers cross the Kotlin interface.
+
 ## Current SDK Limits
 
 - **Storage and downloads:** the file store coordinates one instance, with no

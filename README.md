@@ -165,6 +165,8 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- The [Android C++ comparison](benchmarks/android/cpp-study/README.md) measures model loading, memory and streaming on the same Pixel with output checks for every turn.
+
 - [Pixel 9 model comparison](docs/benchmarks.md#small-chat-models-on-pixel-9) shows download size, response time, memory and example answers for small chat models.
 - [Mobile setup](docs/getting-started.md#android-and-ios-onboarding-setup) defaults to LFM2.5 350M QAD. Dictation and read-aloud are separate opt-ins. See the [Pixel 9 setup and upgrade checks](docs/benchmarks.md#pixel-9-onboarding-checks-on-25-december-2026).
 - [Chat](docs/demo.md#composer-and-reply-controls) renders Markdown during generation, wraps tables and supports copying code. [Offline speech](plugin-speech/README.md) splits long recordings and replies into bounded segments.

@@ -156,6 +156,18 @@ add_test(NAME llama_chat_history_test COMMAND llama_chat_history_test)
 add_test(NAME llama_stream_finalization_test COMMAND llama_stream_finalization_test)
 add_test(NAME llama_fit_memory_test COMMAND llama_fit_memory_test)
 
+if(CMAKE_SYSTEM_NAME MATCHES "^(Darwin|Linux)$")
+    # The fixture instruments the patched backend in its own translation unit.
+    # Use the same include paths and ABI definitions as the static GGML archive.
+    add_executable(llama_demand_zero_kv_test
+        "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/demand_zero_kv_test.cpp")
+    target_link_libraries(llama_demand_zero_kv_test PRIVATE ggml-base)
+    target_include_directories(llama_demand_zero_kv_test PRIVATE $<TARGET_PROPERTY:ggml-base,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(llama_demand_zero_kv_test PRIVATE $<TARGET_PROPERTY:ggml-base,COMPILE_DEFINITIONS>)
+    target_compile_options(llama_demand_zero_kv_test PRIVATE -UNDEBUG)
+    add_test(NAME llama_demand_zero_kv_test COMMAND llama_demand_zero_kv_test)
+endif()
+
 add_executable(jni_utf8_test
     "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/jni_utf8_test.cpp")
 target_include_directories(jni_utf8_test PRIVATE

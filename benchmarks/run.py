@@ -22,6 +22,7 @@ COMMANDS = {
         "summary": ("diffusion/summary.py", "main", "Export compact image-generation results"),
     },
     "android": {
+        "cpp": ("android/cpp_study.py", "main", "Compare C++ runner variants in an isolated debug package"),
         "ui": ("android/ui.py", "main", "Startup, scrolling and Baseline Profile benchmarks"),
         "load": ("android/model_load.py", "main", "Fresh-process GGUF engine loads"),
         "journey": ("android/journey_matrix.py", "main", "Matched CPU/Vulkan installed-model journeys"),
