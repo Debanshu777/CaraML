@@ -79,7 +79,7 @@ Local inference and Hub access are separate. Check connectivity, gated-model acc
 
 ## Android C++ study stops before reporting timings
 
-Check the isolated package ID, APK and GGUF hashes and keep the dedicated phone unlocked with the study activity in front. Confirm that the requested GPU path can actually offload. Let the device cool before retrying a thermally rejected run. Keep the incomplete file for diagnosis and use a new output path. The [benchmark protocol](benchmarks.md#android-c-runner-comparison) describes the checks.
+Check both isolated package IDs, APK and GGUF hashes and keep the dedicated phone unlocked with the study activity in front. Confirm that the requested GPU path can actually offload. Let the device cool before retrying a thermally rejected run. Keep the incomplete file for diagnosis and use a new output path. The [benchmark protocol](benchmarks.md#android-c-runner-comparison) describes the checks.
 
 ## Report a reproducible issue
 

@@ -12,7 +12,6 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <limits>
@@ -56,11 +55,6 @@ int g_actual_gpu_layers = 0;
 LlamaOperationGate g_operation_gate;
 bool g_backend_initialized = false;
 std::string g_backend_path;
-#if defined(CARAML_LLAMA_BENCHMARK)
-bool g_reuse_buffers = false;
-#else
-constexpr bool g_reuse_buffers = false;
-#endif
 
 class ScopedSessionEnd {
 public:
@@ -787,12 +781,10 @@ void finalize_assistant_turn() {
     if (g_chat_templates && (!g_assistant_buffer.empty() || pending_user)) {
         // EOG processing already rendered any required post-token residual.
         // Other stops only need to commit the assistant text for the next turn.
-        if (!g_reuse_buffers) try_chat_format_single(ROLE_ASSISTANT, g_assistant_buffer);
         common_chat_msg asst_msg;
         asst_msg.role = ROLE_ASSISTANT;
         asst_msg.content = g_assistant_buffer;
-        if (g_reuse_buffers) g_chat_msgs.push_back(std::move(asst_msg));
-        else g_chat_msgs.push_back(asst_msg);
+        g_chat_msgs.push_back(std::move(asst_msg));
         g_assistant_buffer.clear();
         // The streaming caller still drains final parsed deltas after next_token
         // returns null. Preserve offsets until the next turn to avoid replay.
@@ -802,12 +794,8 @@ void finalize_assistant_turn() {
 // One sequence owns every slot in the runner's preallocated llama_batch.
 // Keep common_batch_add's upstream assertions without allocating {0} per token.
 static void add_token(llama_batch &batch, llama_token token, llama_pos position, bool logits) {
-    if (g_reuse_buffers) {
-        static const std::vector<llama_seq_id> sequence{0};
-        common_batch_add(batch, token, position, sequence, logits);
-    } else {
-        common_batch_add(batch, token, position, {0}, logits);
-    }
+    static const std::vector<llama_seq_id> sequence{0};
+    common_batch_add(batch, token, position, sequence, logits);
 }
 
 int decode_tokens_in_batches(
@@ -1447,10 +1435,6 @@ bool llama_runner_core_load_model(const char *model_path, const LlamaRunnerConfi
     }
 
     ScopedNativeDiagnostic diagnostic("LOAD");
-#if defined(CARAML_LLAMA_BENCHMARK)
-    const char *reuse = std::getenv("CARAML_REUSE_BUFFERS");
-    g_reuse_buffers = reuse && std::strcmp(reuse, "1") == 0;
-#endif
     log_line(LLAMA_LOG_INFO, "native stage=CONFIG ctx=%d batch=%d ubatch=%d threads=%d batch_threads=%d gpu_layers=%d flash=%d kv_k=%d kv_v=%d auto_fit=%d mmap=%d",
         config.n_ctx, config.n_batch, config.n_ubatch, config.n_threads, config.n_threads_batch,
         config.n_gpu_layers, config.flash_attn, config.type_k, config.type_v, config.auto_fit ? 1 : 0, config.use_mmap ? 1 : 0);
@@ -1987,12 +1971,7 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
         // rewrite earlier reasoning. Reconcile against actual decoded tokens,
         // rather than assuming an incremental string diff matches the KV cache.
         turn_params = trace_native_call("CaraML.native.userTemplate", [&] {
-            if (g_reuse_buffers) {
-                return try_apply_chat_template(g_chat_msgs, /*add_generation_prompt*/ true, &user_msg);
-            }
-            std::vector<common_chat_msg> full = g_chat_msgs;
-            full.push_back(user_msg);
-            return try_apply_chat_template(full, /*add_generation_prompt*/ true);
+            return try_apply_chat_template(g_chat_msgs, /*add_generation_prompt*/ true, &user_msg);
         });
         if (!turn_params.has_value()) {
             log_line(LLAMA_LOG_ERROR, "process_user_prompt: chat template render failed");
@@ -2054,18 +2033,13 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
             log_line(LLAMA_LOG_ERROR, "process_user_prompt: unable to reconcile model memory");
             return 2;
         }
-#if defined(CARAML_LLAMA_BENCHMARK)
-        log_line(LLAMA_LOG_INFO, "native stage=HISTORY cached=%zu reused=%zu decoded=%zu buffers=%d",
-            g_kv_token_history.size(), *prefix, tokens.size() - *prefix, g_reuse_buffers ? 1 : 0);
-#endif
         decode_start_pos = static_cast<llama_pos>(*prefix);
         g_kv_token_history.resize(*prefix);
         g_current_position = decode_start_pos;
         g_system_prompt_position = std::min(g_system_prompt_position, decode_start_pos);
         // Decode the suffix in place. Offset zero still handles a full replay
         // after a rejected recurrent rollback, and untemplated incremental input.
-        if (g_reuse_buffers) token_offset = *prefix;
-        else tokens.erase(tokens.begin(), tokens.begin() + *prefix);
+        token_offset = *prefix;
     }
 
     if (trace_native_call("CaraML.native.userPrefill", [&] {

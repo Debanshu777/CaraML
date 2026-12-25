@@ -1,17 +1,10 @@
 // Android-only comparison APK. The normal app, release settings and manifest stay unchanged.
 gradle.beforeProject { p ->
-    if (p.path == ':nativeEngine') {
-        p.pluginManager.withPlugin('com.android.library') {
-            p.androidComponents.finalizeDsl { android ->
-                android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCARAML_LLAMA_BENCHMARK=ON')
-            }
-        }
-    }
     if (p.path != ':app:androidApp') return
     p.pluginManager.withPlugin('com.android.application') {
         p.androidComponents.finalizeDsl { android ->
             def dir = p.rootProject.file('benchmarks/android/cpp-study')
-            android.buildTypes.debug.applicationIdSuffix = '.cppstudy'
+            android.buildTypes.debug.applicationIdSuffix = '.cppstudyprod'
             android.sourceSets.debug.manifest.srcFile(new File(dir,'AndroidManifest.xml'))
             android.sourceSets.debug.kotlin.srcDir(dir)
         }

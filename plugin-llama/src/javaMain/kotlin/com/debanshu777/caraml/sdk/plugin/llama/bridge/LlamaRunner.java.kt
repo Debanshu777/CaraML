@@ -1,7 +1,6 @@
 package com.debanshu777.caraml.sdk.plugin.llama.bridge
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
 
 actual class LlamaRunner {
     private val nativeAvailable: Boolean = loadLlamaNativeRuntime()
@@ -108,12 +107,6 @@ actual class LlamaRunner {
         return nativeNextToken()
     }
 
-    /** Opt-in Android/JVM comparison path with one JNI call per structured event. */
-    fun generateFusedChunks(): Flow<InferenceChunk> {
-        requireNativeRuntime()
-        return fusedChunkFlow(::nativeNextChunk)
-    }
-
     actual fun cancelGenerate() {
         if (nativeAvailable) nativeCancelGenerate()
     }
@@ -197,7 +190,6 @@ actual class LlamaRunner {
     ): LongArray?
 
     private external fun nativeNextToken(): String?
-    private external fun nativeNextChunk(deltas: Array<String?>): Long
 
     private external fun nativeCancelGenerate()
 

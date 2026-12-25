@@ -4,7 +4,10 @@ import hashlib
 from io import BytesIO
 from itertools import permutations
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import cpp_study as study
@@ -211,3 +214,129 @@ class StudyTest(unittest.TestCase):
                 z.writestr("lib/arm64-v8a/" + name, name.encode())
             z.writestr("lib/x86_64/libggml-cpu.so", b"other ABI")
         self.assertEqual(study.native_hashes(apk), {n: hashlib.sha256(n.encode()).hexdigest() for n in names})
+
+
+LIVE = ("base", "production")
+
+
+def production(test="speed", block=1):
+    row = trial("production", test, block)
+    del row["history"]
+    return row
+
+
+class ProductionTest(unittest.TestCase):
+    def test_only_base_can_be_paired_with_production_and_only_base_has_diagnostics(self):
+        self.assertTrue(study.valid_design(LIVE, 2))
+        self.assertFalse(study.valid_design(["base", "production", "memory", "kv"], 2))
+        self.assertNotIn("production", study.VARIANTS)
+        for rows in ([trial("base"), trial("production")], [trial("base"), production(block=2)]):
+            with self.assertRaises(ValueError):
+                study.summarize(rows, LIVE, 1, "speed")
+        for update in (dict(repack=""), dict(repack="CPU_REPACK_4x8")):
+            row = production()
+            row["load"].update(update)
+            with self.assertRaises(ValueError):
+                study.parse_trial(output(row), "production", "speed", 0, 2048)
+        rows = [trial("base"), production(), production(block=2), trial("base", block=2)]
+        rows[-1]["history"][0]["decoded"] -= 1
+        self.assertEqual(study.summarize(rows, LIVE, 2, "speed"), {"status": "parity_failed"})
+        rows[-1]["history"][0]["buffers"] = 1
+        with self.assertRaises(ValueError):
+            study.summarize(rows, LIVE, 2, "speed")
+
+    def test_lifecycle_compares_placement_and_full_output_after_cancellation(self):
+        rows = [trial("base", "lifecycle"), production("lifecycle")]
+        self.assertEqual(study.summarize(rows, LIVE, 1, "lifecycle"), {"status": "matched"})
+        for stage, changes in (("load", dict(engine="different")), ("load", dict(layers=8)),
+                               ("load", dict(context=4096)), ("load", dict(model="other.gguf")),
+                               ("turn", dict(content_sha256="f" * 64)), ("turn", dict(reasoning_sha256="f" * 64)),
+                               ("turn", dict(used=201)), ("turn", dict(events_sha256="f" * 64)),
+                               ("turn", dict(stop=1, tokens=2, reply_ms=112))):
+            rows[-1] = production("lifecycle")
+            record = rows[-1]["load"] if stage == "load" else rows[-1]["turns"][3]
+            record.update(changes)
+            self.assertEqual(study.summarize(rows, LIVE, 1, "lifecycle"), {"status": "parity_failed"})
+        rows[-1] = production("lifecycle")
+        rows[-1]["end"]["thermal"] = 2
+        self.assertEqual(study.summarize(rows, LIVE, 1, "lifecycle"), {"status": "thermal_change"})
+
+    @patch("cpp_study.time.sleep")
+    @patch("cpp_study.subprocess.check_output")
+    def test_live_cli_alternates_packages_and_verifies_both_apks_and_models_before_and_after(self, shell, _sleep):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            model, base, prod = root / MODEL, root / "study.apk", root / "production.apk"
+            model.write_bytes(b"model")
+            for apk in (base, prod):
+                with ZipFile(apk, "w") as z:
+                    z.writestr("lib/arm64-v8a/libllama_runner.so", apk.name.encode())
+            checks = ["package:/data/app/a.apk", study.digest(base), study.digest(model),
+                      "package:/data/app/b.apk", study.digest(prod), study.digest(model)]
+            responses = [*checks, "Pixel 9", "17"]
+            rows = [trial("base"), production(), production(block=2), trial("base", block=2)]
+            for pid, (row, load_ms) in enumerate(zip(rows, (100, 80, 400, 200)), 123):
+                row["load"]["load_ms"] = load_ms
+                logs = "\n".join("stage=HISTORY cached={cached} reused={reused} decoded={decoded} buffers={buffers}".format(**h)
+                                 for h in row.get("history", []))
+                responses.extend(["Thermal Status: 0", "temperature: 310",
+                                  output(row).replace('"pid": 123', f'"pid": {pid}'), logs])
+            shell.side_effect = [*responses, *checks]
+            args = ["--serial", "test", "--apk", str(base), "--model", str(model),
+                    "--production-apk", str(prod), "--blocks", "2", "--output"]
+            dest = root / "paired.json"
+            with patch("builtins.print"):
+                self.assertEqual(study.main([*args, str(dest)]), 0)
+            result = json.loads(dest.read_text())
+            self.assertEqual(result["samples"], rows)
+            self.assertEqual(result["variants"], list(LIVE))
+            self.assertEqual(result["apk_sha256"], study.digest(base))
+            self.assertEqual(result["native_sha256"], study.native_hashes(base))
+            self.assertEqual(result["production_apk_sha256"], study.digest(prod))
+            self.assertEqual(result["production_native_sha256"], study.native_hashes(prod))
+            self.assertAlmostEqual(result["metrics"]["load_ms"]["production"]["paired_percent"], 40)
+            commands = [call.args[0][-1] for call in shell.call_args_list]
+            launches = [cmd for cmd in commands if cmd.startswith("am instrument")]
+            self.assertEqual(len(launches), 4)
+            for command, variant in zip(launches, ("base", "production", "production", "base")):
+                package = study.PACKAGE if variant == "base" else study.PRODUCTION_PACKAGE
+                self.assertIn(f"-e variant {variant} ", command)
+                self.assertTrue(command.endswith(f"{package}/com.debanshu777.caraml.benchmark.CppStudy"))
+            self.assertEqual(commands[:6], commands[-6:])
+            for package in (study.PACKAGE, study.PRODUCTION_PACKAGE):
+                self.assertEqual(commands.count(f"run-as {package} sha256sum files/benchmarks/{MODEL}"), 2)
+            for name in ("a", "b"):
+                self.assertEqual(commands.count(f"sha256sum /data/app/{name}.apk"), 2)
+
+            for index in (1, 2, 4, 5):
+                changed = checks.copy()
+                changed[index] = "0" * 64
+                shell.side_effect = [*responses, *changed]
+                dest = root / f"changed-{index}.json"
+                with patch("builtins.print"), self.assertRaises(ValueError):
+                    study.main([*args, str(dest)])
+                self.assertEqual(json.loads(dest.read_text())["status"], "incomplete")
+
+
+class ArchivedPixelTest(unittest.TestCase):
+    def test_pixel_reports_reproduce_from_fresh_process_records(self):
+        results = Path(__file__).with_name("results")
+        for name in ("screen", "packing", "context", "vulkan", "lifecycle", "qwen-lifecycle",
+                     "final", "final-lifecycle", "final-qwen", "final-vulkan"):
+            with self.subTest(study=name):
+                data = json.loads((results / f"pixel9-cpp-{name}-2026-12-26.json").read_text())
+                self.assertEqual(data["status"], "matched")
+                self.assertNotIn("failure", data)
+                self.assertEqual((data["threads"], data["batch"], data["microbatch"], data["temperature"]),
+                                 (4, 256, 64, 0))
+                for row in data["samples"]:
+                    study.validate_trial(row, row["variant"], data["test"], data["gpu_requested"],
+                                         data["ctx"], data["model"])
+                summary = study.summarize(data["samples"], data["variants"], data["blocks"], data["test"])
+                self.assertEqual(summary["status"], data["status"])
+                self.assertEqual(summary.get("metrics"), data.get("metrics"))
+                if name.startswith("final"):
+                    self.assertEqual(data["variants"], ["base", "production"])
+                    self.assertNotEqual(data["apk_sha256"], data["production_apk_sha256"])
+                    self.assertNotEqual(data["native_sha256"]["libllama_runner.so"],
+                                        data["production_native_sha256"]["libllama_runner.so"])

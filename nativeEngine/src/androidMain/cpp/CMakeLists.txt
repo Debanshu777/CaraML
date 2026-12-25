@@ -168,9 +168,6 @@ find_library(android-lib android)
 
 if(CARAML_ENABLE_LLAMA)
     add_library(llama_runner SHARED ${LLAMA_RUNNER_CORE_SOURCES} ${LLAMA_RUNNER_JNI_SOURCE})
-    if(CARAML_LLAMA_BENCHMARK)
-        target_compile_definitions(llama_runner PRIVATE CARAML_LLAMA_BENCHMARK=1)
-    endif()
     target_include_directories(llama_runner PRIVATE
         ${LLAMA_RUNNER_INCLUDE_DIRS}
         "${CMAKE_CURRENT_LIST_DIR}/../../commonCpp"

@@ -165,7 +165,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- The [Android C++ comparison](benchmarks/android/cpp-study/README.md) measures model loading, memory and streaming on the same Pixel with output checks for every turn.
+- On a Pixel 9, [Android CPU chat](docs/benchmarks.md#android-c-runner-comparison) used 168 MiB less peak process memory with the default LFM2.5 model and a 2,048-token context. Median reply time stayed near 1.11 seconds in this test.
 
 - [Pixel 9 model comparison](docs/benchmarks.md#small-chat-models-on-pixel-9) shows download size, response time, memory and example answers for small chat models.
 - [Mobile setup](docs/getting-started.md#android-and-ios-onboarding-setup) defaults to LFM2.5 350M QAD. Dictation and read-aloud are separate opt-ins. See the [Pixel 9 setup and upgrade checks](docs/benchmarks.md#pixel-9-onboarding-checks-on-25-december-2026).

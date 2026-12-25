@@ -1,4 +1,4 @@
-"""Measure the isolated C++ study APK in balanced blocks. Requires a dedicated, USB-connected arm64 device."""
+"""Measure balanced C++ study blocks or pair two installed APKs on a dedicated arm64 device."""
 import argparse
 import hashlib
 import json
@@ -12,7 +12,8 @@ import time
 from zipfile import ZipFile
 
 PACKAGE = "com.debanshu777.caraml.cppstudy"
-RUNNER = PACKAGE + "/com.debanshu777.caraml.benchmark.CppStudy"
+PRODUCTION_PACKAGE = PACKAGE + "prod"
+RUNNER_CLASS = "com.debanshu777.caraml.benchmark.CppStudy"
 REPACK_VARIANTS = ("repack", "optimized")
 REPACK_KERNELS = ("KLEIDIAI_4x8", "KLEIDIAI_4x4", "CPU_REPACK_4x8", "CPU_REPACK_4x4")
 VARIANTS = ("base", "weights", "kv", "buffers", "jni", "memory", "all", *REPACK_VARIANTS)
@@ -23,6 +24,7 @@ LIMITS = {
     "lifecycle": (("long", 32), ("followup", 32), ("cancel", 4), ("recovery", 24), ("reload", 16)),
 }
 CONTEXTS = (2048, 4096, 8192)
+PRODUCTION = "production"
 
 
 def digest(path):
@@ -46,7 +48,8 @@ def order(variants, block):
 def valid_design(variants, blocks):
     return (type(blocks) is int and 1 <= blocks <= 30 and len(variants) >= 2
             and variants[0] == "base" and len(variants) % 2 == 0
-            and all(v in VARIANTS for v in variants) and len(set(variants)) == len(variants))
+            and (tuple(variants) == ("base", PRODUCTION) or all(v in VARIANTS for v in variants))
+            and len(set(variants)) == len(variants))
 
 
 def number(record, key, *, integer=False, minimum=0):
@@ -66,14 +69,15 @@ def validate_trial(row, variant, test, gpu=None, ctx=None, model=None):
         raise ValueError("Missing successful instrumentation records")
     layers = number(load, "layers", integer=True)
     context = number(load, "context", integer=True)
-    if (variant not in VARIANTS or row.get("variant") != variant or load.get("variant") != variant
+    if (variant not in (*VARIANTS, PRODUCTION) or row.get("variant") != variant or load.get("variant") != variant
             or context not in CONTEXTS or (ctx is not None and context != ctx)
             or (gpu is not None and (gpu not in (0, 99) or (layers > 0) != (gpu == 99)))
             or any(not isinstance(load.get(k), str) or not load[k].strip() for k in ("model", "engine"))
             or (model is not None and load["model"] != model)):
         raise ValueError("Placement or configuration changed")
     kernel = load.get("repack", "")
-    if kernel != "" and (variant not in REPACK_VARIANTS or kernel not in REPACK_KERNELS):
+    if ((variant == PRODUCTION and "repack" in load)
+            or (kernel != "" and (variant not in REPACK_VARIANTS or kernel not in REPACK_KERNELS))):
         raise ValueError("Unexpected repack kernel")
     if (variant in REPACK_VARIANTS and test == "speed" and layers == 0
             and load["model"].lower().startswith("lfm") and not kernel):
@@ -139,6 +143,10 @@ def parse_history(logs):
 
 
 def validate_history(row):
+    if row["variant"] == PRODUCTION:
+        if "history" in row:
+            raise ValueError("Unexpected production history counters")
+        return
     history = row.get("history")
     if not isinstance(history, list) or len(history) != len(row["turns"]):
         raise ValueError("Expected one history record per turn")
@@ -169,9 +177,12 @@ def summarize(samples, variants, blocks, test):
         raise ValueError("Inconsistent repack availability")
     def identity(r):
         return (r["load"]["layers"], r["load"]["engine"], r["load"]["model"], r["load"]["context"],
-                tuple(tuple(turn[key] for key in IDENTITY) for turn in r["turns"]),
-                tuple((h["cached"], h["reused"], h["decoded"]) for h in r["history"]))
-    if len({identity(r) for r in samples}) != 1:
+                tuple(tuple(turn[key] for key in IDENTITY) for turn in r["turns"]))
+    # The production binary omits study diagnostics. Still require every
+    # instrumented turn, including repeated baseline runs, to agree on reuse.
+    histories = {tuple((h["cached"], h["reused"], h["decoded"]) for h in r["history"])
+                 for r in samples if "history" in r}
+    if len({identity(r) for r in samples}) != 1 or len(histories) != 1:
         return {"status": "parity_failed"}
     if any(e["thermal"] != 0 for r in samples for e in [r["load"], *r["turns"], r["end"]]):
         return {"status": "thermal_change"}
@@ -203,42 +214,59 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
     parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--apk", required=True, type=Path)
+    parser.add_argument("--apk", required=True, type=Path, help="Reference study APK from 68a2afe8")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--variants", nargs="+", choices=VARIANTS,
-                        default=["base", "weights", "kv", "buffers", "jni", "all"])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--variants", nargs="+", choices=VARIANTS,
+                      default=["base", "weights", "kv", "buffers", "jni", "all"])
+    mode.add_argument("--production-apk", type=Path, help="Pair base on --apk with production on the separate cppstudyprod package")
     parser.add_argument("--blocks", type=int, default=6)
     parser.add_argument("--gpu", choices=(0, 99), type=int, default=0)
     parser.add_argument("--ctx", choices=CONTEXTS, type=int, default=2048)
     parser.add_argument("--test", choices=tuple(LIMITS), default="speed")
     args = parser.parse_args(argv)
-    variants = args.variants
+    variants = ["base", PRODUCTION] if args.production_apk else args.variants
     if (args.output.exists() or not valid_design(variants, args.blocks) or not args.model.is_file()
             or args.model.suffix != ".gguf" or not args.apk.is_file()):
         parser.error("Use a fresh output, local APK and GGUF, 1–30 blocks, and an even number of distinct variants starting with base")
+    if args.production_apk and not args.production_apk.is_file():
+        parser.error("Missing production APK")
 
     def shell(*words):
         return subprocess.check_output(["adb", "-s", args.serial, "shell", shlex.join(words)],
                                        timeout=240, text=True).strip()
 
-    def check_installed():
-        remote = shell("pm", "path", "--user", "0", PACKAGE)
-        if not remote.startswith("package:/") or shell("sha256sum", remote[8:]).split()[0] != apk_hash:
-            raise ValueError("Installed study APK does not match")
-        if shell("run-as", PACKAGE, "sha256sum", "files/benchmarks/" + args.model.name).split()[0] != model_hash:
-            raise ValueError("Installed model does not match")
+    apks = {PACKAGE: args.apk}
+    if args.production_apk:
+        apks[PRODUCTION_PACKAGE] = args.production_apk
+    apk_hashes = {package: digest(path) for package, path in apks.items()}
+    if len(set(apk_hashes.values())) != len(apks):
+        parser.error("The study and production APKs must be distinct")
+    model_hash = digest(args.model)
 
-    apk_hash, model_hash = digest(args.apk), digest(args.model)
+    def check_installed():
+        for package, expected in apk_hashes.items():
+            remote = shell("pm", "path", "--user", "0", package)
+            if not remote.startswith("package:/") or shell("sha256sum", remote[8:]).split()[:1] != [expected]:
+                raise ValueError(f"Installed APK does not match {package}")
+            if shell("run-as", package, "sha256sum", "files/benchmarks/" + args.model.name).split()[:1] != [model_hash]:
+                raise ValueError(f"Installed model does not match {package}")
+
     check_installed()
-    libraries = native_hashes(args.apk)
-    if "libllama_runner.so" not in libraries:
+    libraries = {package: native_hashes(path) for package, path in apks.items()}
+    if any("libllama_runner.so" not in hashes for hashes in libraries.values()):
         parser.error("Missing arm64 runner")
     samples = []
     result = {"device": shell("getprop", "ro.product.model"), "android": shell("getprop", "ro.build.version.release"),
-              "model": args.model.name, "model_sha256": model_hash, "apk_sha256": apk_hash, "native_sha256": libraries,
+              "model": args.model.name, "model_sha256": model_hash,
+              "apk_sha256": apk_hashes[PACKAGE], "native_sha256": libraries[PACKAGE],
               "variants": variants, "blocks": args.blocks, "test": args.test, "gpu_requested": args.gpu,
               "ctx": args.ctx, "threads": 4, "batch": 256, "microbatch": 64, "temperature": 0,
               "status": "incomplete", "samples": samples}
+    if args.production_apk:
+        result.update(production_apk_sha256=apk_hashes[PRODUCTION_PACKAGE],
+                      production_native_sha256=libraries[PRODUCTION_PACKAGE])
+    seen_pids = set()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     def save():
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
@@ -256,13 +284,18 @@ def main(argv):
             print(block + 1, variant, flush=True)
             output = ""
             try:
+                package = PRODUCTION_PACKAGE if variant == PRODUCTION else PACKAGE
                 output = shell("am", "instrument", "-w", "--user", "0", "-e", "model", args.model.name,
                                "-e", "variant", variant, "-e", "gpu", str(args.gpu), "-e", "ctx", str(args.ctx),
-                               "-e", "test", args.test, RUNNER)
+                               "-e", "test", args.test, f"{package}/{RUNNER_CLASS}")
                 row = parse_trial(output, variant, args.test, args.gpu, args.ctx, args.model.name)
                 pid = row["load"].pop("pid")
-                logs = shell("logcat", "-d", "--pid", str(pid), "-s", "LlamaRunner:I")
-                row["history"] = parse_history(logs)
+                if pid in seen_pids:
+                    raise ValueError("Paired trial process was reused")
+                seen_pids.add(pid)
+                history = parse_history(shell("logcat", "-d", "--pid", str(pid), "-s", "LlamaRunner:I"))
+                if variant != PRODUCTION or history:
+                    row["history"] = history
                 validate_history(row)
                 samples.append({"block": block + 1, **row})
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:

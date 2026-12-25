@@ -6,7 +6,24 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 ## Android C++ runner comparison
 
-Use the [isolated Android runner](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/README.md) for per-change comparisons. It measures load, time to first token, decode speed, complete reply latency, follow-up and whole-process memory. It uses a fixed configuration and a separate foreground instrumentation package. The earlier model survey below used a different workload and configuration.
+**Pixel 9, Android 17, 26 December 2026.** With LFM2.5 350M QAD Q4_0, the final build used **168 MiB less peak process memory** on CPU. All six pairs saved memory and produced matching token streams. Overall reply time was effectively unchanged.
+
+| Median of six fresh processes per path | Original C++ | Final C++ |
+| --- | ---: | ---: |
+| Peak process PSS during the timed reply | 640.9 MiB | 472.7 MiB |
+| Process RSS high-water mark | 736.5 MiB | 568.6 MiB |
+| Model and context load | 202.2 ms | 202.6 ms |
+| First token | 116.1 ms | 114.1 ms |
+| Decode throughput | 94.8 tok/s | 95.4 tok/s |
+| Last token to completion | 2.71 ms | 0.15 ms |
+| Complete 96-token reply | 1,113.6 ms | 1,114.8 ms |
+| Follow-up reply | 356.3 ms | 338.4 ms |
+
+The [paired records](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-cpp-final-2026-12-26.json) alternate the original and production paths. Both use four CPU threads, a 2,048-token context, a 256-token batch, a 64-token microbatch and greedy sampling. Each foreground process loads the model and performs a 32-token warmup before the timed prompt. The file cache may be warm. Timing excludes UI launch and download. The model survey below uses a different workload.
+
+The Android loader releases complete file pages after copying weights, and the CPU attention cache allocates physical pages as needed. A separate [8,192-token capacity test](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-cpp-context-2026-12-26.json) isolated those two changes with a short prompt. Median peak PSS fell from 707.6 to 461.2 MiB. The saving depends on unused cache capacity. With [17 layers on Vulkan](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-cpp-vulkan-2026-12-26.json), the same changes left median PSS near 712 MiB on both paths. The [two final Vulkan pairs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-cpp-final-vulkan-2026-12-26.json) showed 707.8 MiB for the original and 716.6 MiB for production. This small sample shows no GPU memory benefit. PSS accounts for shared pages proportionally and does not capture all GPU allocations or system-wide file cache.
+
+The [full study and reproduction steps](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/README.md) include cancellation, reload, two model families, cache reuse and the rejected JNI and Q4 packing trials. These are measurements on one device. No generation speedup is established.
 
 ## Small chat models on Pixel 9
 

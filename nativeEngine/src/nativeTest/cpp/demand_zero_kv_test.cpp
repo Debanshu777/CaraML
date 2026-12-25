@@ -1,6 +1,6 @@
 // Run with :nativeEngine:testLlamaRunnerNativeDesktop on macOS or Linux.
 // Only this translation unit intercepts the patched backend's allocation and
-// release. The double-failure case intentionally logs two allocation errors.
+// release. The double-failure case intentionally logs an allocation error.
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
@@ -20,7 +20,7 @@
 #endif
 
 namespace {
-enum class Fault { none, mapping, both, metadata };
+enum class Fault { none, mapping, both, metadata, heap_metadata };
 Fault fault;
 void * owned;
 size_t owned_size;
@@ -31,7 +31,7 @@ void * test_map(void * addr, size_t size, int prot, int flags, int fd, off_t off
     ++attempts;
     assert(addr == nullptr && size > 0 && fd == -1 && offset == 0);
     assert(prot == (PROT_READ | PROT_WRITE) && flags == (MAP_PRIVATE | MAP_ANONYMOUS));
-    if (fault == Fault::mapping || fault == Fault::both) return MAP_FAILED;
+    if (fault == Fault::mapping || fault == Fault::both || fault == Fault::heap_metadata) return MAP_FAILED;
     assert(!owned);
     owned = mmap(addr, size, prot, flags, fd, offset);
     assert(owned != MAP_FAILED);
@@ -57,6 +57,7 @@ void * test_alloc(size_t size) {
     owned = ggml_aligned_malloc(size);
     assert(owned);
     owned_size = size;
+    throw_next_new = fault == Fault::heap_metadata;
     // A fresh heap allocation might already read as zero. Poison it to make
     // the explicit fallback clear observable, including every padding byte.
     return std::memset(owned, 0xa5, size);
@@ -70,7 +71,7 @@ void test_free(void * addr, size_t size) {
 }
 } // namespace
 
-// Trigger only the descriptor allocation immediately after test_map returns.
+// Trigger only the descriptor allocation immediately after a successful mapping or fallback.
 void * operator new(std::size_t size) {
     if (throw_next_new) {
         throw_next_new = false;
@@ -117,12 +118,13 @@ static void check_allocation(Fault mode) {
     ggml_backend_buffer_t buffer = nullptr;
     try {
         buffer = ggml_backend_alloc_zeroed_cpu_tensors(ctx);
-        assert(mode != Fault::metadata);
+        assert(mode != Fault::metadata && mode != Fault::heap_metadata);
     } catch (const std::bad_alloc &) {
-        assert(mode == Fault::metadata && maps == 1 && unmaps == 1);
+        assert((mode == Fault::metadata && maps == 1 && unmaps == 1) ||
+               (mode == Fault::heap_metadata && allocations == 1 && frees == 1));
     }
     assert(attempts == 1 && cpu->iface.alloc_buffer == allocator);
-    if (mode == Fault::both || mode == Fault::metadata) {
+    if (mode == Fault::both || mode == Fault::metadata || mode == Fault::heap_metadata) {
         assert(!buffer && !k->data && !v->data && !owned);
     } else {
         assert(buffer && ggml_backend_buffer_get_type(buffer) == cpu);
@@ -146,6 +148,6 @@ static void check_allocation(Fault mode) {
 }
 
 int main() {
-    for (auto mode : {Fault::none, Fault::mapping, Fault::both, Fault::metadata}) check_allocation(mode);
+    for (auto mode : {Fault::none, Fault::mapping, Fault::both, Fault::metadata, Fault::heap_metadata}) check_allocation(mode);
     std::puts("PASS: CPU KV zeroing, padding, views, type identity, fallback and ownership");
 }

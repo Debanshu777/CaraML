@@ -115,7 +115,7 @@ macOS or Linux run does not verify the MSVC compatibility path.
 | `testCpuRepackEquivalence` | Compare 6,532 Q4_K/Q6_K repack cases with the pinned implementation; included in `verifyProject` |
 | `compileLlamaRunnerDesktop` | Build desktop shared libs via CMake |
 | `stageDesktopRuntime` | Install the selected profile’s JNI libraries and shared backends for desktop packaging |
-| `testLlamaRunnerNativeDesktop` | Run all four llama native regressions; included in `verifyProject` |
+| `testLlamaRunnerNativeDesktop` | Run llama hardening, history, streaming and memory checks plus the POSIX cache allocator fixture on macOS and Linux via `verifyProject` |
 | `verifyNativePreflightFixtures` | Strictly acquire/generate digest-addressed native fixtures under fixed HTTPS hosts and decoded-size caps |
 | `mergeLlamaRunnerStaticIosArm64` | Merge iOS arm64 `.a` files via `libtool -static` |
 | `mergeLlamaRunnerStaticIosSimulatorArm64` | Merge iOS simulator arm64 `.a` files |
@@ -146,8 +146,7 @@ libraries/patches/
     ├── 0006-vulkan-forward-host-build-tool.patch
     ├── 0007-cpu-repack-constant-interleave.patch
     ├── 0008-android-release-copied-weight-pages.patch
-    ├── 0009-android-demand-zero-cpu-kv.patch
-    └── 0010-android-specialize-q4-repack.patch
+    └── 0009-android-demand-zero-cpu-kv.patch
 ```
 
 `preparePatchedLlamaSource` recreates `nativeEngine/build/patched-native-sources/llama.cpp` from the pinned upstream tree, then applies each patch with `git apply`. Submodule worktrees stay immutable, so a submodule bump requires only checking that this task still succeeds.
@@ -170,7 +169,7 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
-- Added Android experiments for copied GGUF pages, demand-zero CPU KV memory and Q4_0 packing. See the [Pixel protocol](../benchmarks/android/cpp-study/README.md) and [native tests](../docs/development.md#verify-the-application).
+- Android releases whole mapped file pages after synchronous tensor copies and uses demand-zero CPU KV storage. The standard desktop native gate tests both on macOS and Linux. See the [Pixel protocol](../benchmarks/android/cpp-study/README.md) and [native tests](../docs/development.md#verify-the-application).
 
 - Chat and image builds use Android compile SDK 37. Speech is built separately by [plugin-speech](../plugin-speech/README.md) and the iOS app bridge.
 

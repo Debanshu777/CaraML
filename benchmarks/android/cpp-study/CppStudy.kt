@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.Debug
 import android.os.PowerManager
 import android.os.SystemClock.elapsedRealtimeNanos as now
-import android.system.Os
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.*
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -71,19 +70,9 @@ class CppStudy : Instrumentation() {
         var runner: LlamaRunner? = null
         var result = Activity.RESULT_CANCELED
         try {
-            check(targetContext.packageName == "com.debanshu777.caraml.cppstudy")
+            check(targetContext.packageName == "com.debanshu777.caraml.cppstudyprod")
             val variant = requireNotNull(args.getString("variant"))
-            require(variant in listOf("base", "weights", "kv", "buffers", "jni", "memory", "all", "repack", "optimized"))
-            fun flag(key: String, name: String) {
-                val on = variant == name || variant == "all" ||
-                    (variant in listOf("memory", "optimized") && name in listOf("weights", "kv"))
-                Os.setenv(key, if (on) "1" else "0", true)
-            }
-            flag("CARAML_RELEASE_WEIGHT_PAGES", "weights")
-            flag("CARAML_LAZY_KV", "kv")
-            flag("CARAML_REUSE_BUFFERS", "buffers")
-            Os.setenv("CARAML_Q4_REPACK", if (variant in listOf("repack", "optimized")) "1" else "0", true)
-            val fused = variant == "jni" || variant == "all"
+            require(variant == "production")
             val gpu = args.getString("gpu", "0").toInt().also { require(it == 0 || it == 99) }
             val ctx = args.getString("ctx", "2048").toInt().also { require(it in 2048..8192) }
             val test = args.getString("test", "speed")
@@ -115,7 +104,6 @@ class CppStudy : Instrumentation() {
             report("load", JSONObject().put("variant", variant).put("model", model.name).put("layers", actual)
                 .put("init_ms", (loadStart - initStart) / 1e6).put("load_ms", (loadEnd - loadStart) / 1e6)
                 .put("pss_kib", pss()).put("start_c", startTemp).put("thermal", power.currentThermalStatus)
-                .put("repack", Os.getenv("CARAML_Q4_REPACK_HIT"))
                 .put("context", ctx).put("pid", android.os.Process.myPid()).put("engine", engine.engineVersion()))
 
             suspend fun turn(label: String, prompt: String, limit: Int, fresh: Boolean, cancel: Boolean = false) {
@@ -143,7 +131,7 @@ class CppStudy : Instrumentation() {
                 }
                 check(engine.processUserPrompt(prompt, limit) == 0)
                 val ready = now()
-                val stream = if (fused) engine.generateFusedChunks() else engine.generateStructuredChunks()
+                val stream = engine.generateStructuredChunks()
                 stream.collect { chunk ->
                     if (chunk.isTokenEvent) {
                         last = now()

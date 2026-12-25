@@ -25,7 +25,7 @@ diff --git a/ggml/src/ggml-backend.cpp b/ggml/src/ggml-backend.cpp
  #include <unordered_map>
  #include <vector>
  
-@@ -2484,6 +2487,41 @@
+@@ -2484,6 +2487,48 @@
      return &ggml_backend_cpu_buffer_type;
  }
  
@@ -36,21 +36,28 @@ diff --git a/ggml/src/ggml-backend.cpp b/ggml/src/ggml-backend.cpp
 +static ggml_backend_buffer_t ggml_zeroed_cpu_alloc(ggml_backend_buffer_type_t, size_t size) {
 +    auto cpu = ggml_backend_cpu_buffer_type();
 +    void * data = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-+    if (data == MAP_FAILED) {
-+        auto buffer = ggml_backend_buft_alloc_buffer(cpu, size);
-+        if (buffer) {
-+            ggml_backend_buffer_clear(buffer, 0);
-+        }
-+        return buffer;
-+    }
 +    auto iface = ggml_backend_cpu_buffer_i;
-+    iface.free_buffer = [](ggml_backend_buffer_t buffer) {
-+        munmap(buffer->context, buffer->size);
-+    };
++    const bool mapped = data != MAP_FAILED;
++    if (mapped) {
++        iface.free_buffer = [](ggml_backend_buffer_t buffer) {
++            munmap(buffer->context, buffer->size);
++        };
++    } else {
++        // Preserve normal GGML heap alignment and the canonical deallocator.
++        data = ggml_aligned_malloc(size);
++        if (!data) {
++            return nullptr;
++        }
++        memset(data, 0, size);
++    }
 +    try {
 +        return ggml_backend_buffer_init(cpu, iface, data, size);
 +    } catch (...) {
-+        munmap(data, size);
++        if (mapped) {
++            munmap(data, size);
++        } else {
++            ggml_aligned_free(data, size);
++        }
 +        throw;
 +    }
 +}
@@ -70,29 +77,37 @@ diff --git a/ggml/src/ggml-backend.cpp b/ggml/src/ggml-backend.cpp
 diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
 --- a/src/llama-kv-cache.cpp
 +++ b/src/llama-kv-cache.cpp
-@@ -276,6 +276,15 @@
+@@ -276,11 +276,17 @@
      // allocate tensors and initialize the buffers to avoid NaNs in the padding
      for (auto & [buft, ctx] : ctx_map) {
          ggml_backend_buffer_t buf;
-+        bool initialized = false;
-+#ifdef __ANDROID__
-+        const char * on_demand = getenv("CARAML_LAZY_KV");
-+        if (!hparams.no_alloc && buft == ggml_backend_cpu_buffer_type() &&
-+                on_demand && std::strcmp(on_demand, "1") == 0) {
-+            buf = ggml_backend_alloc_zeroed_cpu_tensors(ctx.get());
-+            initialized = true;
-+        } else
-+#endif
++        bool zeroed = false;
          if (hparams.no_alloc) {
              buf = ggml_backend_buft_alloc_buffer(buft, /*size =*/ 0); // dummy buffer
              for (ggml_tensor * t = ggml_get_first_tensor(ctx.get()); t != nullptr; t = ggml_get_next_tensor(ctx.get(), t)) {
-@@ -290,6 +299,8 @@
+                 t->buffer = buf; // set dummy buffer for KV cache so that the backend scheduler won't try to allocate it
+             }
++#ifdef __ANDROID__
++        } else if (buft == ggml_backend_cpu_buffer_type()) {
++            buf = ggml_backend_alloc_zeroed_cpu_tensors(ctx.get());
++            zeroed = true;
++#endif
+         } else {
+             buf = ggml_backend_alloc_ctx_tensors_from_buft(ctx.get(), buft); // real buffer
+         }
+@@ -288,10 +294,13 @@
+             throw std::runtime_error("failed to allocate buffer for kv cache");
+         }
  
++        ggml_backend_buffer_ptr owner(buf);
          LLAMA_LOG_INFO("%s: %10s KV buffer size = %8.2f MiB\n", __func__, ggml_backend_buffer_name(buf), ggml_backend_buffer_get_size(buf)/1024.0/1024.0);
  
 -        ggml_backend_buffer_clear(buf, 0);
-+        if (!initialized) {
+-        ctxs_bufs.emplace_back(std::move(ctx), buf);
++        if (!zeroed) {
 +            ggml_backend_buffer_clear(buf, 0);
 +        }
-         ctxs_bufs.emplace_back(std::move(ctx), buf);
++        ctxs_bufs.emplace_back(std::move(ctx), std::move(owner));
      }
+ 
+     {
