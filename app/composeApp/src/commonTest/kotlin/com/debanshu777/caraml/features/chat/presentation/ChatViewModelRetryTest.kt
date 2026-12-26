@@ -38,6 +38,8 @@ import com.debanshu777.caraml.core.storage.localmodel.LocalModelRepository
 import com.debanshu777.caraml.core.storage.localmodel.ModelType
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
+import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.data.history.StoredMessage
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.usecase.GenerateResponseUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.GetAvailableModelsUseCase
@@ -147,6 +149,7 @@ class ChatViewModelRetryTest {
 
             // The prompt is reserved synchronously. Stop without requiring a native model.
             assertTrue(open(GenerationMode.Image).messages.isEmpty())
+            val imageId = viewModel.conversations.active.value.id
             viewModel.sendMessage("Image prompt")
             viewModel.cancelGeneration()
             if (runner.supportsVideoGeneration()) {
@@ -168,13 +171,48 @@ class ChatViewModelRetryTest {
             assertEquals("", inference.restoredExchanges.last())
             viewModel.openConversation(savedId)
             advanceUntilIdle()
-            assertEquals(listOf(2, 2), history.batchSizes)
+            assertEquals(4, history.messages(savedId).size)
+            assertEquals(GenerationMode.Image, history.thread(imageId)?.mode)
+            assertEquals("Image prompt", history.messages(imageId).first().text)
+            assertEquals("Stopped", history.messages(imageId).last().delivery)
             assertEquals("Text question", viewModel.transcript.value.first().text)
             viewModel.sendMessage("Reopened")
             viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 6 }
             assertTrue("Continue" in inference.restoredExchanges.last())
             assertTrue("Private" !in inference.restoredExchanges.last())
             assertEquals("Image prompt", open(GenerationMode.Image).messages.first().text)
+
+            viewModel.newConversation(temporary = true)
+            val privateImage = viewModel.conversations.active.value
+            assertEquals(GenerationMode.Image, privateImage.mode)
+            viewModel.sendMessage("Private image")
+            viewModel.cancelGeneration()
+            viewModel.openConversation(savedId, GenerationMode.Text)
+            advanceUntilIdle()
+            assertEquals(savedId, viewModel.conversations.active.value.id)
+            assertEquals(6, viewModel.transcript.value.size)
+            assertTrue(history.messages(privateImage.id).isEmpty())
+            assertEquals("Private image", open(GenerationMode.Image).messages.first().text)
+            assertEquals(privateImage, viewModel.conversations.active.value)
+
+            inventory.value = emptyList()
+            advanceUntilIdle()
+            assertIs<ChatUiState.NoModels>(viewModel.uiState.value)
+            val savedVideo = ChatThread("video-history", "Travel", 1, mode = GenerationMode.Video)
+            history.save(savedVideo, listOf(StoredMessage(savedVideo.id, 0, "q", "User", "Moving train")))
+            viewModel.openConversation(savedVideo.id, GenerationMode.Video)
+            advanceUntilIdle()
+            assertEquals(GenerationMode.Video, viewModel.generationMode.value)
+            assertEquals(savedVideo.id, viewModel.conversations.active.value.id)
+            assertEquals("Moving train", viewModel.transcript.value.single().text)
+            // The original single-argument entry point resolves mode from Room too.
+            viewModel.openConversation(imageId)
+            advanceUntilIdle()
+            assertEquals(GenerationMode.Image, viewModel.generationMode.value)
+            assertEquals("Image prompt", viewModel.transcript.value.first().text)
+            viewModel.setGenerationMode(GenerationMode.Text)
+            assertEquals(savedId, viewModel.conversations.active.value.id)
+            assertEquals("Reopened", viewModel.transcript.value[4].text)
         } finally {
             Dispatchers.resetMain()
         }
@@ -628,7 +666,7 @@ class ChatViewModelRetryTest {
     }
 
     @Test
-    fun postAssessmentCpuAlternativeWaitsForExplicitUserAcceptance() = runTest {
+    fun postAssessmentCpuAlternativeLoadsOnceAndNoticeIsBoundToItsAttempt() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         try {
@@ -672,16 +710,14 @@ class ChatViewModelRetryTest {
 
             advanceUntilIdle()
 
-            val action = assertIs<PendingLoadAction.AcceptSafeAlternative>(
-                assertIs<ChatUiState.LoadActionRequired>(viewModel.uiState.value).action,
-            )
-            assertEquals(cpuRequest, action.saferRequest)
-            assertEquals(emptyList(), inference.loadedAssessmentKeys)
-
-            viewModel.acceptSaferPlan()
+            val ready = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            val loadId = requireNotNull(ready.optimizedLoadId)
+            viewModel.dismissOptimizationNotice(loadId - 1)
             advanceUntilIdle()
-
-            assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            assertEquals(ready, viewModel.uiState.value)
+            viewModel.dismissOptimizationNotice(loadId)
+            advanceUntilIdle()
+            assertEquals(ready.copy(optimizedLoadId = null), viewModel.uiState.value)
             assertEquals(listOf("post-release-cpu"), inference.loadedAssessmentKeys)
             collection.cancel()
         } finally {
@@ -745,17 +781,8 @@ class ChatViewModelRetryTest {
             viewModel.retryCurrentModel()
             advanceUntilIdle()
 
-            val action = assertIs<ChatUiState.LoadActionRequired>(viewModel.uiState.value).action
-            val alternative = assertIs<PendingLoadAction.AcceptAlternative>(action)
-            assertEquals("fresh-gpu", alternative.original.assessmentKey)
-            assertEquals("fresh-cpu", alternative.saferRequest.assessmentKey)
-            assertEquals(2, resolver.calls)
-            assertEquals(listOf("restored", "fresh-gpu"), inference.loadedAssessmentKeys)
-
-            viewModel.acceptSaferPlan()
-            advanceUntilIdle()
-
-            assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            val ready = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            assertTrue(ready.optimizedLoadId != null)
             assertEquals(
                 listOf("restored", "fresh-gpu", "fresh-cpu"),
                 inference.loadedAssessmentKeys,

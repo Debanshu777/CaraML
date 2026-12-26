@@ -29,7 +29,6 @@ import com.debanshu777.caraml.features.chat.presentation.PendingLoadAction
 internal fun LoadActionRequiredScreen(
     action: PendingLoadAction,
     onConfirmLoad: (PendingLoadAction.ConfirmRisk) -> Unit,
-    onAcceptAlternative: (PendingLoadAction) -> Unit,
     onRetryLoad: (PendingLoadAction.RetryQuarantined) -> Unit,
     onCancelLoad: (PendingLoadAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -37,17 +36,11 @@ internal fun LoadActionRequiredScreen(
     val (title, detail) = when (action) {
         is PendingLoadAction.ConfirmRisk -> "Confirm model load" to
             "This configuration may put the device under heavy memory pressure."
-        is PendingLoadAction.AcceptAlternative -> "Safer configuration available" to
-            "A lower-resource configuration is available for this device."
-        is PendingLoadAction.AcceptSafeAlternative -> "Safer configuration available" to
-            "A lower-resource configuration is available for this device."
         is PendingLoadAction.RetryQuarantined -> "Previous load may have crashed" to
             "This exact configuration is paused. Retry it only if you accept the risk."
     }
     val compromises = when (action) {
         is PendingLoadAction.ConfirmRisk -> action.request.plan.compromises
-        is PendingLoadAction.AcceptAlternative -> action.saferPlan.compromises
-        is PendingLoadAction.AcceptSafeAlternative -> action.saferRequest.plan.compromises
         is PendingLoadAction.RetryQuarantined -> action.request.plan.compromises
     }
     Column(
@@ -75,8 +68,6 @@ internal fun LoadActionRequiredScreen(
                     onClick = {
                         when (action) {
                             is PendingLoadAction.ConfirmRisk -> onConfirmLoad(action)
-                            is PendingLoadAction.AcceptAlternative -> onAcceptAlternative(action)
-                            is PendingLoadAction.AcceptSafeAlternative -> onAcceptAlternative(action)
                             is PendingLoadAction.RetryQuarantined -> onRetryLoad(action)
                         }
                     },
@@ -85,8 +76,6 @@ internal fun LoadActionRequiredScreen(
                     Text(
                         when (action) {
                             is PendingLoadAction.ConfirmRisk -> "Continue"
-                            is PendingLoadAction.AcceptAlternative -> "Use safer plan"
-                            is PendingLoadAction.AcceptSafeAlternative -> "Use safer plan"
                             is PendingLoadAction.RetryQuarantined -> "Retry explicitly"
                         },
                     )

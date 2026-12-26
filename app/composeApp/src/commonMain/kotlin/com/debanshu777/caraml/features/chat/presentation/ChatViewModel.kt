@@ -23,7 +23,6 @@ import com.debanshu777.caraml.core.recommendation.LoadAdmission
 import com.debanshu777.caraml.core.recommendation.LoadAdmissionReason
 import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.core.recommendation.RiskAcknowledgement
-import com.debanshu777.caraml.core.recommendation.RunPlan
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
 import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
@@ -42,7 +41,6 @@ import com.debanshu777.caraml.features.chat.domain.usecase.TrackModelUsageUseCas
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.StopReason
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +94,7 @@ private sealed class InternalChatState {
     data class ReadyCore(
         val contextLimit: Int,
         val isGenerating: Boolean,
+        val optimizedLoadId: Long?,
     ) : InternalChatState()
 }
 
@@ -111,20 +110,6 @@ sealed interface PendingLoadAction {
 
     data class ConfirmRisk(
         val request: LoadRequest,
-        override val binding: PendingLoadBinding,
-    ) : PendingLoadAction
-    data class AcceptAlternative(
-        val original: LoadRequest,
-        val saferPlan: RunPlan,
-        override val binding: PendingLoadBinding,
-        val saferRequest: LoadRequest = original.copy(
-            plan = saferPlan,
-            riskAcknowledgement = null,
-            backendAlternative = null,
-        ),
-    ) : PendingLoadAction
-    data class AcceptSafeAlternative(
-        val saferRequest: LoadRequest,
         override val binding: PendingLoadBinding,
     ) : PendingLoadAction
     data class RetryQuarantined(
@@ -201,16 +186,13 @@ class ChatViewModel(
     private val _selectedModel = MutableStateFlow<LocalModelEntity?>(null)
 
     private val rememberedModels = mutableMapOf<GenerationMode, Long>()
-    private val inactiveTranscripts = mutableMapOf<GenerationMode, PersistentList<ChatMessage>>()
     private val _messages = MutableStateFlow(persistentListOf<ChatMessage>())
     private var restoreTextContext = false
     internal val transcript = _messages.asStateFlow()
-    internal val conversations = ConversationHistory(viewModelScope, modelLoadDispatcher, historyProvider) { rows ->
-        if (_generationMode.value == GenerationMode.Text) {
-            _messages.value = rows
-        } else {
-            inactiveTranscripts[GenerationMode.Text] = rows
-        }
+    internal val conversations = ConversationHistory(
+        viewModelScope, modelLoadDispatcher, historyProvider, generatedMediaStore,
+    ) { rows ->
+        _messages.value = rows
         // A resident runner may still hold the previous chat, including when the new chat is empty.
         restoreTextContext = true
     }
@@ -247,6 +229,7 @@ class ChatViewModel(
                 topModels = topImm,
                 generationMode = mode,
                 isGenerating = internal.isGenerating,
+                optimizedLoadId = internal.optimizedLoadId,
             )
         }
     }.stateIn(
@@ -421,8 +404,7 @@ class ChatViewModel(
         generationJob?.cancel()
         _streamingState.value = StreamingState()
         _internal.value = InternalChatState.ModelLoading
-        inactiveTranscripts[_generationMode.value] = _messages.value
-        _messages.value = inactiveTranscripts.remove(mode) ?: persistentListOf()
+        conversations.switchMode(mode, _messages.value)
         _generationMode.value = mode
 
         if (mode == GenerationMode.Video && !diffusionRepository.supportsVideoGeneration()) {
@@ -540,9 +522,16 @@ class ChatViewModel(
                 // Wait for the previous job to fully complete (including any in-progress JNI call)
                 // before we start new native operations. Without this, a cancelled job that is still
                 // inside a blocking JNI call races with our unloadModel() → double-free crash.
+                var optimizedLoadId: Long? = null
                 val result = tracePerformanceOperation("modelLoad") {
                     tracePerformanceStage("load.previousAttemptWait") { awaitPreviousModelLoad(previousJob) }
-                    load(attempt)
+                    val initial = load(attempt)
+                    val fallback = (initial as? ModelLoadResult.AdmissionRequired)?.admission?.fallbackFor(model)
+                    if (fallback == null) initial else {
+                        // Stay in the same cancellable attempt. Never chase a chain of alternatives.
+                        optimizedLoadId = attempt.generation
+                        loadExactModelForAttempt(attempt, mode, fallback)
+                    }
                 }
                 withContext(Dispatchers.Main.immediate) {
                     withCurrentModelLoad(attempt) {
@@ -553,6 +542,7 @@ class ChatViewModel(
                                 }
                                 _internal.value = InternalChatState.ReadyCore(
                                     contextLimit = result.contextSize,
+                                    optimizedLoadId = optimizedLoadId,
                                     isGenerating = false,
                                 )
                             }
@@ -776,9 +766,6 @@ class ChatViewModel(
 
     private fun PendingLoadAction.requestsMatch(model: LocalModelEntity): Boolean = when (this) {
         is PendingLoadAction.ConfirmRisk -> request.model == model
-        is PendingLoadAction.AcceptAlternative ->
-            original.model == model && saferRequest.model == model
-        is PendingLoadAction.AcceptSafeAlternative -> saferRequest.model == model
         is PendingLoadAction.RetryQuarantined -> request.model == model
     }
 
@@ -809,21 +796,10 @@ class ChatViewModel(
                 pendingLoadActionGate.open()
                 _internal.value = InternalChatState.LoadActionRequired(action)
             }
-            is LoadAdmission.AlternativeAvailable -> {
-                pendingLoadActionGate.open()
-                _internal.value = InternalChatState.LoadActionRequired(
-                    PendingLoadAction.AcceptAlternative(
-                        admission.original,
-                        admission.saferPlan,
-                        binding,
-                        admission.saferRequest,
-                    ),
-                )
-            }
-            is LoadAdmission.SafeAlternativeAvailable -> {
-                pendingLoadActionGate.open()
-                _internal.value = InternalChatState.LoadActionRequired(
-                    PendingLoadAction.AcceptSafeAlternative(admission.saferRequest, binding),
+            // The one automatic attempt was exhausted or the proposed request did not match.
+            is LoadAdmission.AlternativeAvailable, is LoadAdmission.SafeAlternativeAvailable -> {
+                _internal.value = InternalChatState.ModelError(
+                    "Couldn’t find stable settings for this model. Try a smaller model.",
                 )
             }
             is LoadAdmission.TemporarilyUnavailable -> {
@@ -861,19 +837,8 @@ class ChatViewModel(
         )
     }
 
-    fun acceptSaferPlan() {
-        val action = currentPendingLoadAction() ?: return
-        acceptSaferPlan(action)
-    }
-
-    fun acceptSaferPlan(action: PendingLoadAction) {
-        val request = when (action) {
-            is PendingLoadAction.AcceptAlternative -> action.saferRequest
-            is PendingLoadAction.AcceptSafeAlternative -> action.saferRequest
-            else -> return
-        }
-        if (!tryConsumePendingLoadAction(action)) return
-        resumeExactLoad(request.copy(riskAcknowledgement = null, backendAlternative = null))
+    fun dismissOptimizationNotice(loadId: Long) {
+        updateReadyCore { if (it.optimizedLoadId == loadId) it.copy(optimizedLoadId = null) else it }
     }
 
     fun retryPendingLoad() {
@@ -934,15 +899,23 @@ class ChatViewModel(
         }
     }
 
-    private fun canChangeChat() = _generationMode.value == GenerationMode.Text &&
+    private fun canChangeChat() =
         !conversations.busy.value && (_internal.value as? InternalChatState.ReadyCore)?.isGenerating != true
 
-    internal fun newConversation(temporary: Boolean) {
+    fun newConversation(temporary: Boolean) {
         if (canChangeChat()) conversations.new(temporary)
     }
 
-    internal fun openConversation(id: String) {
-        if (canChangeChat() && id != conversations.active.value.id) conversations.open(id)
+    fun openConversation(id: String, mode: GenerationMode) {
+        if (!canChangeChat()) return
+        changeGenerationMode(mode)
+        openConversation(id)
+    }
+
+    fun openConversation(id: String) {
+        if (canChangeChat() && id != conversations.active.value.id) {
+            conversations.open(id, ::setGenerationMode)
+        }
     }
 
     internal fun deleteConversation(id: String) {
@@ -954,12 +927,13 @@ class ChatViewModel(
     }
 
     fun sendMessage(text: String) {
-        if (_generationMode.value == GenerationMode.Text && conversations.busy.value) return
+        if (conversations.busy.value) return
         val content = text.trim()
         if (content.isEmpty()) return
         val core = _internal.value
         if (core !is InternalChatState.ReadyCore || core.isGenerating) return
         if (!_internal.compareAndSet(core, core.copy(isGenerating = true))) return
+        conversations.submitted()
 
         when (val mode = _generationMode.value) {
             GenerationMode.Text -> sendTextMessage(content)
@@ -968,7 +942,6 @@ class ChatViewModel(
     }
 
     private fun sendTextMessage(content: String) {
-        conversations.submitted()
         val userMessage = ChatMessage(role = MessageRole.User, text = content)
         val assistantMessage = ChatMessage(role = MessageRole.Assistant, text = "")
 
@@ -1080,7 +1053,7 @@ class ChatViewModel(
         if (last.id != id || last.delivery != null || last.role != MessageRole.Assistant) return false
         val completed = messages.set(messages.lastIndex, transform(last))
         if (!_messages.compareAndSet(messages, completed)) return false
-        if (_generationMode.value == GenerationMode.Text) conversations.record(completed)
+        conversations.record(completed)
         return true
     }
 

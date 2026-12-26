@@ -55,6 +55,7 @@ import com.debanshu777.caraml.core.ui.components.BrandButton
 import com.debanshu777.caraml.core.ui.components.BrandButtonStyle
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.domain.GenerationMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,12 +66,13 @@ internal fun ConversationLibrarySheet(
     query: String,
     onQuery: (String) -> Unit,
     onNew: (Boolean) -> Unit,
-    onOpen: (String) -> Unit,
+    onOpen: (ChatThread) -> Unit,
     onRename: (String, String) -> Unit,
     onTags: (String, String) -> Unit,
     onPin: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
+    canSwitch: Boolean = true,
 ) {
     var editing by remember { mutableStateOf<ChatThread?>(null) }
     var deleting by remember { mutableStateOf<ChatThread?>(null) }
@@ -116,18 +118,21 @@ internal fun ConversationLibrarySheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            BrandButton(onClick = { onNew(false) }) { Text("New chat") }
-                            BrandButton(onClick = { onNew(true) }, style = BrandButtonStyle.Secondary) {
-                                Text("Temporary chat")
+                            BrandButton(onClick = { onNew(false) }, enabled = canSwitch) { Text("New chat") }
+                            BrandButton(onClick = { onNew(true) }, enabled = canSwitch, style = BrandButtonStyle.Secondary) {
+                                Text("Incognito chat")
                             }
                         }
                     }
                 }
-                if (temporary || query.isBlank()) {
+                if (!canSwitch || temporary || query.isBlank()) {
                     item {
                         Text(
-                            if (temporary) "Your current chat is temporary. Switching chats will discard it."
-                            else "Chats save automatically on this device. Temporary chats stay out of history.",
+                            when {
+                                !canSwitch -> "Wait for the current task to finish before switching chats."
+                                temporary -> "Incognito is on. Replacing this conversation discards it."
+                                else -> "Search chats, images and videos saved on this device."
+                            },
                             style = AppTheme.typography.bodySmall,
                             color = AppTheme.colors.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp),
@@ -147,7 +152,8 @@ internal fun ConversationLibrarySheet(
                     ConversationRow(
                         thread = thread,
                         active = !temporary && thread.id == activeId,
-                        onOpen = { onOpen(thread.id) },
+                        canSwitch = canSwitch,
+                        onOpen = { onOpen(thread) },
                         onPin = { onPin(thread.id, !thread.pinned) },
                         onEdit = { editing = thread },
                         onDelete = { deleting = thread },
@@ -185,12 +191,18 @@ internal fun ConversationLibrarySheet(
 private fun ConversationRow(
     thread: ChatThread,
     active: Boolean,
+    canSwitch: Boolean,
     onOpen: () -> Unit,
     onPin: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val detail = buildList {
+        when (thread.mode) {
+            GenerationMode.Text -> Unit
+            GenerationMode.Image -> add("Images")
+            GenerationMode.Video -> add("Videos")
+        }
         if (active) add("Current")
         if (thread.pinned) add("Pinned")
         if (thread.parentId != null) add("Branch")
@@ -203,7 +215,7 @@ private fun ConversationRow(
     ) {
         Column(
             Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = active }
-                .clickable(role = Role.Button, onClick = onOpen).padding(12.dp),
+                .clickable(enabled = canSwitch, role = Role.Button, onClick = onOpen).padding(12.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(thread.title, style = AppTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -214,12 +226,12 @@ private fun ConversationRow(
         }
         Box {
             var expanded by remember { mutableStateOf(false) }
-            ChatIconAction("Manage ${thread.title}", AppIcons.Settings, { expanded = true })
+            ChatIconAction("Manage ${thread.title}", AppIcons.More, { expanded = true })
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(text = { Text(if (thread.pinned) "Unpin" else "Pin") },
                     onClick = { expanded = false; onPin() })
                 DropdownMenuItem(text = { Text("Edit title and tags") }, onClick = { expanded = false; onEdit() })
-                DropdownMenuItem(text = { Text("Delete chat", color = AppTheme.colors.error) },
+                DropdownMenuItem(enabled = canSwitch, text = { Text("Delete chat", color = AppTheme.colors.error) },
                     onClick = { expanded = false; onDelete() })
             }
         }

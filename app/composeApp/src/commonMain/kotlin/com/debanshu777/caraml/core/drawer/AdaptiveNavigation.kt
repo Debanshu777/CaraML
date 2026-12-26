@@ -141,8 +141,15 @@ fun AppNavigationPanel(
     navigationItemsWidth: Dp? = null,
     navigationHeaderWidth: Dp? = null,
     shortHeight: Boolean = false,
+    historyContent: (@Composable () -> Unit)? = null,
 ) {
     val modal = onClose != null
+    val hasHistory = !compact && historyContent != null
+    val fixedHeader = shortHeight || (modal && hasHistory)
+    // The modal backdrop spans the viewport, but interactive rows must end before the preview.
+    val itemBounds = Modifier
+        .padding(start = if (modal) 19.dp else 14.dp, end = if (modal) 0.dp else 14.dp)
+        .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier.fillMaxWidth())
     val layoutDirection = LocalLayoutDirection.current
     val accent = AppTheme.brandColors.accent
     val panelBackground = if (!AppTheme.softEffects) Modifier.background(AppTheme.colors.background) else if (modal) {
@@ -186,11 +193,16 @@ fun AppNavigationPanel(
                         modifier = Modifier
                             .then(navigationHeaderWidth?.let { Modifier.width(it) } ?: Modifier.fillMaxWidth())
                             .padding(
-                            start = if (modal) 19.dp else 16.dp,
-                            end = if (modal) 19.dp else 8.dp,
-                            top = if (shortHeight) 8.dp else if (modal) 17.dp else 16.dp,
-                            bottom = if (shortHeight) 8.dp else if (modal) 52.dp else 38.dp,
-                        ),
+                                start = if (modal) 19.dp else 16.dp,
+                                end = if (modal) 19.dp else 8.dp,
+                                top = if (shortHeight) 8.dp else if (modal) 17.dp else 16.dp,
+                                bottom = when {
+                                    shortHeight -> 8.dp
+                                    hasHistory -> 16.dp
+                                    modal -> 52.dp
+                                    else -> 38.dp
+                                },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
@@ -212,7 +224,7 @@ fun AppNavigationPanel(
                                         .then(closeFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                                         .semantics { contentDescription = "Close navigation menu" },
                                 ) {
-                                    Icon(BrandNavigationIcons.Close, contentDescription = null, modifier = Modifier.size(22.dp))
+                                    Icon(BrandNavigationIcons.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -222,13 +234,13 @@ fun AppNavigationPanel(
                 }
 
             }
-            if (shortHeight) headerContent()
+            if (fixedHeader) headerContent()
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
-                if (!shortHeight) headerContent()
+                if (!fixedHeader) headerContent()
 
                 items.forEachIndexed { index, item ->
                     DrawerItemView(
@@ -237,14 +249,16 @@ fun AppNavigationPanel(
                         showLabel = !compact,
                         dense = shortHeight,
                         onClick = { onItemClick(item) },
-                        modifier = Modifier
+                        modifier = itemBounds
                             .padding(
-                                start = if (modal) 19.dp else 14.dp,
-                                end = if (modal) 0.dp else 14.dp,
-                                top = if (modal) 0.dp else 6.dp,
-                                bottom = if (shortHeight) 4.dp else if (modal) 12.dp else 6.dp,
+                                top = if (modal || hasHistory) 0.dp else 6.dp,
+                                bottom = when {
+                                    hasHistory -> 2.dp
+                                    shortHeight -> 4.dp
+                                    modal -> 12.dp
+                                    else -> 6.dp
+                                },
                             )
-                            .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier)
                             .graphicsLayer {
                                 val itemReveal = (revealProgress() * 1.4f - index * 0.12f).coerceIn(0f, 1f)
                                 alpha = itemReveal
@@ -252,6 +266,12 @@ fun AppNavigationPanel(
                                     .toPx() * (1f - itemReveal)
                             },
                     )
+                }
+
+                if (!compact && historyContent != null) {
+                    Column(modifier = itemBounds.padding(top = 12.dp, bottom = 8.dp)) {
+                        historyContent()
+                    }
                 }
 
                 if (!compact && contextualItems.isNotEmpty()) {
@@ -280,31 +300,26 @@ fun AppNavigationPanel(
 
             if (footerItems.isNotEmpty()) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(
-                        start = if (modal) 19.dp else 16.dp,
-                        end = if (modal) 0.dp else 16.dp,
-                        top = if (modal) 0.dp else 12.dp,
-                        bottom = if (shortHeight) 8.dp else 18.dp,
-                    ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
+                    modifier = itemBounds.padding(vertical = if (shortHeight || compact) 4.dp else 8.dp),
                     color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
                 )
+                val actions: @Composable () -> Unit = {
+                    footerItems.forEach { item ->
+                        SidebarIconAction(
+                            label = item.title,
+                            icon = item.icon,
+                            selected = item.id == selectedItemId,
+                            onClick = { onFooterItemClick(item) },
+                        )
+                    }
+                }
+                if (compact) {
+                    Column(modifier = itemBounds, horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+                } else {
+                    Row(modifier = itemBounds, horizontalArrangement = Arrangement.SpaceBetween) { actions() }
+                }
             }
-            footerItems.forEach { item ->
-                DrawerItemView(
-                    item = item,
-                    selected = item.id == selectedItemId,
-                    showLabel = !compact,
-                    dense = shortHeight,
-                    onClick = { onFooterItemClick(item) },
-                    modifier = Modifier.padding(
-                        start = if (modal) 19.dp else 14.dp,
-                        end = if (modal) 0.dp else 14.dp,
-                        top = if (modal) 0.dp else 6.dp,
-                        bottom = if (modal) 0.dp else 6.dp,
-                    ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
-                )
-            }
-            Spacer(modifier = Modifier.height(if (shortHeight) 8.dp else if (modal) 30.dp else AppTheme.spacing.spacing8))
+            Spacer(modifier = Modifier.height(if (modal && !shortHeight && !hasHistory) 30.dp else 8.dp))
         }
     }
 }
@@ -358,6 +373,7 @@ fun AdaptiveNavigation(
     footerItems: List<DrawerItem> = emptyList(),
     onFooterItemClick: (DrawerItem) -> Unit = onItemClick,
     drawerController: DrawerController? = null,
+    historyContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val effectiveDrawerController = drawerController ?: remember { DrawerController() }
@@ -368,6 +384,13 @@ fun AdaptiveNavigation(
     val retainedContent = remember(contentState) {
         movableContentOf {
             contentState.SaveableStateProvider("navigation-content") { currentContent() }
+        }
+    }
+    // The closed drawer releases its composition. Keep the user's disclosure choice across opens.
+    val currentHistory by rememberUpdatedState(historyContent)
+    val retainedHistory = if (historyContent == null) null else remember(contentState) {
+        movableContentOf {
+            contentState.SaveableStateProvider("navigation-history") { currentHistory?.invoke() }
         }
     }
     val density = LocalDensity.current
@@ -389,6 +412,7 @@ fun AdaptiveNavigation(
             controller = effectiveDrawerController,
             items = items,
             footerItems = footerItems,
+            historyContent = retainedHistory,
             selectedItemId = selectedItemId,
             onItemClick = onItemClick,
             onFooterItemClick = onFooterItemClick,
@@ -432,6 +456,7 @@ fun AdaptiveNavigation(
                 footerItems = footerItems,
                 selectedItemId = selectedItemId,
                 compact = false,
+                historyContent = retainedHistory,
                 onItemClick = onItemClick,
                 onFooterItemClick = onFooterItemClick,
                 modifier = Modifier.width(AppTheme.dimensions.size256 + leadingInset),
@@ -461,6 +486,7 @@ private fun ModalSidebarNavigation(
     controller: DrawerController,
     items: List<DrawerItem>,
     footerItems: List<DrawerItem>,
+    historyContent: (@Composable () -> Unit)?,
     selectedItemId: String?,
     onItemClick: (DrawerItem) -> Unit,
     onFooterItemClick: (DrawerItem) -> Unit,
@@ -572,6 +598,7 @@ private fun ModalSidebarNavigation(
                 footerItems = footerItems,
                 selectedItemId = selectedItemId,
                 compact = false,
+                historyContent = historyContent,
                 onItemClick = selectAndClose(onItemClick),
                 onFooterItemClick = selectAndClose(onFooterItemClick),
                 modifier = Modifier

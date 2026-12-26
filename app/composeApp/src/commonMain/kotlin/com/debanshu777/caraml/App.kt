@@ -119,7 +119,7 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
                 .then(if (startupReady) Modifier.testTag("caraml-app-ready") else Modifier)
         ) {
             if (chat != null) {
-                AppDrawerShell(backStack = backStack) {
+                AppDrawerShell(backStack = backStack, chatViewModel = chat) {
                     NavigationHost(
                         modifier = Modifier.fillMaxSize(),
                         backStack = backStack,

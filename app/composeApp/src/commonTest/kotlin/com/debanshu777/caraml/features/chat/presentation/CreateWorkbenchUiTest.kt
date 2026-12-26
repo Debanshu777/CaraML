@@ -462,6 +462,7 @@ class CreateWorkbenchUiTest {
             onAllNodesWithContentDescription("Chat, selected").assertCountEquals(0)
             onNodeWithTag("chat-model-picker").assertIsDisplayed()
             onAllNodesWithText("Chat").assertCountEquals(0)
+            onNodeWithText("Conversation").assertIsDisplayed()
             onNodeWithText("Start with one observable outcome.").assertIsDisplayed()
             onNodeWithText("Thoughts").assertIsDisplayed()
             onAllNodesWithText("Reasoning").assertCountEquals(0)
@@ -775,10 +776,43 @@ class CreateWorkbenchUiTest {
         }
 
     @Test
+    fun optimizedModelShowsDismissibleNoticeWithComposerReady() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        var dismissed: Long? = null
+        var state by mutableStateOf(readyState(GenerationMode.Text).copy(optimizedLoadId = 71L))
+        setContent {
+            MaterialTheme {
+                CreateTestLocals {
+                    ChatScreenContent(
+                        uiState = state,
+                        onSelectModel = {},
+                        onSendMessage = {},
+                        onCancelGeneration = {},
+                        onNavigateToSearch = {},
+                        onOptimizationDismissed = {
+                            dismissed = it
+                            state = state.copy(optimizedLoadId = null)
+                        },
+                        modifier = Modifier.requiredSize(width = 390.dp, height = 740.dp),
+                    )
+                }
+            }
+        }
+        mainClock.advanceTimeBy(400)
+        onNodeWithText("Optimized model settings for your device").assertIsDisplayed()
+        onNodeWithText("Use safer plan").assertDoesNotExist()
+        onNodeWithContentDescription("Send message").assertExists()
+        onNodeWithContentDescription("Dismiss").performClick()
+        mainClock.advanceTimeBy(400)
+        runOnIdle { assertEquals(71L, dismissed) }
+        onNodeWithText("Optimized model settings for your device").assertDoesNotExist()
+        onNodeWithContentDescription("Send message").assertExists()
+    }
+
+    @Test
     fun nonReadyStateMatrixHasOneScrollOwnerAndInvokesExactReachableActions() =
         runComposeUiTest {
             val request = loadRequestForUi()
-            val alternativePlan = loadPlanForUi(contextTokens = 1_024)
             val binding = PendingLoadBinding(
                 generation = 1L,
                 model = request.model,
@@ -788,7 +822,6 @@ class CreateWorkbenchUiTest {
             var modelHubNavigations = 0
             var detailNavigation: Pair<String, ModelHubBrowseMode>? = null
             var confirmedLoads = 0
-            var acceptedAlternatives = 0
             var retriedLoads = 0
             var retriedCurrentModels = 0
             var cancelledLoads = 0
@@ -803,7 +836,6 @@ class CreateWorkbenchUiTest {
                                 onSendMessage = {},
                                 onCancelGeneration = {},
                                 onConfirmLoad = { confirmedLoads += 1 },
-                                onAcceptAlternative = { acceptedAlternatives += 1 },
                                 onRetryLoad = { retriedLoads += 1 },
                                 onRetryCurrentModel = { retriedCurrentModels += 1 },
                                 onCancelLoad = { cancelledLoads += 1 },
@@ -890,24 +922,12 @@ class CreateWorkbenchUiTest {
                 assertEquals(1, cancelledLoads)
             }
 
-            show(
-                ChatUiState.LoadActionRequired(
-                    PendingLoadAction.AcceptAlternative(request, alternativePlan, binding),
-                ),
-            )
-            onNodeWithText("Use safer plan").performScrollTo().assertIsDisplayed().performClick()
-            onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()
-            runOnIdle {
-                assertEquals(1, acceptedAlternatives)
-                assertEquals(2, cancelledLoads)
-            }
-
             show(ChatUiState.LoadActionRequired(PendingLoadAction.RetryQuarantined(request, binding)))
             onNodeWithText("Retry explicitly").performScrollTo().assertIsDisplayed().performClick()
             onNodeWithText("Cancel").performScrollTo().assertIsDisplayed().performClick()
             runOnIdle {
                 assertEquals(1, retriedLoads)
-                assertEquals(3, cancelledLoads)
+                assertEquals(2, cancelledLoads)
             }
         }
 
@@ -915,7 +935,6 @@ class CreateWorkbenchUiTest {
     fun loadActionButtonsSubmitTheExactRenderedActionAfterStateReplacement() =
         runComposeUiTest {
             val request = loadRequestForUi()
-            val alternativePlan = loadPlanForUi(contextTokens = 1_024)
             val bindingA = PendingLoadBinding(
                 generation = 1L,
                 model = request.model,
@@ -927,16 +946,6 @@ class CreateWorkbenchUiTest {
                     PendingLoadAction.ConfirmRisk(request, bindingA),
                     PendingLoadAction.ConfirmRisk(request, bindingB),
                     "Continue",
-                ),
-                Triple(
-                    PendingLoadAction.AcceptAlternative(request, alternativePlan, bindingA),
-                    PendingLoadAction.AcceptAlternative(request, alternativePlan, bindingB),
-                    "Use safer plan",
-                ),
-                Triple(
-                    PendingLoadAction.AcceptSafeAlternative(request, bindingA),
-                    PendingLoadAction.AcceptSafeAlternative(request, bindingB),
-                    "Use safer plan",
                 ),
                 Triple(
                     PendingLoadAction.RetryQuarantined(request, bindingA),
@@ -956,7 +965,6 @@ class CreateWorkbenchUiTest {
                             onSendMessage = {},
                             onCancelGeneration = {},
                             onConfirmLoad = { submitted += it },
-                            onAcceptAlternative = { submitted += it },
                             onRetryLoad = { submitted += it },
                             onCancelLoad = { submitted += it },
                             onNavigateToSearch = {},

@@ -22,12 +22,13 @@ Draw a single field of color and fine grain behind each page. Let the light drif
 
 ## Shapes
 
-Follow the theme’s 8, 12, 18 and 24 dp radii from small details through larger groups. Use a circle for an avatar or a single compact action. Reserve pills for short choices. Use the shared StatusMark for fit, availability and transfer states. Pair a 14 dp icon with a short label, a tinted wash and a fine edge. Use 22 dp action icons, smaller supporting marks and at least 48 dp interactive targets. Preserve focus rings and accessible names.
+Follow the theme’s 8, 12, 18 and 24 dp radii from small details through larger groups. Use a circle for an avatar or a single compact action. Reserve pills for short choices. Use the shared StatusMark for fit, availability and transfer states. Pair a 14 dp icon with a short label, a tinted wash and a fine edge. Use 20 dp app-bar and chat icons, 18 dp sidebar actions and smaller marks in history rows. Retain at least 48 dp interactive targets. Preserve focus rings and accessible names.
 
 ## Components
 
-- **Navigation** keeps the menu or back action, a short title and any page actions on one baseline. Show the active destination with a quiet fill and stronger ink.
-- **Setup and chat** use the most open canvas. Give a welcome, an empty thread or a waiting state one focal illustration. With a model ready, keep setup in the header and make the editor the first task.
+- **Navigation** uses the same frosted app bar on every page. Let content scroll behind the bar and keep the first item clear at rest. Align the navigation action, title and controls, allowing a second row at large text sizes. Show the active destination with a quiet fill and stronger ink.
+- **History** belongs in the sidebar. Keep the conversation title prominent and identify its mode with a small mark. Keep New chat available when Chats is collapsed. Anchor Search and Settings at the bottom.
+- **Setup and chat** use the most open canvas. Give a welcome, an empty thread or a waiting state one focal illustration. Use a labeled Incognito switch in the app bar. Hide the setup shortcut once both speech models verify and keep speech management available in Settings.
 - **Starter ideas** use small illustrated scenes in the palette of the horizon. A recurring subject can become a story, a picture or a moving scene. Each tap creates an editable draft. Withdraw the replacement shortcut as soon as the person edits it.
 - **Writing** takes precedence over decoration. Hold the light at its current position while the editor has focus. Resume from that position when focus leaves. Keep the cursor, text selection and keyboard unobstructed.
 - **Models and details** lead with identity and compatibility. Keep the query, filters and download actions easy to find. Separate variants with hairlines and allow technical names to wrap.

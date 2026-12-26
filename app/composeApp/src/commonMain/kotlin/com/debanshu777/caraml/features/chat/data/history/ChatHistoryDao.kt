@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import kotlinx.coroutines.flow.Flow
 
 interface ChatHistoryDao {
@@ -24,8 +25,8 @@ abstract class RoomChatHistoryDao : ChatHistoryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun insertThread(thread: ChatThread): Long
 
-    @Query("UPDATE chat_thread SET updated_at = MAX(updated_at, :updatedAt) WHERE id = :id")
-    protected abstract suspend fun touch(id: String, updatedAt: Long)
+    @Query("UPDATE chat_thread SET updated_at = MAX(updated_at, :updatedAt) WHERE id = :id AND mode = :mode")
+    protected abstract suspend fun touch(id: String, updatedAt: Long, mode: GenerationMode): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     protected abstract suspend fun writeMessages(messages: List<StoredMessage>)
@@ -33,7 +34,7 @@ abstract class RoomChatHistoryDao : ChatHistoryDao {
     @Transaction
     override suspend fun save(thread: ChatThread, messages: List<StoredMessage>) {
         require(messages.all { it.threadId == thread.id && it.position >= 0 })
-        if (insertThread(thread) == -1L) touch(thread.id, thread.updatedAt)
+        if (insertThread(thread) == -1L) check(touch(thread.id, thread.updatedAt, thread.mode) == 1)
         writeMessages(messages)
     }
 

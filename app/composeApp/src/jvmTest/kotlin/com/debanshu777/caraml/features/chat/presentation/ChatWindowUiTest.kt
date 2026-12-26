@@ -88,6 +88,8 @@ class ChatWindowUiTest {
                             ),
                             streamingState = { if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState() },
                             onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                            activeConversation = ActiveConversation("window-$mode", mode = mode),
+                            onNewChat = {},
                             speechService = speech,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -102,6 +104,11 @@ class ChatWindowUiTest {
         onNodeWithText("Done").assertDoesNotExist()
         onNodeWithText("You", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("CaraML", useUnmergedTree = true).assertDoesNotExist()
+        val toggle = onNodeWithText("Incognito").assertIsDisplayed().assertIsOff()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        if (state == "generating") toggle.assertIsNotEnabled() else toggle.assertIsEnabled()
+        val menu = onNodeWithContentDescription("Open navigation menu").fetchSemanticsNode().boundsInRoot
+        assertFalse(menu.overlaps(toggle.fetchSemanticsNode().boundsInRoot))
         if (state == "empty") {
             val title = onNodeWithTag("chat-empty-title").fetchSemanticsNode().boundsInRoot
             val pal = onNodeWithTag("chat-empty-pal").fetchSemanticsNode().boundsInRoot
@@ -115,7 +122,9 @@ class ChatWindowUiTest {
                 val body = onNodeWithTag("chat-assistant-reply-answer").fetchSemanticsNode().boundsInRoot
                 val composer = onNodeWithTag("create-command").fetchSemanticsNode().boundsInRoot
                 val viewport = onNodeWithTag("chat-message-list").fetchSemanticsNode().boundsInRoot
-                assertTrue(body.top >= viewport.top && body.bottom <= composer.top && body.height > 0f)
+                val chrome = onNodeWithTag("page-sticky-chrome").fetchSemanticsNode().boundsInRoot
+                assertTrue(body.top >= maxOf(viewport.top, chrome.bottom) && body.bottom <= composer.top && body.height > 0f,
+                    "At ${scale}× the short reply $body must fit between $chrome and $composer")
             }
             if (state == "answer" && height == 740) {
                 onNodeWithTag("chat-reply-metrics").assertIsDisplayed()

@@ -84,7 +84,7 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 ### Core Infrastructure (composeApp)
 - **DI**: Koin (`core/di/AppModule.kt` + platform-specific `AppModule.{platform}.kt`)
 - **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`)
-- **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Text history has a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs when changing its schema.
+- **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Chat, Images and Videos share a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs with non-destructive migrations. Saved media in `chat-media` belongs to its conversation and must survive temporary cache cleanup.
 - **Preferences**: DataStore (`core/settings/`)
 - **Inference**: `InferenceRepository` interface with `LlamaInferenceRepository`, `OnnxInferenceRepository`, and `DiffusionInferenceRepository` implementations (`core/data/inference/`)
 

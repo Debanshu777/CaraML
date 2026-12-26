@@ -1,0 +1,147 @@
+package com.debanshu777.caraml.core.drawer
+
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import com.debanshu777.caraml.core.navigation.AppScreen
+import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.ChatUiState
+import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
+import com.debanshu777.caraml.features.chat.presentation.components.ConversationLibrarySheet
+import com.debanshu777.caraml.features.chat.presentation.generationDestinationTitle
+
+/** The drawer and search sheet share one selection path. Only a selected row loads messages. */
+internal class ConversationNavigation(
+    private val chat: ChatViewModel,
+    private val drawer: DrawerController,
+    private val modes: GenerationModeController,
+    private val backStack: NavBackStack<NavKey>,
+) {
+    private val history = chat.conversations
+    private var showSearch by mutableStateOf(false)
+    private var pending by mutableStateOf<Destination?>(null)
+
+    private data class Destination(
+        val mode: GenerationMode,
+        val id: String? = null,
+        val temporary: Boolean = false,
+    )
+
+    fun showLibrary() {
+        drawer.close()
+        showSearch = true
+    }
+
+    private fun dismissLibrary() {
+        showSearch = false
+        history.search("")
+    }
+
+    private fun open(thread: ChatThread) = select(Destination(thread.mode, thread.id))
+
+    private fun select(destination: Destination) {
+        drawer.close()
+        if (history.isTemporary(destination.mode)) {
+            pending = destination
+        } else {
+            navigate(destination)
+        }
+    }
+
+    private fun navigate(destination: Destination) {
+        pending = null
+        if (history.busy.value || (chat.uiState.value as? ChatUiState.Ready)?.isGenerating == true) return
+        dismissLibrary()
+        if (destination.id == null) {
+            chat.setGenerationMode(destination.mode)
+            chat.newConversation(destination.temporary)
+        } else {
+            chat.openConversation(destination.id, destination.mode)
+        }
+        modes.setState(destination.mode)
+        if (backStack.lastOrNull() != AppScreen.Home) {
+            backStack.clear()
+            backStack.add(AppScreen.Home)
+        }
+    }
+
+    @Composable
+    fun Recents() {
+        val active by history.active.collectAsStateWithLifecycle()
+        val busy by history.busy.collectAsStateWithLifecycle()
+        val state by chat.uiState.collectAsStateWithLifecycle()
+        val threads by history.recent.collectAsStateWithLifecycle()
+        SidebarHistory(
+            threads = threads,
+            activeId = active.id.takeUnless { active.temporary },
+            enabled = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
+            onOpen = ::open,
+            onNewChat = { select(Destination(modes.mode)) },
+            onShowAll = ::showLibrary,
+        )
+    }
+
+    @Composable
+    fun Dialogs() {
+        val historyError by history.error.collectAsStateWithLifecycle()
+        historyError?.let { failure ->
+            AlertDialog(
+                onDismissRequest = history::clearError,
+                title = { Text("Chat history") },
+                text = { Text(failure.message) },
+                confirmButton = {
+                    TextButton(onClick = failure.retry ?: history::clearError) {
+                        Text(if (failure.retry != null) "Retry save" else "Dismiss")
+                    }
+                },
+                dismissButton = {
+                    if (failure.retry != null) TextButton(onClick = history::clearError) { Text("Dismiss") }
+                },
+            )
+        }
+        if (showSearch) {
+            val active by history.active.collectAsStateWithLifecycle()
+            val threads by history.threads.collectAsStateWithLifecycle()
+            val query by history.query.collectAsStateWithLifecycle()
+            val busy by history.busy.collectAsStateWithLifecycle()
+            val state by chat.uiState.collectAsStateWithLifecycle()
+            ConversationLibrarySheet(
+                threads = threads,
+                activeId = active.id,
+                temporary = active.temporary,
+                query = query,
+                onQuery = history::search,
+                onNew = { select(Destination(GenerationMode.Text, temporary = it)) },
+                onOpen = ::open,
+                onRename = history::rename,
+                onTags = history::setTags,
+                onPin = history::setPinned,
+                onDelete = chat::deleteConversation,
+                onDismiss = ::dismissLibrary,
+                canSwitch = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
+            )
+        }
+        pending?.let { destination ->
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text("Leave Incognito?") },
+                text = {
+                    val section = generationDestinationTitle(destination.mode)
+                    Text("This will discard the Incognito conversation and its draft in $section.")
+                },
+                confirmButton = {
+                    TextButton(onClick = { navigate(destination) }) { Text("Discard and switch") }
+                },
+                dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
+            )
+        }
+    }
+}

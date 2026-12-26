@@ -22,6 +22,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,9 +32,9 @@ class ConversationLibraryUiTest {
     fun savedAndTemporaryActionsAreDistinctAndSearchCanBeCleared() = runComposeUiTest {
         val actions = mutableListOf<String>()
         setContent { Library(actions, temporary = true) }
-        onNodeWithText("Your current chat is temporary.", substring = true).assertIsDisplayed()
+        onNodeWithText("Incognito is on.", substring = true).assertIsDisplayed()
         onNodeWithText("New chat").performClick()
-        onNodeWithText("Temporary chat").performClick()
+        onNodeWithText("Incognito chat").performClick()
         onNodeWithTag("chat-history-search").performTextReplacement("missing")
         onNodeWithText("No chats match this search.").assertIsDisplayed()
         onNodeWithText("Kitchen garden").assertDoesNotExist()
@@ -99,6 +100,29 @@ class ConversationLibraryUiTest {
         runOnIdle { assertEquals(listOf("delete:one"), actions) }
     }
 
+    @Test
+    fun searchOpensTheSelectedMediaConversationWithItsMode() = runComposeUiTest {
+        val opened = mutableListOf<ChatThread>()
+        val rows = listOf(
+            ChatThread("still", "Morning coast", 2, mode = GenerationMode.Image),
+            ChatThread("motion", "Rolling waves", 1, mode = GenerationMode.Video),
+        )
+        setContent {
+            CaraMLTheme(ThemePreferences(reduceMotion = true)) {
+                ConversationLibrarySheet(
+                    threads = rows, activeId = null, temporary = false, query = "coast", onQuery = {},
+                    onNew = {}, onOpen = { opened += it }, onRename = { _, _ -> }, onTags = { _, _ -> },
+                    onPin = { _, _ -> }, onDelete = {}, onDismiss = {},
+                )
+            }
+        }
+        onNodeWithText("Images").assertIsDisplayed()
+        onNodeWithText("Videos").assertIsDisplayed()
+        onNodeWithText("Rolling waves").performClick()
+        onNodeWithText("Morning coast").performClick()
+        runOnIdle { assertEquals(rows.reversed(), opened) }
+    }
+
     @Composable
     private fun Library(actions: MutableList<String>, temporary: Boolean = false) {
         val thread = remember { ChatThread("one", "Kitchen garden", 1, tags = "plants") }
@@ -111,7 +135,7 @@ class ConversationLibraryUiTest {
                 query = query,
                 onQuery = { query = it },
                 onNew = { actions += "new:$it" },
-                onOpen = { actions += "open:$it" },
+                onOpen = { actions += "open:${it.id}" },
                 onRename = { id, title -> actions += "rename:$id:$title" },
                 onTags = { id, tags -> actions += "tags:$id:$tags" },
                 onPin = { id, pinned -> actions += "pin:$id:$pinned" },

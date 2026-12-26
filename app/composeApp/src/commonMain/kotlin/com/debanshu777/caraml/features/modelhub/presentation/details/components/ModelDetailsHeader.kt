@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.ui.components.AppBarIconSize
 import com.debanshu777.caraml.core.ui.components.BrandNavigationButton
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 
@@ -87,7 +88,7 @@ private fun ModelIdCopyAction(modelId: String) {
         Icon(
             if (copied) AppIcons.Check else AppIcons.Copy,
             if (copied) "Model ID copied" else "Copy model ID",
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(AppBarIconSize),
             tint = if (copied) AppTheme.actionColor else AppTheme.colors.onSurface,
         )
     }

@@ -99,7 +99,7 @@ class ChatFinalAuditUiTest {
         onAllNodesWithText("Write").assertCountEquals(0)
         onAllNodesWithText("Imagine").assertCountEquals(0)
         onAllNodesWithText("Animate").assertCountEquals(0)
-        onNodeWithTag("focus-navigation-action").assertIsDisplayed()
+        onNodeWithContentDescription("Open navigation menu").assertIsDisplayed()
         onNode(hasSetTextAction()).assertIsDisplayed()
     }
 

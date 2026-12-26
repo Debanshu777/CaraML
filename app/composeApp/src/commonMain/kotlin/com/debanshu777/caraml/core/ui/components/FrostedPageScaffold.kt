@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
@@ -50,8 +49,6 @@ fun FrostedPageScaffold(
     header: (@Composable () -> Unit)?,
     safeInsets: WindowInsets = WindowInsets.safeDrawing,
     scrollableHeader: Boolean = false,
-    // A quieter brand wash and opaque chrome keep dense reading pages legible.
-    mutedBackdrop: Boolean = false,
     compactWhenIme: Boolean = false,
     imeInsets: WindowInsets = WindowInsets.ime,
     // Inline editors can inset just the scroller, keeping the chrome and artwork stationary.
@@ -69,7 +66,7 @@ fun FrostedPageScaffold(
     val effects = AppTheme.effects
     var headerHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val glass = AppTheme.softEffects && !mutedBackdrop
+    val glass = AppTheme.softEffects
     val style = HazeBlurStyle {
         backgroundColor(surface)
         blurRadius(effects.chromeBlur)
@@ -77,8 +74,7 @@ fun FrostedPageScaffold(
         colorEffects(listOf(HazeColorEffect.tint(surface.copy(alpha = effects.chromeTint))))
         fallbackColorEffect(HazeColorEffect.tint(surface))
     }
-    val chrome = if (glass || (mutedBackdrop && backdrop != null && AppTheme.softEffects)) Modifier
-        else Modifier.background(surface)
+    val chrome = if (glass) Modifier else Modifier.background(surface)
     // Blank chrome must also own its hit area; blurred rows behind it are not tap targets.
     val chromeHitArea = Modifier.pointerInput(Unit) { detectTapGestures { } }
     val pageInsets = if (contentHandlesIme) Modifier else Modifier.windowInsetsPadding(imeInsets)
@@ -159,23 +155,7 @@ fun FrostedPageScaffold(
             }
             // One field per page. Chat supplies its own reading transition and haze source.
             Box(Modifier.fillMaxSize().background(surface).then(if (glass) Modifier.hazeSource(haze) else Modifier)) {
-                if (backdrop == null && !mutedBackdrop) AmbientCanvas(Modifier.matchParentSize())
-                if (mutedBackdrop && backdrop == null) {
-                    // Blend the wash into opaque chrome. This fades only the background,
-                    // so labels and avatars remain fully opaque as they approach the header.
-                    val top = (topChrome / viewportHeight).coerceIn(0f, 1f)
-                    val bottom = (1f - bottomChrome / viewportHeight).coerceIn(top, 1f)
-                    val fade = 48.dp / viewportHeight
-                    Spacer(Modifier.matchParentSize().background(Brush.verticalGradient(
-                        0f to surface,
-                        top to surface,
-                        (top + fade).coerceAtMost(bottom) to Color.Transparent,
-                        (bottom - fade).coerceAtLeast(top + fade).coerceAtMost(bottom) to Color.Transparent,
-                        bottom to surface,
-                        1f to surface,
-                    )))
-                }
-                backdrop?.invoke(this)
+                if (backdrop == null) AmbientCanvas(Modifier.matchParentSize()) else backdrop()
                 paneContent()
             }
         }

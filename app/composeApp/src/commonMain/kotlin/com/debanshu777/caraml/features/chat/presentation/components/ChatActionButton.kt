@@ -31,7 +31,7 @@ import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 
 // Action glyphs share the same 24-unit artwork grid and visible size. Disclosure
 // carets are subordinate to their labels. Both live inside a 48dp touch target.
-internal val ChatIconSize = 22.dp
+internal val ChatIconSize = 20.dp
 internal val ChatCaretSize = 16.dp
 
 /** Compact artwork inside a stable 48dp target; tooltip and semantics name each action. */

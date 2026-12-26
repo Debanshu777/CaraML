@@ -20,7 +20,7 @@ See [Find and manage models](models.md#find-and-manage-models) for the current f
 
 Mobile setup starts with **LFM2.5 350M QAD Q4_0**. Tap **Dictation** or **Read aloud** to include either optional model. Both start unchecked. Check the total under **Install models** before downloading. Each row shows its own transfer, verification and recovery status.
 
-**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Use **Settings → Local AI setup → Manage** to add speech later. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video predates this setup flow.
+**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Open **Settings → Voice & dictation → Manage** to check installed speech models or add one later. Once both speech models are ready, the setup shortcut disappears from the empty Chat screen. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video predates this setup flow.
 
 ## Transcript
 
@@ -60,7 +60,7 @@ In Models, expand the priority beside the device suggestion. Capture the model n
 
 To verify workspace isolation, edit a starter in Chat, switch to Images and write a different prompt. Returning to Chat should restore the first draft and cursor.
 
-These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. On a phone, choose **Models** in the Chat drawer. The Chat preview slides back into place before the catalog appears. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. In Device, **Manage downloads** opens the files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
+These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. On a phone, choose **Models** in the Chat drawer. The Chat preview slides back into place before the catalog appears. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. From the sidebar, open **Settings → Your device → View details**. Choose **Manage downloads** to review files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
 
 ![Local AI setup and optional speech downloads](assets/screenshots/app-setup.png){ width="240" }
 ![Model search with the Downloads action and filter control](assets/screenshots/app-models.png){ width="240" }
@@ -159,7 +159,11 @@ Retained-details regression checks simulate removal between visits to the same m
 
 ## Saved and temporary chats
 
-Open the history control in **Chat**. Search by title, message or tag, open a result, or start a **Temporary chat**. The library saves regular text turns on this device once the reply finishes or stops. A temporary chat disappears when you replace it. You can read saved text without an installed model.
+Expand **Chats** in the sidebar to see pinned and recent conversations. Select a title to reopen it in Chat, Images or Videos. The magnifying glass in the footer opens **Search chats**. Search titles, messages and tags or clear the field to see every saved conversation. The gear opens **Settings**.
+
+New text chats save locally when a reply finishes or stops. You can reopen saved text without an installed model. Completed image and video conversations retain their local media files. Earlier versions only recorded text history, so the update cannot reconstruct past media sessions that were never saved.
+
+Turn on **Incognito** in the app bar to start a fresh temporary conversation in the current mode. The **Incognito chat** shortcut in the search sheet starts a temporary text chat. Incognito turns stay out of the library. Switching the toggle starts a blank conversation and leaves previously saved messages in history. If you have a draft or messages, the toggle asks before switching. Leaving Incognito discards that temporary conversation.
 
 Use a chat’s menu to pin it, edit its title and tags, or delete it. In the editor, the keyboard’s **Next** moves to tags and **Done** saves. On short screens, scroll past the search field to reach results. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
 
@@ -175,7 +179,7 @@ Each workspace has six starter ideas. **Shuffle** switches between two sets of t
 
 For a new image, the moving sky is a placeholder. When the model reports a denoised projection, the preview sharpens with the reported steps. Only a saved image appears as the final result. Turn off Soft glass to skip preview blur. On Android, blur requires Android 12 or newer. Reduced motion keeps the illustration still and removes the animated reveal. Neither setting disables progress labels.
 
-The text chat header indicates local or temporary storage. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background and opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
+The frosted app bar stays in place while messages scroll behind it, just as results do in Models. The Chat header shows whether Incognito is on. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background, opaque app bars and an opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
 
 ### Current chat screens
 

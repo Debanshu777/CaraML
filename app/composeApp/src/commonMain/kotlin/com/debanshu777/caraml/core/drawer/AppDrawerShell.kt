@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -40,10 +41,10 @@ private val primaryNavigationItems = listOf(
     DrawerItem(id = "images", title = "Images", icon = AppIcons.Image),
     DrawerItem(id = "videos", title = "Videos", icon = AppIcons.Video),
     DrawerItem(id = "models", title = "Models", icon = BrandNavigationIcons.Models),
-    DrawerItem(id = "device", title = "Device", icon = AppIcons.Device),
 )
 
 private val utilityNavigationItems = listOf(
+    DrawerItem(id = "history", title = "Search chats", icon = AppIcons.Search),
     DrawerItem(
         id = "settings",
         title = "Settings",
@@ -55,11 +56,15 @@ private val utilityNavigationItems = listOf(
 fun AppDrawerShell(
     modifier: Modifier = Modifier,
     backStack: NavBackStack<NavKey>,
+    chatViewModel: ChatViewModel? = null,
     content: @Composable () -> Unit,
 ) {
     val drawerController = remember { DrawerController() }
     val modeController = rememberSaveable(saver = generationModeSaver) { GenerationModeController() }
     val focusModeController = remember { FocusModeController() }
+    val conversations = remember(chatViewModel, drawerController, modeController, backStack) {
+        chatViewModel?.let { ConversationNavigation(it, drawerController, modeController, backStack) }
+    }
 
     CompositionLocalProvider(
         LocalDrawerController provides drawerController,
@@ -71,7 +76,7 @@ fun AppDrawerShell(
             AppScreen.Home -> generationDestinations.entries.first { it.value == modeController.mode }.key
             AppScreen.Search -> "models"
             AppScreen.Downloads -> "models"
-            AppScreen.Device -> "device"
+            AppScreen.Device -> "settings"
             is AppScreen.Details -> "models"
             AppScreen.Settings -> "settings"
             else -> null
@@ -80,16 +85,17 @@ fun AppDrawerShell(
             val requestedMode = generationDestinations[item.id]
             val target = if (requestedMode != null) AppScreen.Home else when (item.id) {
                 "models" -> AppScreen.Search
-                "device" -> AppScreen.Device
+                "history" -> {
+                    conversations?.showLibrary()
+                    null
+                }
                 "settings" -> AppScreen.Settings
                 else -> null
             }
             if (target != null) {
                 Snapshot.withMutableSnapshot {
                     requestedMode?.let(modeController::setState)
-                    if (target == AppScreen.Device) {
-                        if (currentScreen != AppScreen.Device) backStack.add(AppScreen.Device)
-                    } else if (currentScreen != target) {
+                    if (currentScreen != target) {
                         backStack.clear()
                         backStack.add(target)
                     }
@@ -110,7 +116,8 @@ fun AppDrawerShell(
             AdaptiveNavigation(
                 navigation = effectiveNavigation,
                 items = primaryNavigationItems,
-                footerItems = utilityNavigationItems,
+                footerItems = if (conversations == null) utilityNavigationItems.takeLast(1) else utilityNavigationItems,
+                historyContent = if (conversations == null) null else ({ conversations.Recents() }),
                 selectedItemId = selectedItemId,
                 onItemClick = navigateToItem,
                 onFooterItemClick = navigateToItem,
@@ -134,5 +141,6 @@ fun AppDrawerShell(
                 },
             )
         }
+        conversations?.Dialogs()
     }
 }

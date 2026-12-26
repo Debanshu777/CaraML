@@ -25,7 +25,7 @@
 
 ## What you can do offline
 
-[Search, tag, pin or branch text chats](docs/demo.md#saved-and-temporary-chats) in local history. Temporary chats stay out of the library. Regular chats are stored as plain text on your device.
+Expand **Chats** in the sidebar to reopen a text, image or video conversation. Use **Search chats** to [find, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats). Chat text is stored locally as plain text by default. Turn on **Incognito** in the Chat app bar for a temporary text conversation.
 
 Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
 
@@ -33,7 +33,7 @@ Stream chat replies and generate images on Android, iOS and desktop. On mobile, 
 
 **209.2 MiB for chat · 343.8 MiB with both speech options · Works offline after setup**
 
-On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Local AI setup → Manage**. Choose **Maybe later** to skip setup entirely.
+On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Voice & dictation**. Choose **Maybe later** to skip setup entirely.
 
 | Feature | Model | Download | Pixel 9 result |
 | --- | --- | ---: | --- |
@@ -168,6 +168,8 @@ Source-available under [**PolyForm Noncommercial 1.0.0**](LICENSE). Noncommercia
 Dependencies and model weights keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Recent Changes
+
+- The sidebar brings text, image and video history together. Existing chats keep their IDs, tags and pins. Find device and speech controls in Settings. Chat shares the frosted Models header, offers an Incognito switch and can try safer settings automatically.
 
 - The compact drawer keeps the current page in view while it closes, then opens the selected screen. See the [Pixel 9 drawer traces](docs/benchmarks.md#compact-drawer-handoff).
 - [Local chat history](docs/demo.md#saved-and-temporary-chats) now offers **Retry save**. [Device guidance](docs/models.md#device-guidance-and-privacy) hides suggestions after failed readings, and clearing recent model views also covers queued visits.

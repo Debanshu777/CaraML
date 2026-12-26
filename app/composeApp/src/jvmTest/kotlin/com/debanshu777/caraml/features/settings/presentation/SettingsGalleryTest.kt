@@ -70,7 +70,7 @@ class SettingsGalleryTest {
     @Test
     fun preferencesRemainReachableWithSetupAndPalette() = runComposeUiTest {
         val fixture = SettingsFixture()
-        setContent { ReviewWindow(menu = {}) { fixture.Screen(setupReady = true) } }
+        setContent { ReviewWindow(menu = {}) { fixture.Screen(onOpenSetup = {}) } }
         onNodeWithTag("settings-onboarding-setup").assertIsDisplayed()
         saveModelHubEvidence("settings.png")
         onNodeWithContentDescription("Jump to section").performClick()

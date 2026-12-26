@@ -81,17 +81,17 @@ If admission reports insufficient memory, try a smaller model or shorter context
 
 ## Onboarding setup needs attention
 
-If **Dictate** or **Read aloud** is missing, open **Settings → Local AI setup → Manage** and select that option. Wait until its row says **Ready**. Chat works independently.
+If **Dictate** or **Read aloud** is missing, open **Settings → Voice & dictation** and select that option. Wait until its row says **Ready**. Chat works independently.
 
-If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Local AI setup → Manage** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
+If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Voice & dictation** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 
 ## A text chat is missing from history
 
-Open **Chat** and choose **Chat history**. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
+Open the sidebar and choose **Search chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
 
-Temporary chats, drafts and unfinished turns are excluded. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+Check the Chat header for **Incognito**. Incognito chats, drafts and unfinished turns are excluded. The update preserves existing saved text history. Older builds did not save image or video conversations, so those sessions cannot be restored from the database. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
 
 ## Browsing or downloads fail while chat still works
 

@@ -22,12 +22,15 @@ import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
 import com.debanshu777.caraml.core.theme.AppTheme
 
+internal val AppBarIconSize = 20.dp
+
 /** Inline page heading. The containing page owns content gutters and safe drawing insets. */
 @Composable
 fun BrandPageHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    titleMaxLines: Int = 2,
     navigationAction: (() -> Unit)? = LocalNavigationMenuAction.current,
     navigationIcon: ImageVector = AppIcons.Menu,
     navigationContentDescription: String = "Open navigation menu",
@@ -53,7 +56,7 @@ fun BrandPageHeader(
                 modifier = Modifier.semantics { heading() },
                 style = AppTheme.typography.pageTitle,
                 color = AppTheme.colors.onSurface,
-                maxLines = 2,
+                maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -81,6 +84,6 @@ fun BrandNavigationButton(
         modifier = modifier.size(AppTheme.spacing.spacing48)
             .semantics { this.contentDescription = contentDescription },
     ) {
-        Icon(imageVector = navigationIcon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Icon(imageVector = navigationIcon, contentDescription = null, modifier = Modifier.size(AppBarIconSize))
     }
 }

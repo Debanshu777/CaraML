@@ -157,6 +157,42 @@ class SettingsWorkbenchUiTest {
     }
 
     @Test
+    fun completedVoiceSetupRemainsAccessibleInSettings() = runComposeUiTest {
+        val fixture = SettingsFixture()
+        var opened = false
+        setContent {
+            FixedDensity {
+                MaterialTheme {
+                    Surface(Modifier.width(390.dp).height(900.dp)) {
+                        fixture.Screen(onOpenSetup = { opened = true })
+                    }
+                }
+            }
+        }
+        onNodeWithText("Voice & dictation").assertIsDisplayed()
+        onNodeWithText("Manage").assertIsDisplayed()
+        onNodeWithTag("settings-onboarding-setup").performScrollTo().assertIsDisplayed().performClick()
+        runOnIdle { assertTrue(opened) }
+    }
+
+    @Test
+    fun deviceDetailsAreReachableFromGeneralSettings() = runComposeUiTest {
+        val fixture = SettingsFixture()
+        var opened = false
+        setContent {
+            FixedDensity {
+                MaterialTheme {
+                    Surface(Modifier.width(360.dp).height(640.dp)) {
+                        fixture.Screen(onOpenDevice = { opened = true })
+                    }
+                }
+            }
+        }
+        onNodeWithTag("settings-device").performScrollTo().assertIsDisplayed().performClick()
+        runOnIdle { assertTrue(opened) }
+    }
+
+    @Test
     fun compactSettingsKeepsTheOverviewVisibleAndOpensTheShelf() = runComposeUiTest {
         val fixture = SettingsFixture()
         setContent {
@@ -167,6 +203,7 @@ class SettingsWorkbenchUiTest {
             }
         }
         onNodeWithText("Settings").assertIsDisplayed()
+        onNodeWithTag("settings-onboarding-setup").assertDoesNotExist()
         onNodeWithContentDescription("Current Aurora theme preview").assertDoesNotExist()
         listOf("Appearance", "A little color", "Keep things still", "Soft glass", "Downloaded models")
             .forEach { onNodeWithText(it).assertIsDisplayed() }
@@ -599,13 +636,14 @@ internal class SettingsFixture {
     }
 
     @Composable
-    fun Screen(setupReady: Boolean? = null) {
+    fun Screen(onOpenSetup: (() -> Unit)? = null, onOpenDevice: (() -> Unit)? = null) {
         SettingsScreen(
-            onboardingSetupReady = setupReady,
             viewModel = settingsViewModel,
             themeViewModel = themeViewModel,
             rolloutModeSource = rolloutModeSource,
             onOpenDownloads = { shelfOpenCount += 1 },
+            onOpenOnboardingSetup = onOpenSetup,
+            onOpenDevice = onOpenDevice,
         )
     }
 }

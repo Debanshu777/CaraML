@@ -262,6 +262,7 @@ fun NavigationHost(
     // Resolve these only in the entries that need them. The host keeps the same
     // catalog across Search/Details and lets pending writes finish after navigation.
     val host = checkNotNull(LocalViewModelStoreOwner.current)
+    val openSetup: () -> Unit = { backStack.add(AppScreen.OnboardingSetup) }
 
     NavigationTransitionDisplay(
         modifier = modifier,
@@ -280,7 +281,7 @@ fun NavigationHost(
                     ChatScreen(
                         viewModel = chatViewModel,
                         onNavigateToSearch = { backStack.add(AppScreen.Search) },
-                        onNavigateToOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        onNavigateToOnboardingSetup = openSetup,
                         dictationReady = setup?.isReady(OnboardingCapability.DICTATION) == true,
                         readAloudReady = setup?.isReady(OnboardingCapability.READ_ALOUD) == true,
                         showOnboardingSetupResume = setup?.shouldResumeSetup == true,
@@ -379,8 +380,8 @@ fun NavigationHost(
                     SettingsScreen(
                         viewModel = koinViewModel(viewModelStoreOwner = host),
                         onOpenDownloads = { openDownloads(backStack) },
-                        onOpenOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
-                        onboardingSetupReady = onboarding?.snapshot?.collectAsStateWithLifecycle()?.value?.chatReady,
+                        onOpenOnboardingSetup = openSetup.takeIf { onboarding != null },
+                        onOpenDevice = { backStack.add(AppScreen.Device) },
                     )
                 }
             },

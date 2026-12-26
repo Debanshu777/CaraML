@@ -1,11 +1,14 @@
 package com.debanshu777.caraml.core.media
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
+import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import kotlin.random.Random
@@ -20,6 +23,7 @@ private const val MAX_ACTIVE_SESSION_COUNT = 256
 private const val MAX_SESSION_ENTRY_COUNT = 4_096
 private const val SESSION_DIRECTORY_PREFIX = "generated-media-"
 private val SAFE_FILE_STEM = Regex("[A-Za-z0-9_-]{1,64}")
+private val SAVED_FRAME = Regex("[A-Za-z0-9_-]{1,64}\\.[0-9]{4}\\.png")
 private val SAFE_SESSION_DIRECTORY = Regex("generated-media-[A-Za-z0-9_-]{1,64}")
 
 private object GeneratedMediaProcessCoordinator {
@@ -63,9 +67,10 @@ private object GeneratedMediaProcessCoordinator {
 }
 
 expect fun generatedMediaCacheDirectory(): String
+internal expect fun generatedMediaHistoryDirectory(): String
 
 class GeneratedMediaStore(
-    baseDirectory: String = generatedMediaCacheDirectory(),
+    baseDirectory: String? = null,
     sessionId: String = newSessionId(),
     private val maxFileBytes: Long = DEFAULT_MAX_MEDIA_FILE_BYTES,
     private val maxSessionBytes: Long = DEFAULT_MAX_MEDIA_SESSION_BYTES,
@@ -74,21 +79,28 @@ class GeneratedMediaStore(
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val fileSystem = FileSystem.SYSTEM
-    private val baseDirectory: Path
+    private val cacheDirectory: Path
     private val sessionDirectory: Path
+    // A custom root keeps embedded/test stores self-contained. In the app only the working
+    // session lives in the OS cache. Saved frames live next to the history database.
+    private val historyDirectory by lazy {
+        if (baseDirectory == null) generatedMediaHistoryDirectory().toPath(normalize = true)
+        else baseDirectory.toPath(normalize = true) / "chat-media"
+    }
     private var prepared = false
     private var storedBytes = 0L
     private var registeredBase: Path? = null
 
     init {
-        require(baseDirectory.isNotBlank()) { "Media cache directory is unavailable" }
+        val cache = baseDirectory ?: generatedMediaCacheDirectory()
+        require(cache.isNotBlank()) { "Media cache directory is unavailable" }
         require(SAFE_FILE_STEM.matches(sessionId)) { "Invalid media session identifier" }
         require(maxFileBytes > 0L) { "Invalid media size limit" }
         require(maxSessionBytes > 0L) { "Invalid media session size limit" }
         require(maxGlobalBytes >= maxSessionBytes) { "Invalid media global size limit" }
         require(maxAbandonedAgeMillis >= 0L) { "Invalid abandoned media age" }
-        this.baseDirectory = baseDirectory.toPath(normalize = true)
-        sessionDirectory = this.baseDirectory / "$SESSION_DIRECTORY_PREFIX$sessionId"
+        cacheDirectory = cache.toPath(normalize = true)
+        sessionDirectory = cacheDirectory / "$SESSION_DIRECTORY_PREFIX$sessionId"
     }
 
     suspend fun prepare() = withContext(Dispatchers.Default) {
@@ -139,30 +151,57 @@ class GeneratedMediaStore(
                 total + frameBytes
             }
 
-            val videoDirectory = sessionDirectory / messageId
-            fileSystem.createDirectories(sessionDirectory)
-            require(fileSystem.metadataOrNull(videoDirectory) == null) {
-                "Media identifier already exists"
+            writeSessionFrames(messageId, frames.size, batchBytes, publish) { index, target ->
+                writeAtomically(target, frames[index])
             }
-            requireSessionCapacity(batchBytes)
-            ensureGlobalCapacity(batchBytes)
-            ensureActive()
-            fileSystem.createDirectories(videoDirectory)
-            val paths = try {
-                frames.mapIndexed { index, bytes ->
-                    ensureActive()
-                    writeAtomically(
-                        videoDirectory / "frame-${index.toString().padStart(4, '0')}.png",
-                        bytes,
-                    ).toString()
-                }
-            } catch (error: Throwable) {
-                fileSystem.deleteRecursively(videoDirectory, mustExist = false)
-                throw error
-            }
-            publishOrDiscard(videoDirectory, batchBytes, paths, publish)
-            paths
         }
+    }
+
+    // A draft branch must remain usable if the parent is deleted before the first edited turn.
+    // Working-session files already survive thread deletion. Only copy reopened history files.
+    internal suspend fun branchPaths(messageId: String, paths: List<String>): List<String> =
+        withContext(Dispatchers.Default) {
+            GeneratedMediaProcessCoordinator.gate.withLock {
+                if (paths.none { SAVED_FRAME.matches(it.toPath().name) }) return@withLock paths
+                prepareLocked()
+                require(SAFE_FILE_STEM.matches(messageId))
+                val files = paths.map { checkNotNull(readableFile(it)) }
+                val size = files.fold(0L) { total, file ->
+                    saturatedAdd(total, checkNotNull(fileSystem.metadata(file).size))
+                }
+                writeSessionFrames(messageId, files.size, size, publish = null) { index, target ->
+                    fileSystem.copy(files[index], target)
+                }
+            }
+        }
+
+    private suspend fun writeSessionFrames(
+        messageId: String,
+        count: Int,
+        batchBytes: Long,
+        publish: ((List<String>) -> Boolean)?,
+        write: (Int, Path) -> Unit,
+    ): List<String> {
+        val directory = sessionDirectory / messageId
+        fileSystem.createDirectories(sessionDirectory)
+        require(fileSystem.metadataOrNull(directory) == null) { "Media identifier already exists" }
+        requireSessionCapacity(batchBytes)
+        ensureGlobalCapacity(batchBytes)
+        currentCoroutineContext().ensureActive()
+        fileSystem.createDirectory(directory, mustCreate = true)
+        val paths = try {
+            List(count) { index ->
+                currentCoroutineContext().ensureActive()
+                val target = directory / "frame-${index.toString().padStart(4, '0')}.png"
+                write(index, target)
+                target.toString()
+            }
+        } catch (error: Throwable) {
+            fileSystem.deleteRecursively(directory, mustExist = false)
+            throw error
+        }
+        publishOrDiscard(directory, batchBytes, paths, publish)
+        return paths
     }
 
     // Called under the media mutex so neither a reader nor clear() can race publication.
@@ -191,13 +230,104 @@ class GeneratedMediaStore(
 
     suspend fun read(path: String): ByteArray? = withContext(Dispatchers.Default) {
         GeneratedMediaProcessCoordinator.gate.withLock {
-            prepareLocked()
-            val contained = containedExistingPath(path) ?: return@withLock null
-            val metadata = fileSystem.metadataOrNull(contained) ?: return@withLock null
-            val size = metadata.size ?: return@withLock null
-            if (!metadata.isRegularFile || size <= 0L || size > maxFileBytes) return@withLock null
-            fileSystem.read(contained) { readByteArray() }
+            try {
+                val file = readableFile(path) ?: return@withLock null
+                fileSystem.read(file) { readByteArray() }
+            } catch (_: IOException) {
+                null // A file can disappear between resolving a transcript and displaying it.
+            }
         }
+    }
+
+    // Only accepted, non-temporary turns reach this point. Copy directly between files so
+    // branching and saving a video never require decoding or buffering all of its frames.
+    internal suspend fun retain(
+        threadId: String,
+        media: Map<String, List<String>>,
+        commit: suspend () -> Unit,
+    ) = withContext(Dispatchers.Default) {
+        GeneratedMediaProcessCoordinator.gate.withLock {
+            require(SAFE_FILE_STEM.matches(threadId))
+            val directory = historyDirectory / threadId
+            fileSystem.createDirectories(historyDirectory)
+            check(isSafeDirectory(historyDirectory))
+            if (fileSystem.metadataOrNull(directory) == null) fileSystem.createDirectory(directory, mustCreate = true)
+            check(isSafeDirectory(directory))
+            val created = mutableListOf<Path>()
+            var committed = false
+            try {
+                for ((messageId, sources) in media) {
+                    require(SAFE_FILE_STEM.matches(messageId) && sources.size in 1..MAX_SESSION_ENTRY_COUNT)
+                    sources.forEachIndexed { index, source ->
+                        ensureActive()
+                        val file = checkNotNull(readableFile(source))
+                        val target = directory / frameName(messageId, index)
+                        check(fileSystem.metadataOrNull(target) == null)
+                        created.add(target)
+                        fileSystem.copy(file, target)
+                    }
+                }
+                ensureActive()
+                // Once the database commits, cancellation must never roll back the files alone.
+                withContext(NonCancellable) {
+                    commit()
+                    committed = true
+                }
+            } finally {
+                if (!committed) created.forEach { runCatching { fileSystem.delete(it, mustExist = false) } }
+            }
+        }
+    }
+
+    internal suspend fun savedPaths(threadId: String, messageId: String, count: Int): List<String>? =
+        withContext(Dispatchers.Default) {
+            if (!SAFE_FILE_STEM.matches(threadId) || !SAFE_FILE_STEM.matches(messageId) ||
+                count !in 1..MAX_SESSION_ENTRY_COUNT
+            ) return@withContext null
+            GeneratedMediaProcessCoordinator.gate.withLock {
+                try {
+                    val directory = historyDirectory / threadId
+                    if (!isSafeDirectory(historyDirectory) || !isSafeDirectory(directory)) return@withLock null
+                    List(count) { index ->
+                        val path = directory / frameName(messageId, index)
+                        if (!isRegularMediaFile(path)) return@withLock null
+                        path.toString()
+                    }
+                } catch (_: IOException) {
+                    null
+                }
+            }
+        }
+
+    internal suspend fun deleteHistory(threadId: String) = withContext(Dispatchers.Default) {
+        if (!SAFE_FILE_STEM.matches(threadId)) return@withContext
+        GeneratedMediaProcessCoordinator.gate.withLock {
+            val directory = historyDirectory / threadId
+            if (!isSafeDirectory(historyDirectory) || !isSafeDirectory(directory)) return@withLock
+            fileSystem.deleteRecursively(directory, mustExist = false)
+        }
+    }
+
+    private fun frameName(messageId: String, index: Int) = "$messageId.${index.toString().padStart(4, '0')}.png"
+
+    private fun isSafeDirectory(path: Path) =
+        fileSystem.metadataOrNull(path)?.let { it.isDirectory && it.symlinkTarget == null } == true
+
+    private fun isRegularMediaFile(path: Path) = fileSystem.metadataOrNull(path)?.let {
+        it.isRegularFile && it.symlinkTarget == null && (it.size ?: 0L) in 1..maxFileBytes
+    } == true
+
+    private suspend fun readableFile(path: String): Path? {
+        val candidate = runCatching { path.toPath(normalize = true) }.getOrNull() ?: return null
+        val directory = candidate.parent ?: return null
+        if (SAVED_FRAME.matches(candidate.name) && directory.parent == historyDirectory) {
+            if (!SAFE_FILE_STEM.matches(directory.name) ||
+                !isSafeDirectory(historyDirectory) || !isSafeDirectory(directory)
+            ) return null
+            return candidate.takeIf(::isRegularMediaFile)
+        }
+        prepareLocked()
+        return containedExistingPath(path)?.takeIf(::isRegularMediaFile)
     }
 
     suspend fun clear() = withContext(Dispatchers.Default) {
@@ -223,14 +353,14 @@ class GeneratedMediaStore(
 
     private suspend fun prepareLocked() {
         if (prepared) return
-        fileSystem.createDirectories(baseDirectory)
-        val baseMetadata = requireNotNull(fileSystem.metadataOrNull(baseDirectory)) {
+        fileSystem.createDirectories(cacheDirectory)
+        val baseMetadata = requireNotNull(fileSystem.metadataOrNull(cacheDirectory)) {
             "Media cache directory is unavailable"
         }
         require(baseMetadata.isDirectory && baseMetadata.symlinkTarget == null) {
             "Media cache directory is unsafe"
         }
-        val canonicalBase = fileSystem.canonicalize(baseDirectory)
+        val canonicalBase = fileSystem.canonicalize(cacheDirectory)
         val activeMetadata = fileSystem.metadataOrNull(sessionDirectory)
         require(
             activeMetadata == null ||
@@ -261,10 +391,10 @@ class GeneratedMediaStore(
         requiredFreeBytes: Long,
     ) {
         val activeSessions = GeneratedMediaProcessCoordinator.activeSessions(canonicalBase)
-        val candidates = fileSystem.listOrNull(baseDirectory)
+        val candidates = fileSystem.listOrNull(cacheDirectory)
             .orEmpty()
             .filter { candidate ->
-                candidate.parent == baseDirectory &&
+                candidate.parent == cacheDirectory &&
                     SAFE_SESSION_DIRECTORY.matches(candidate.name)
             }
         val abandonedCandidates = candidates.filterNot(activeSessions::contains)
@@ -353,7 +483,7 @@ class GeneratedMediaStore(
     }
 
     private fun deleteContainedSession(path: Path, canonicalBase: Path): Boolean {
-        if (path.parent != baseDirectory || !SAFE_SESSION_DIRECTORY.matches(path.name)) return false
+        if (path.parent != cacheDirectory || !SAFE_SESSION_DIRECTORY.matches(path.name)) return false
         if (path in GeneratedMediaProcessCoordinator.activeSessions(canonicalBase)) return false
         val metadata = runCatching { fileSystem.metadataOrNull(path) }.getOrNull() ?: return true
         return runCatching {

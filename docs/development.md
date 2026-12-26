@@ -26,6 +26,12 @@ The Pixel smoke test used a public “Name three planets” prompt on SmolLM2 13
 
 The editor regression selects text in an image prompt, switches modes, sends a text prompt and checks the original selection on return. The departing field can report a collapsed cursor when it loses focus. Only the active editor can update a draft or its selection.
 
+Exercise `ChatHistoryDatabaseTest` when changing storage. Its version-one fixture verifies that an upgrade retains saved text, tags and pins. `ConversationHistoryTest` and `GeneratedMediaStoreTest` cover saved media, missing files and session cleanup. Exercise drawer navigation and `ConversationLibraryUiTest` with mixed results so selecting a media row returns to the correct mode. Confirm that **Settings → Your device** opens the information page and Back returns to Settings.
+
+The shared `FrostedPageScaffold` draws the app bar over scrollable content. Keep the top inset inside each scroller so the first item clears the controls at rest and can move behind them. `FrostedPageScaffoldUiTest` checks glass sampling and touch handling. `ConversationScreenUiTest` checks that messages can scroll behind the fixed header and that changing Incognito mode never copies a draft. `ConversationHistoryTest` covers which turns reach local history. `ChatBrandInteractionUiTest` and `SettingsWorkbenchUiTest` cover speech setup access after both downloads verify.
+
+`ChatViewModelQuarantineRetryTest`, `ChatViewModelRetryTest` and `CreateWorkbenchUiTest` exercise the single automatic fallback, explicit retries and the success notice. A second alternative must stop the load instead of starting a retry loop.
+
 The chat lifecycle tests cover a short background visit, release after the grace period, pressure during generation, pending admission, and switching between creation modes. Verify that returning to Chat restores the previous text exchange without inserting a media prompt.
 
 After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.

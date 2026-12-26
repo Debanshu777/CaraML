@@ -46,6 +46,22 @@ import kotlin.test.assertTrue
 
 class ChatBrandInteractionUiTest {
     @Test
+    fun completedVoiceDownloadsHideSetupEvenWithAnotherChatModel() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                ChatScreenContent(
+                    uiState = ChatUiState.Ready(),
+                    onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                    showOnboardingSetupResume = true, dictationReady = true, readAloudReady = true,
+                    modifier = Modifier.requiredSize(390.dp, 800.dp),
+                )
+            }
+        }
+        onNodeWithTag("chat-resume-onboarding-setup").assertDoesNotExist()
+        onNode(hasSetTextAction()).assertExists()
+    }
+
+    @Test
     fun shuffledStarterCanBeReplacedUntilTheFirstEditAndNeverSendsItself() = runComposeUiTest {
         val sent = mutableListOf<String>()
         var resumed = 0
@@ -59,7 +75,8 @@ class ChatBrandInteractionUiTest {
                     ChatScreenContent(
                         uiState = ChatUiState.Ready(),
                         onSelectModel = {}, onSendMessage = sent::add, onCancelGeneration = {}, onNavigateToSearch = {},
-                        showOnboardingSetupResume = true, onNavigateToOnboardingSetup = { resumed++ },
+                        showOnboardingSetupResume = true, dictationReady = false,
+                        onNavigateToOnboardingSetup = { resumed++ },
                         modifier = Modifier.requiredSize(390.dp, 800.dp),
                     )
                 }

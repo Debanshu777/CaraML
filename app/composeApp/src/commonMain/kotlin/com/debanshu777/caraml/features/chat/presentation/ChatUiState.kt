@@ -37,6 +37,7 @@ sealed interface ChatUiState {
         val topModels: ImmutableList<LocalModelEntity> = persistentListOf(),
         val generationMode: GenerationMode = GenerationMode.Text,
         val isGenerating: Boolean = false,
+        val optimizedLoadId: Long? = null,
     ) : ChatUiState
 }
 

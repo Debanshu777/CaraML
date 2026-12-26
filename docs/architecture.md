@@ -163,6 +163,12 @@ ChatViewModel
             → stable-diffusion.cpp (C++)
 ```
 
+A model load can try one alternative proposed by the admission checks for the same installation. The alternate request passes through admission again without inherited risk approval or another backend alternative. Both loads share a cancellation boundary. Only the winning attempt can publish a success notice, and dismissal is scoped to its generation.
+
+Settings shows **Voice & dictation** when the host provides the setup action. It does not observe download progress or depend on a particular starter chat model.
+
+Text sessions start with `ActiveConversation.temporary = false`. The Incognito switch creates a fresh conversation ID. `ConversationHistory` skips writes for temporary sessions and propagates the temporary flag when branching. Each mode keeps its active session while another is visible. Switching privacy starts a separate conversation.
+
 `ChatViewModel` owns turn admission, model selection and cancellation. It passes the selected model ID with each turn. `GenerateMediaUseCase` looks up defaults for that ID in the setup registry, splits the prompt at the first pipe and fills missing step counts from the diffusion policy. Both image and video paths publish through the same session’s `GeneratedMediaStore`. The ViewModel checks the message ID inside the store callback so the store can discard files from a superseded turn.
 
 `ChatScreen` collects the stream with the lifecycle and passes a deferred read to `ChatScreenContent`. The page observes compaction, the list observes the active message ID and only that item reads the full stream. The chart observes availability and reads measurements while open. One composer definition serves both the inline and docked positions.
@@ -221,13 +227,13 @@ The paging source deduplicates repositories, retries failed pages, and keeps the
 
 ## State and ownership
 
-### Local text history
+### Local conversation history
 
-`ConversationHistory` serializes writes, reads and deletes in the chat ViewModel scope. A separate Room database (`chat_history.db`, schema 1) opens on first use. It has no destructive migration fallback. Android uses the no-backup directory, iOS uses a backup-excluded Application Support folder, and desktop uses local app data. The database contains plain text. It has no separate application-level encryption.
+`ConversationHistory` serializes writes, reads and deletes in the chat ViewModel scope. A separate Room database (`chat_history.db`, schema 2) opens on first use. It has no destructive migration fallback. Android uses the no-backup directory, iOS uses a backup-excluded Application Support folder, and desktop uses local app data. The database contains plain text and media references without separate application-level encryption. The 1 → 2 migration adds a thread mode with a default of `Text` and a nullable message file count. It does not recreate tables or rewrite titles, tags, pins, branch IDs or messages.
 
-Only terminal turns write the unsaved suffix, including visible partial replies and delivery status. Closing the app during generation or before a write finishes can lose that turn. Speech recordings, thinking, runtime metrics, system instructions, images and videos stay outside this store. A temporary conversation bypasses writes. Opening another conversation replaces the transcript and resets native context before the next prompt.
+Only terminal turns write the unsaved suffix, including visible partial replies and delivery status. Closing the app during generation or before a write finishes can lose that turn. Speech recordings, thinking, runtime metrics and system instructions stay outside this store. For a completed image or video, `GeneratedMediaStore` retains the image or numbered frames under the thread and message IDs in private app storage. Room stores a count rather than file bytes or absolute paths. Temporary session cleanup leaves saved media alone. Deleting a media chat also removes its saved files. A temporary conversation bypasses writes. Opening another conversation replaces the transcript and resets native context before the next prompt.
 
-Search observes matching thread metadata while the library is visible. SQLite scans for literal substrings, with case folding for ASCII. Each chat has an opaque ID, a prompt-derived or user-edited title, comma-separated tags and optional parent and fork message IDs. Each branch copies the earlier visible turns with independent IDs on its first saved turn. Deleting a parent keeps those copies. Future generated titles and a separate embedding index could reference these IDs. There is no automatic retrieval from other chats, AI title generation or vector indexing today.
+On all three platforms, `chat-media` lives alongside app data, separate from the temporary generation cache. The sidebar and search sheet observe thread metadata. Selecting a row opens its generation mode and loads that transcript. The sidebar limits the number of rendered rows and search can reach the rest. SQLite scans for literal substrings, with case folding for ASCII. Each chat has an opaque ID, a prompt-derived or user-edited title, comma-separated tags and optional parent and fork message IDs. Each branch copies the earlier visible turns with independent IDs on its first saved turn. Deleting a parent keeps those copies. Future generated titles and a separate embedding index could reference these IDs. There is no automatic retrieval from other chats, AI title generation or vector indexing today.
 
 Model details computes transfer progress, variant controls and batch errors through `projectDetailDownloads`. This function receives current data and performs no I/O. The ViewModel owns the subscription and publishes the result.
 

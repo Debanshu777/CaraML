@@ -227,6 +227,8 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
+- Shared frosted headers keep controls fixed over scrolling content. Sidebar history restores each conversation in its original mode. The Room 1 → 2 migration retains existing text chats. The Chat switch starts a fresh Incognito session. Settings owns device details and speech setup. Model loading allows one checked fallback for the selected model.
+
 - Switching modes preserves the draft selection. History editing supports Next and Done, failed saves offer a retry, and short-context restores have a bounded fallback. Late model visits and invalidated fit estimates stay out of the UI.
 
 - Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
@@ -252,7 +254,7 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 - Model details adds a full Model card tab with images, wrapping tables, and revision-aware relative links. Three swipeable text tabs retain the complete overview and pin below the top bar while scrolling. Switching pinned tabs opens the selected section at its beginning. The header shares search’s frosting and reveals the model name when the expanded title scrolls out of view. Technical facts remain grouped. Screen recreation reuses active requests and loaded data, and tab/scroll state survives changes between compact, rail, and sidebar navigation; the ViewModel prepares Markdown once per fetched document for reuse across tab changes. README retry remains independent of downloads. See the [model details guide](../../docs/models.md#model-details).
 
-- Search keeps its state when Downloads opens. Filters sits inside the full-width field, Downloads in the Models app bar, and Device in the sidebar. Up to four recent model visits appear in a grid, and catalog search shows complete local variant counts.
+- Search keeps its state when Downloads opens. Filters sits inside the full-width field, Downloads in the Models app bar, and device details in Settings. Up to four recent model visits appear in a grid, and catalog search shows complete local variant counts.
 - Unified Model search and Downloads rendering in `ModelRow`, with pure presentation-state mappers and shared selection, repair, recommendation and avatar behavior.
 
 - Model row dividers start at the title column, after the avatar, and extend through the list’s trailing gutter to the content-pane edge.
