@@ -63,6 +63,8 @@ before publication, and direct session close retry after a failed native release
 
 ## Model Hub migration checks
 
+Run `./gradlew :app:composeApp:jvmTest --tests '*Suggest*' --tests '*DeviceGuidance*' --tests '*ModelRecommendationServiceTest*' --tests '*Settings*'` for ranked and provisional picks, resource refresh, pressure guidance, privacy confirmations and overlapping history migration. Use fixture data when verifying deletion and reset.
+
 Exercise filter changes through `ModelViewModel.applyDiscoverFilters`, the same
 entry point used by the sheet. `ModelViewModelRecommendationTest` covers local
 sorting, remote sorting and a change of format while a page is loading.

@@ -49,10 +49,11 @@ class DefaultSettingsRepository(
             if (decoded?.legacy == true) {
                 val compact = historyCodec.encode(decoded.models)
                 try {
-                    dataStore.edit { prefs ->
-                        // A newer visit may have committed while this snapshot was decoded.
+                    val latest = dataStore.edit { prefs ->
+                        // A newer visit or a clear may have committed while we decoded this snapshot.
                         if (prefs[recentlyViewedModelsKey] == encoded) prefs[recentlyViewedModelsKey] = compact
-                    }
+                    }[recentlyViewedModelsKey]
+                    if (latest != compact) return@map latest?.let(historyCodec::decode)?.models.orEmpty()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -79,6 +80,14 @@ class DefaultSettingsRepository(
                 )
             }
         }
+    }
+
+    override suspend fun clearRecentlyViewedModels(): Boolean {
+        dataStore.edit { prefs ->
+            prefs.remove(recentlyViewedModelsKey)
+            prefs.remove(recoveredHistoryKey)
+        }
+        return true
     }
 
     private fun readSettings(prefs: Preferences): AppSettings =

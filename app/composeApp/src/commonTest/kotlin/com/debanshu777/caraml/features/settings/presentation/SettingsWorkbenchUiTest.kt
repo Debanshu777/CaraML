@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsNotSelected
@@ -104,7 +105,7 @@ class SettingsWorkbenchUiTest {
                 }
             }
 
-            listOf("Appearance", "Recommendations", "Generation", "Runtime").forEach { label ->
+            listOf("Appearance", "Recommendations", "Generation", "Runtime", "Privacy & inference").forEach { label ->
                 onNodeWithText(label).performScrollTo().assertIsDisplayed()
             }
 
@@ -116,6 +117,44 @@ class SettingsWorkbenchUiTest {
             assertTrue(abs(section.right - divider.right) <= 1f)
             assertTrue(divider.height <= 1.5f, "Settings divider was ${divider.height}px high")
         }
+
+    @Test
+    fun privacyActionsRequireTheirOwnConfirmationAndExposeProgressAndFailure() = runComposeUiTest {
+        var change by mutableStateOf<PrivacyChange?>(null)
+        val confirmed = mutableListOf<PrivacyAction>()
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.width(390.dp).height(800.dp)) {
+                    PrivacySettingsSection(
+                        change = change,
+                        canResetCalibration = true,
+                        onConfirm = {
+                            confirmed += it
+                            change = PrivacyChange(it, PrivacyStatus.Working)
+                        },
+                    )
+                }
+            }
+        }
+        onNodeWithText("Clear views").performClick()
+        onNodeWithText("Clear recent model views?").assertIsDisplayed()
+        onNodeWithText("Cancel").performClick()
+        runOnIdle { assertTrue(confirmed.isEmpty()) }
+        onNodeWithText("Reset data").performClick()
+        onNodeWithText("Reset performance data?").assertIsDisplayed()
+        onNodeWithText("Reset").performClick()
+        onNodeWithText("Resetting performance data…").assertIsDisplayed()
+        onNodeWithText("Clear views").assertIsNotEnabled()
+        runOnIdle { change = PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Failed) }
+        onNodeWithText("Couldn’t reset performance data. Try again.").assertIsDisplayed()
+        onNodeWithText("Clear views").performClick()
+        onNodeWithText("Clear").performClick()
+        runOnIdle {
+            assertEquals(listOf(PrivacyAction.Performance, PrivacyAction.RecentViews), confirmed)
+            change = PrivacyChange(PrivacyAction.RecentViews, PrivacyStatus.Complete)
+        }
+        onNodeWithText("Recent views cleared.").assertIsDisplayed()
+    }
 
     @Test
     fun compactSettingsKeepsTheOverviewVisibleAndOpensTheShelf() = runComposeUiTest {
@@ -541,6 +580,10 @@ class SettingsWorkbenchUiTest {
                 .assertIsOn()
                 .performClick()
                 .assertIsOff()
+            onNodeWithContentDescription("Clear recent model views")
+                .performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            onNodeWithContentDescription("Reset performance data")
+                .performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
 }
 
@@ -549,7 +592,7 @@ internal class SettingsFixture {
         private set
     private val settingsRepository = FakeSettingsRepository()
     private val themeRepository = WorkbenchThemeRepository()
-    private val settingsViewModel = SettingsViewModel(settingsRepository)
+    private val settingsViewModel = SettingsViewModel(settingsRepository, resetCalibration = { true })
     private val themeViewModel = ThemeViewModel(themeRepository)
     private val rolloutModeSource = RecommendationRolloutModeSource {
         RecommendationRolloutMode.V2

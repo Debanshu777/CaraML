@@ -21,6 +21,7 @@ import com.debanshu777.caraml.core.recommendation.canonicalDownloadRemoteObjectI
 import com.debanshu777.caraml.core.recommendation.CalibrationRunResult
 import com.debanshu777.caraml.core.recommendation.CalibrationSource
 import com.debanshu777.caraml.core.recommendation.NoCalibrationSource
+import com.debanshu777.caraml.core.recommendation.OptimizationPriority
 import com.debanshu777.caraml.core.recommendation.QuickCalibrationRunner
 import com.debanshu777.caraml.core.recommendation.RecommendationProfile
 import com.debanshu777.caraml.core.recommendation.WorkloadConfig
@@ -114,10 +115,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 private const val MODELS_VOLUME = "models"
 private const val MAX_LOADED_MODELS = 256
@@ -436,9 +439,18 @@ class ModelViewModel(
     private val downloadAdmissionPolicy = DownloadAdmissionPolicy()
     private val downloadStorageEstimator = DownloadStorageEstimator()
     private val downloadEvidenceFactory = DownloadEvidenceFactory(PersistedModelEvidenceCodec())
+    private var savedRecommendationProfile = RecommendationProfile()
     private var recommendationProfile = RecommendationProfile()
+    private val _browsePriority = MutableStateFlow<OptimizationPriority?>(null)
+    val browsePriority: StateFlow<OptimizationPriority?> = _browsePriority.asStateFlow()
+
+    /** A Discover-only preference. Null follows the saved setting, including subsequent edits. */
+    fun setBrowsePriority(priority: OptimizationPriority?) {
+        _browsePriority.value = priority
+    }
+
     val recentlyViewedModels: StateFlow<List<RecentlyViewedModel>> = settingsRepository.getRecentlyViewedModels()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), emptyList())
 
     private val _recommendedModels = MutableStateFlow<List<RecommendedModelUiState>>(emptyList())
     val recommendedModels: StateFlow<List<RecommendedModelUiState>> = _recommendedModels.asStateFlow()
@@ -452,6 +464,7 @@ class ModelViewModel(
 
     private var recommendationSession: RecommendationQuerySession? = null
     private var recommendationJob: Job? = null
+    private var fitRefreshJob: Job? = null
     private var recommendationAppendJob: Job? = null
     private var listRequestJob: Job? = null
     private var detailRequestJob: Job? = null
@@ -678,6 +691,27 @@ class ModelViewModel(
             startPageQuery(null)
         } else if (recommendingForDetail && _results.value.models.isNotEmpty()) {
             startRecommendations(_results.value.models, defaultRecommendationWorkload(_browseMode.value))
+        } else if (recommendationSession?.snapshot?.resources
+                ?.isFreshAt(Clock.System.now().toEpochMilliseconds()) == false
+        ) {
+            refreshBrowseFit()
+        }
+    }
+
+    /** Recheck local resources for already loaded candidates without repeating discovery. */
+    fun refreshBrowseFit() {
+        val session = recommendationSession ?: return
+        if (recommendingForDetail || fitRefreshJob?.isActive == true) return
+        fitRefreshJob = viewModelScope.launch {
+            if (recommendationSession !== session) return@launch
+            val refreshed = readDeviceValue {
+                recommendationService.rerank(session, recommendationProfile, refreshResources = true)
+                session.state.value
+            }
+            // Keep catalog rows available, but withhold estimates after a failed resource read.
+            if (recommendationSession === session) {
+                _recommendedModels.value = refreshed.orEmpty()
+            }
         }
     }
 
@@ -1600,7 +1634,7 @@ class ModelViewModel(
         val refreshed = recommendationService.refreshForAdmission(
             session,
             state,
-            recommendationProfile,
+            savedRecommendationProfile,
         ) ?: return DownloadAdmission.Blocked(com.debanshu777.caraml.core.recommendation.AssessmentReason.RESOURCE_READING_UNAVAILABLE)
         ensureCurrentDetail()
         _recommendedModels.update { current ->
@@ -1793,6 +1827,7 @@ class ModelViewModel(
         workload: WorkloadConfig,
         source: String = "list",
     ) {
+        fitRefreshJob?.cancel()
         recommendationJob?.cancel()
         recommendationSession?.cancel()
         recommendingForDetail = source == "details"
@@ -1811,8 +1846,15 @@ class ModelViewModel(
             recommendationService.setOrdering(session, recommendationOrdering)
             // Finish the initial assessment before processing edits to the saved profile.
             var initial = true
-            settingsRepository.getSettings().map { it.recommendationProfile }
+            val savedProfiles = settingsRepository.getSettings().map { it.recommendationProfile }
                 .distinctUntilChanged()
+                .onEach { savedRecommendationProfile = it }
+            val profiles = if (source != "details" && mode == ModelHubBrowseMode.LanguageModels) {
+                savedProfiles.combine(browsePriority) { saved, priority ->
+                    if (priority == null) saved else saved.copy(optimizationPriority = priority)
+                }
+            } else savedProfiles
+            profiles.distinctUntilChanged()
                 .collect { profile ->
                     recommendationProfile = profile
                     if (initial) {
@@ -1826,6 +1868,8 @@ class ModelViewModel(
     }
 
     private fun clearRecommendations() {
+        fitRefreshJob?.cancel()
+        fitRefreshJob = null
         recommendationAppendJob?.cancel()
         recommendationAppendJob = null
         recommendationJob?.cancel()

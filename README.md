@@ -25,6 +25,8 @@
 
 ## What you can do offline
 
+[Search, tag, pin or branch text chats](docs/demo.md#saved-and-temporary-chats) in local history. Temporary chats stay out of the library. Regular chats are stored as plain text on your device.
+
 Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
 
 ## Download size and performance
@@ -165,7 +167,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- Text chats now save on this device. [Search, pin, tag or branch a chat](docs/demo.md#saved-and-temporary-chats), or start a temporary one to keep it out of history.
+- Models can suggest a loaded catalog result for your device. [Check the evidence and privacy controls](docs/models.md#device-guidance-and-privacy) before choosing a file.
 
 - Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
 - Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).
