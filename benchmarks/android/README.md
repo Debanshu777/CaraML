@@ -112,6 +112,8 @@ PYTHON
 
 ## Recent Changes
 
+- The [Models and Downloads benchmark](#models-and-downloads) measures two round trips on the production navigation stack, including the first visit to Downloads. The opt-in journey works with an empty catalog.
+
 - Use [the native Perfetto configuration](chat-interaction.pbtxt) for separate [drawer, Downloads, scrolling and keyboard recordings](../../docs/benchmarks.md#navigation-scrolling-and-search). Capture screenshots outside the measured interval.
 
 - [chat-interaction.pbtxt](chat-interaction.pbtxt) records eight seconds of frame, scheduler and window activity for the starter prompt check. See the [capture procedure and results](../../docs/benchmarks.md#starter-and-keyboard-traces). Keep system traces local because they can include unrelated process and window metadata.
@@ -168,6 +170,7 @@ The [onboarding model journey](#onboarding-model-journey) measures the real onbo
 | `CachePreservingStartupBenchmark.processColdCachesPreserved` | Opt-in fresh process after an untimed ready launch; preserves shader/kernel caches | `timeToInitialDisplayMs`, `timeToFullDisplayMs` |
 | `ChatScrollBenchmark.chatHistory` | Production chat screen/shell/effects with 200 fixed messages; 6 scrolls up, 4 down | `frameDurationCpuMs`, `frameOverrunMs` percentiles |
 | `ShortChatScrollBenchmark.fastFling / markdownFling / streamingFling` | Opt-in bounded fast flings with plain history, rich completed history, or synthetic live updates | Same frame metrics |
+| `ModelNavigationBenchmark.modelsAndDownloads` | Opt-in Models → Downloads → Back twice, after opening Models outside measurement | Same frame metrics |
 
 All startup tests are **fresh process** launches. Warmup compilation does not mean
 warm startup; only `coldBaselineProfile` explicitly tests the packaged profile. The runner clears only the benchmark
@@ -304,6 +307,19 @@ AGP copies output beneath
 `benchmarks/android/build/outputs/connected_android_test_additional_output/`.
 Open `.perfetto-trace` files in Android Studio or [Perfetto](https://ui.perfetto.dev/).
 The HTML test report is under `benchmarks/android/build/reports/androidTests/`.
+
+### Models and Downloads
+
+Use the [UI benchmark device setup](#ui-performance-and-baseline-profiles) with a compact portrait window. Start with the isolated benchmark app idle and no transfers in progress. On a fresh install the journey chooses **Maybe later**. It leaves the regular app untouched. No installed model or successful network response is required. Use the same network conditions and installed inventory for both builds. For a repeatable empty catalog, run offline with the benchmark app already installed.
+
+```bash
+ANDROID_SERIAL=SERIAL ./gradlew :benchmarks:android:connectedBenchmarkAndroidTest \
+  '-Pandroid.testInstrumentationRunnerArguments.class=com.debanshu777.caraml.benchmark.tests.ModelNavigationBenchmark#modelsAndDownloads' \
+  '-Pandroid.testInstrumentationRunnerArguments.notAnnotation=com.debanshu777.caraml.benchmark.tests.ProfileGeneration' \
+  -Pandroid.testInstrumentationRunnerArguments.iterations=5
+```
+
+Three compilation warmups precede the measured iterations. Each iteration starts a fresh app process and opens Models before timing begins. The controller waits for the destination search field and disappearance of the outgoing field on every transition. Compare the frame overrun and CPU duration percentiles across runs. Use the [FrameTimeline query](../../docs/benchmarks.md#reproduce-the-four-interactions) on the local Perfetto recordings for dropped frames and missed app deadlines. The test asserts navigation completion. Timing comparisons need matched devices and conditions.
 
 ## Compare changes
 

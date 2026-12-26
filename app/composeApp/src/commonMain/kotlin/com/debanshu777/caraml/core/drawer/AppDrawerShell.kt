@@ -22,6 +22,7 @@ import com.debanshu777.caraml.core.ui.layout.adaptiveLayoutPolicy
 
 /** Full app-window width before persistent navigation consumes horizontal space. */
 internal val LocalAppWindowWidth = compositionLocalOf<Dp?> { null }
+internal val LocalAppWindowHeight = compositionLocalOf<Dp?> { null }
 
 private val generationDestinations = mapOf(
     "chat" to GenerationMode.Text,
@@ -97,6 +98,7 @@ fun AppDrawerShell(
         }
         BoxWithConstraints(modifier = modifier) {
             val appWindowWidth = maxWidth
+            val appWindowHeight = maxHeight
             val navigation = adaptiveLayoutPolicy(maxWidth, AppContentKind.Chat).navigation
             val effectiveNavigation = if (
                 focusModeController.isActive && currentScreen == AppScreen.Home
@@ -116,6 +118,7 @@ fun AppDrawerShell(
                 content = {
                     CompositionLocalProvider(
                         LocalAppWindowWidth provides appWindowWidth,
+                        LocalAppWindowHeight provides appWindowHeight,
                         LocalAppNavigationLayout provides effectiveNavigation,
                         LocalNavigationMenuAction provides if (
                             effectiveNavigation == AppNavigationLayout.ModalSidebar &&

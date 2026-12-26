@@ -62,6 +62,19 @@ The trace has no per-composable names. This single pass cannot establish a
 speedup or quantify heap savings. The [subscription tests](development.md#model-hub-migration-checks)
 check observer lifetimes directly.
 
+### Shared viewport and long chats
+
+The app now shares a measured height with full-window Models and Downloads pages. Inset panes still measure their own space. The [Models and Downloads benchmark](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/README.md#models-and-downloads) repeats the round trip separately from setup. The table uses the four manual Perfetto journeys below on the same Pixel 9 with one recent model, 30 loaded results and R8 APK `2e40511f450075ffd8c9409dbd3cdf47f2a3b52738f9056bfa1ead5cebded5ef`.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 424 | 2 | 3 | 6.97 | 26.19 |
+| Models ↔ Downloads | 438 | 0 | 2 | 4.09 | 48.92 |
+| Scroll and reverse | 458 | 0 | 0 | 4.09 | 9.34 |
+| Search keyboard | 163 | 0 | 0 | 6.28 | 8.72 |
+
+All four traces passed the trace health checks, with four complete keyboard inset animations. The first visit still dropped two frames. Two late drawer frames spent 17.24 and 20.69 ms in Compose measurement and layout. The results vary across single runs and do not establish a navigation speedup. Chat entrance tracking is covered separately by a 2,000-message JVM test.
+
 ### Reproduce the four interactions
 
 Use the [native Perfetto recording procedure](#how-to-capture-the-interaction) below. Substitute the gestures here for the starter tap. Give each scenario a separate eight-second recording and wait about one second before the first input. Keep screen captures outside the timed interval.

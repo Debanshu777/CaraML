@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.offset
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.motion.modelTransitionContent
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
+import com.debanshu777.caraml.core.ui.layout.PageViewport
 import com.debanshu777.caraml.core.ui.layout.ResponsiveContentPane
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -81,8 +82,7 @@ fun FrostedPageScaffold(
     // Blank chrome must also own its hit area; blurred rows behind it are not tap targets.
     val chromeHitArea = Modifier.pointerInput(Unit) { detectTapGestures { } }
     val pageInsets = if (contentHandlesIme) Modifier else Modifier.windowInsetsPadding(imeInsets)
-    BoxWithConstraints(modifier.fillMaxSize().then(pageInsets)) {
-        val viewportHeight = maxHeight
+    PageViewport(modifier.fillMaxSize().then(pageInsets), fullHeight = contentHandlesIme) { viewportHeight ->
         val compactIme by remember(compactWhenIme, contentHandlesIme, imeInsets, density, viewportHeight) {
             derivedStateOf {
                 if (!compactWhenIme) return@derivedStateOf false
@@ -91,14 +91,15 @@ fun FrostedPageScaffold(
                 keyboard > 0 && available < 240.dp
             }
         }
-        val maxHeaderHeight = maxHeight * .45f
-        val headerOverflow = scrollableHeader && maxHeight < 480.dp
+        val maxHeaderHeight = viewportHeight * .45f
+        val headerOverflow = scrollableHeader && viewportHeight < 480.dp
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = snackbarHost,
             topBar = {
-                Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.then(chrome).then(chromeHitArea).testTag("page-sticky-chrome")) {
+                val trackHeader = if (stickyHeader != null) Modifier.onSizeChanged { headerHeight = it.height } else Modifier
+                Box(Modifier.fillMaxWidth().then(trackHeader).then(chrome).then(chromeHitArea).testTag("page-sticky-chrome")) {
                     if (glass) ChromeBackdrop(haze, style, fadeAtBottom = true,
                         fade = if (stickyHeader == null) effects.chromeFade else 0.dp)
                     if (header == null || compactIme) {

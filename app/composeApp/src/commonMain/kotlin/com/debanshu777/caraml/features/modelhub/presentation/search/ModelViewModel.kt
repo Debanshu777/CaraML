@@ -35,15 +35,12 @@ import com.debanshu777.caraml.core.platform.ResourceSnapshot
 import com.debanshu777.caraml.core.rating.parseSizeHintToBytes
 import com.debanshu777.caraml.core.rating.ui.formatBytesHuman
 import com.debanshu777.caraml.core.download.DownloadArtifactRequest
-import com.debanshu777.caraml.core.download.DownloadArtifactSnapshot
-import com.debanshu777.caraml.core.download.DownloadArtifactState
 import com.debanshu777.caraml.core.download.DownloadBatchRequest
 import com.debanshu777.caraml.core.download.DownloadBatchSnapshot
 import com.debanshu777.caraml.core.download.DownloadBatchState
 import com.debanshu777.caraml.core.download.DownloadUserIntent
 import com.debanshu777.caraml.core.download.DownloadCoordinator
 import com.debanshu777.caraml.core.download.DownloadEvidenceFactory
-import com.debanshu777.caraml.core.download.downloadArtifactTaskId
 import com.debanshu777.caraml.core.recommendation.storage.PersistedModelEvidenceCodec
 import com.debanshu777.caraml.features.modelhub.domain.ModelRecommendationService
 import com.debanshu777.caraml.features.modelhub.domain.RecommendationOrdering
@@ -140,124 +137,6 @@ internal fun downloadFailureMessage(
     is IncompleteDownloadException -> "Download was interrupted and the file is incomplete. Please try again."
     is ArtifactFileAccessException -> "Model storage is unavailable. Please check storage access and try again."
     else -> fallback
-}
-
-internal data class RelevantDownloadTask(
-    val batch: DownloadBatchSnapshot,
-    val task: DownloadArtifactSnapshot,
-)
-
-data class DurableDownloadControlUiState(
-    val batchId: String,
-    val artifactId: String,
-    val batchState: DownloadBatchState,
-    val artifactState: DownloadArtifactState,
-    val cancellationPending: Boolean = false,
-)
-
-private fun RelevantDownloadTask.toControlUiState(): DurableDownloadControlUiState =
-    DurableDownloadControlUiState(
-        batchId = batch.batchId,
-        artifactId = task.artifactId,
-        batchState = batch.state,
-        artifactState = task.state,
-        cancellationPending = batch.userIntent == DownloadUserIntent.CANCEL,
-    )
-
-internal fun relevantDownloadTask(
-    batches: List<DownloadBatchSnapshot>,
-    artifact: DownloadArtifactIdentity?,
-): RelevantDownloadTask? {
-    if (artifact == null) return null
-    return relevantDownloadTask(batches) { task ->
-        task.request.metadata.artifact == artifact
-    }
-}
-
-internal fun relevantDownloadControl(
-    batches: List<DownloadBatchSnapshot>,
-    expectedRequests: List<DownloadArtifactRequest>,
-    artifact: DownloadArtifactIdentity?,
-): DurableDownloadControlUiState? =
-    relevantDownloadTask(batches, expectedRequests, artifact)?.toControlUiState()
-
-internal fun relevantDownloadTask(
-    batches: List<DownloadBatchSnapshot>,
-    expectedRequests: List<DownloadArtifactRequest>,
-    artifact: DownloadArtifactIdentity?,
-): RelevantDownloadTask? {
-    if (artifact == null || expectedRequests.isEmpty()) return null
-    val expectedTaskId = expectedRequests.singleOrNull { request ->
-        request.metadata.artifact == artifact
-    }?.let(::downloadArtifactTaskId) ?: return null
-    return relevantDownloadTask(
-        batches = batches.filter { batch -> batch.matchesExactRequests(expectedRequests) },
-    ) { task ->
-        downloadArtifactTaskId(task.request) == expectedTaskId
-    }
-}
-
-private fun DownloadBatchSnapshot.matchesExactRequests(
-    expectedRequests: List<DownloadArtifactRequest>,
-): Boolean {
-    if (artifacts.size != expectedRequests.size) return false
-    val expectedTaskIds = expectedRequests.map(::downloadArtifactTaskId)
-    val actualTaskIds = artifacts.map { artifact -> downloadArtifactTaskId(artifact.request) }
-    if (expectedTaskIds.distinct().size != expectedTaskIds.size ||
-        actualTaskIds.distinct().size != actualTaskIds.size
-    ) {
-        return false
-    }
-    return expectedTaskIds.sorted() == actualTaskIds.sorted()
-}
-
-private fun relevantDownloadTask(
-    batches: List<DownloadBatchSnapshot>,
-    matches: (DownloadArtifactSnapshot) -> Boolean,
-): RelevantDownloadTask? = batches.asSequence()
-    .flatMap { batch ->
-        batch.artifacts.asSequence().map { task -> RelevantDownloadTask(batch, task) }
-    }
-    .filter { selection -> matches(selection.task) }
-    .minWithOrNull(
-        compareBy<RelevantDownloadTask>(
-            { downloadArtifactProjectionPriority(it.task.state) },
-            { it.batch.batchId },
-            { it.task.artifactId },
-        ),
-    )
-
-private fun relevantDownloadBatch(
-    batches: List<DownloadBatchSnapshot>,
-): DownloadBatchSnapshot? = batches.minWithOrNull(
-    compareBy<DownloadBatchSnapshot>(
-        { downloadBatchProjectionPriority(it.state) },
-        DownloadBatchSnapshot::batchId,
-    ),
-)
-
-private fun downloadArtifactProjectionPriority(state: DownloadArtifactState): Int = when (state) {
-    DownloadArtifactState.RUNNING -> 0
-    DownloadArtifactState.VERIFYING -> 1
-    DownloadArtifactState.QUEUED -> 2
-    DownloadArtifactState.WAITING_FOR_NETWORK -> 3
-    DownloadArtifactState.PAUSED -> 4
-    DownloadArtifactState.FAILED_RETRYABLE -> 5
-    DownloadArtifactState.COMPLETED -> 6
-    DownloadArtifactState.FAILED_TERMINAL -> 7
-    DownloadArtifactState.CANCELLED -> 8
-}
-
-private fun downloadBatchProjectionPriority(state: DownloadBatchState): Int = when (state) {
-    DownloadBatchState.RUNNING -> 0
-    DownloadBatchState.VERIFYING -> 1
-    DownloadBatchState.QUEUED -> 2
-    DownloadBatchState.WAITING_FOR_NETWORK -> 3
-    DownloadBatchState.PAUSED -> 4
-    DownloadBatchState.FAILED_RETRYABLE -> 5
-    DownloadBatchState.COMPLETED -> 6
-    DownloadBatchState.FAILED_TERMINAL -> 7
-    DownloadBatchState.CANCELLED -> 8
 }
 
 data class GgufFileUiState(
@@ -489,14 +368,6 @@ data class InstallBundleUiState(
     val currentDownloadLabel: String? = null,
     /** Exact current batch/task pair authorized for user controls. */
     val durableControl: DurableDownloadControlUiState? = null,
-)
-
-/** Internal snapshot of ongoing install progress, updated on every progress tick. */
-private data class InstallProgress(
-    val fraction: Float? = null,
-    val bytesReceived: Long = 0L,
-    val bytesTotal: Long = 0L,
-    val label: String? = null,
 )
 
 private enum class DownloadControlCommand {
@@ -1546,6 +1417,7 @@ class ModelViewModel(
     ) {
         val hydratedModelId = _modelDetail.value?.let { it.modelId ?: it.id }
         if (hydratedModelId != modelId || _ggufFiles.value.isEmpty()) return
+        if (batches.none { it.state == DownloadBatchState.COMPLETED && it.batchId !in refreshedCompletedBatchIds }) return
         val currentRequestBundles = currentExpectedRequestBundles().values.distinct()
         if (currentRequestBundles.isEmpty()) return
 
@@ -1569,106 +1441,19 @@ class ModelViewModel(
     }
 
     private fun projectDurableDownloadState(batches: List<DownloadBatchSnapshot>) {
-        val activeBatchStates = setOf(
-            DownloadBatchState.QUEUED,
-            DownloadBatchState.RUNNING,
-            DownloadBatchState.WAITING_FOR_NETWORK,
-            DownloadBatchState.VERIFYING,
+        val projection = projectDetailDownloads(
+            batches = batches,
+            currentRequestBundles = if (batches.isEmpty()) emptyMap() else currentExpectedRequestBundles(),
+            files = _ggufFiles.value,
+            components = _setupComponents.value,
+            selectedPath = _selectedVariantPath.value,
         )
-        val currentRequestBundles = currentExpectedRequestBundles()
-        val selectionsByArtifact = currentRequestBundles.mapNotNull { (artifact, requests) ->
-            relevantDownloadTask(batches, requests, artifact)?.let { artifact to it }
-        }.toMap()
-        val relevantBatches = selectionsByArtifact.values
-            .map(RelevantDownloadTask::batch)
-            .distinctBy { it.batchId }
-        _isDownloading.value = relevantBatches.any { it.state in activeBatchStates }
-
-        val selectedArtifact = _selectedVariantPath.value?.let { selectedPath ->
-            _ggufFiles.value.singleOrNull { it.path == selectedPath }?.artifact
-        }
-        val selectedRequests = selectedArtifact?.let(currentRequestBundles::get)
-        val selectedTask = selectedArtifact?.let(selectionsByArtifact::get)
-        val runningTask = selectedTask?.batch?.artifacts?.asSequence()
-            ?.filter { it.state == DownloadArtifactState.RUNNING }
-            ?.map { task -> RelevantDownloadTask(selectedTask.batch, task) }
-            ?.minByOrNull { it.task.artifactId }
-            ?: relevantBatches.asSequence()
-            .flatMap { batch ->
-                batch.artifacts.asSequence().map { task -> RelevantDownloadTask(batch, task) }
-            }
-            .filter { it.task.state == DownloadArtifactState.RUNNING }
-            .minWithOrNull(
-                compareBy<RelevantDownloadTask>(
-                    { it.batch.batchId },
-                    { it.task.artifactId },
-                ),
-            )
-        _activeDownloadArtifact.value = runningTask?.task?.request?.metadata?.artifact
-
-        _ggufFiles.update { files ->
-            files.map { file ->
-                val selection = file.artifact?.let(selectionsByArtifact::get)
-                val control = selection?.toControlUiState()
-                    ?.takeUnless { it.artifactState == DownloadArtifactState.COMPLETED && !file.isDownloaded }
-                file.copy(
-                    progress = selection?.task?.takeIf {
-                        it.state == DownloadArtifactState.RUNNING && it.expectedBytes > 0L
-                    }?.let {
-                        it.bytesReceived.toFloat() * 100f / it.expectedBytes.toFloat()
-                    },
-                    durableControl = control,
-                )
-            }
-        }
-        _setupComponents.update { components ->
-            components.map { component ->
-                val expected = selectedRequests?.singleOrNull { request ->
-                    request.metadata.artifact.let { identity ->
-                        identity.repositoryId == component.repoId &&
-                            identity.relativePath == component.filePath
-                    }
-                }
-                val task = expected?.let { request ->
-                    relevantDownloadTask(
-                        batches = batches,
-                        expectedRequests = selectedRequests,
-                        artifact = request.metadata.artifact,
-                    )?.task
-                }
-                component.copy(
-                    progress = task?.takeIf {
-                        it.state == DownloadArtifactState.RUNNING && it.expectedBytes > 0L
-                    }?.let {
-                        it.bytesReceived.toFloat() * 100f / it.expectedBytes.toFloat()
-                    }
-                )
-            }
-        }
-
-        val projectionBatch = if (selectedArtifact != null) {
-            selectedTask?.batch
-        } else {
-            relevantDownloadBatch(relevantBatches)
-        }
-        _installProgress.value = projectionBatch?.let { batch ->
-            InstallProgress(
-                fraction = batch.expectedBytes.takeIf { it > 0L }
-                    ?.let { batch.bytesReceived.toFloat() / it.toFloat() },
-                bytesReceived = batch.bytesReceived,
-                bytesTotal = batch.expectedBytes,
-                label = batch.artifacts.firstOrNull {
-                    it.state == DownloadArtifactState.RUNNING
-                }?.request?.metadata?.artifact?.relativePath?.substringAfterLast('/'),
-            )
-        } ?: InstallProgress()
-        _downloadError.value = when (projectionBatch?.state) {
-            DownloadBatchState.FAILED_RETRYABLE ->
-                "Download paused after a problem. Retry when ready."
-            DownloadBatchState.FAILED_TERMINAL ->
-                "Download could not be verified. Please start it again."
-            else -> null
-        }
+        _isDownloading.value = projection.isDownloading
+        _activeDownloadArtifact.value = projection.activeArtifact
+        _ggufFiles.value = projection.files
+        _setupComponents.value = projection.components
+        _installProgress.value = projection.progress
+        _downloadError.value = projection.error
     }
 
     private fun currentExpectedRequestBundles(): Map<DownloadArtifactIdentity, List<DownloadArtifactRequest>> =

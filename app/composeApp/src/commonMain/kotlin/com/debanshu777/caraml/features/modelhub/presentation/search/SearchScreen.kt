@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import com.debanshu777.caraml.core.ui.layout.PageViewport
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -243,10 +243,10 @@ internal fun ModelHubTabLayout(
             }
         }
     }
-    BoxWithConstraints(modifier) {
+    PageViewport(modifier) { viewportHeight ->
         // In short viewports, scroll the page heading with the results. Keep the
         // search controls in the same composition so resizing preserves focus and selection.
-        val scrollHeader = header != null && maxHeight < 480.dp
+        val scrollHeader = header != null && viewportHeight < 480.dp
         val stickyHeader: (@Composable () -> Unit)? = if (scrollHeader && command == null) null else {
             {
                 if (!scrollHeader) header?.invoke()

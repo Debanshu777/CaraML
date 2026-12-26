@@ -58,6 +58,54 @@ class DiffusionBundleProjectionTest {
     }
 
     @Test
+    fun anotherVariantCanDownloadWithoutTakingOverSelectedProgress() {
+        val primary = ui(identity("checkpoint.safetensors"))
+        val selected = ui(identity("other.safetensors")).copy(progress = null)
+        val exact = buildDeterministicDiffusionBundleMetadata(
+            listOf(primary), emptyList(), null, null, null,
+        )
+        val result = projectDetailDownloads(
+            batches = listOf(snapshot("active", exact, DownloadArtifactState.RUNNING)),
+            currentRequestBundles = mapOf(requireNotNull(primary.artifact) to requests(exact)),
+            files = listOf(primary, selected),
+            components = emptyList(),
+            selectedPath = selected.path,
+        )
+
+        assertTrue(result.isDownloading)
+        assertEquals(primary.artifact, result.activeArtifact)
+        assertEquals("active", result.files.first().durableControl?.batchId)
+        assertEquals(0f, result.files.first().progress)
+        assertTrue(result.files.last() === selected)
+        assertEquals(InstallProgress(), result.progress)
+        assertEquals(null, result.error)
+    }
+
+    @Test
+    fun losingTheDurableObservationClearsProgressAndControls() {
+        val primary = ui(identity("checkpoint.safetensors"))
+        val exact = buildDeterministicDiffusionBundleMetadata(
+            listOf(primary), emptyList(), null, null, null,
+        )
+        val running = projectDetailDownloads(
+            batches = listOf(snapshot("active", exact, DownloadArtifactState.RUNNING)),
+            currentRequestBundles = mapOf(requireNotNull(primary.artifact) to requests(exact)),
+            files = listOf(primary),
+            components = emptyList(),
+            selectedPath = primary.path,
+        )
+        assertEquals(primary.filename, running.progress.label)
+        assertNotNull(running.files.single().durableControl)
+
+        val cleared = projectDetailDownloads(emptyList(), emptyMap(), running.files, emptyList(), primary.path)
+        assertFalse(cleared.isDownloading)
+        assertEquals(null, cleared.activeArtifact)
+        assertEquals(null, cleared.files.single().progress)
+        assertEquals(null, cleared.files.single().durableControl)
+        assertEquals(InstallProgress(), cleared.progress)
+    }
+
+    @Test
     fun durableProjectionKeepsExactTaskVisibleWhenDisplayMetadataIsEnriched() {
         val primary = ui(identity("checkpoint.safetensors"))
         val exact = buildDeterministicDiffusionBundleMetadata(
