@@ -28,6 +28,7 @@ val AppMotionScheme: MotionScheme = MotionScheme.expressive()
 /** Shared timings keep reveal, touch feedback and character state changes in one language. */
 object AppMotionTokens {
     const val sidebarRevealMillis = 540
+    const val sidebarDismissMillis = 180
     val sidebarRevealEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     const val reducedOpacityMillis = 90
     const val pressScale = 0.96f
@@ -40,8 +41,11 @@ object AppMotionTokens {
 class AppMotion internal constructor(private val policy: AuroraMotionPolicy) {
     val spatialTransitionsEnabled: Boolean get() = policy.spatialTransitionsEnabled
 
-    fun <T> drawerRevealSpec(): FiniteAnimationSpec<T> = if (spatialTransitionsEnabled) {
-        tween(AppMotionTokens.sidebarRevealMillis, easing = AppMotionTokens.sidebarRevealEasing)
+    fun <T> drawerRevealSpec(opening: Boolean = true): FiniteAnimationSpec<T> = if (spatialTransitionsEnabled) {
+        tween(
+            durationMillis = if (opening) AppMotionTokens.sidebarRevealMillis else AppMotionTokens.sidebarDismissMillis,
+            easing = AppMotionTokens.sidebarRevealEasing,
+        )
     } else {
         snap()
     }

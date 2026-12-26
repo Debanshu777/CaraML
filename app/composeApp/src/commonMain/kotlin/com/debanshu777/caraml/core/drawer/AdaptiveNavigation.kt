@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -451,6 +453,9 @@ fun AdaptiveNavigation(
     }
 }
 
+/** Includes the closing animation, when the page is still a scaled preview. */
+internal val LocalDrawerVisible = compositionLocalOf { false }
+
 @Composable
 private fun ModalSidebarNavigation(
     controller: DrawerController,
@@ -469,7 +474,7 @@ private fun ModalSidebarNavigation(
     val motion = sidebarMotionSpec(LocalAuroraMotionPolicy.current)
     val progress = animateFloatAsState(
         targetValue = if (controller.isOpen) 1f else 0f,
-        animationSpec = AppTheme.motion.drawerRevealSpec(),
+        animationSpec = AppTheme.motion.drawerRevealSpec(opening = controller.isOpen),
         label = "Sidebar reveal",
     )
     val animatingOrOpen by remember(progress) { derivedStateOf { progress.value > 0f } }
@@ -633,7 +638,7 @@ private fun ModalSidebarNavigation(
                     .focusGroup()
                     .then(if (controller.isOpen) Modifier.clearAndSetSemantics { } else Modifier),
             ) {
-                content()
+                CompositionLocalProvider(LocalDrawerVisible provides showPanel, content = content)
             }
             if (showPanel) {
                 Box(
