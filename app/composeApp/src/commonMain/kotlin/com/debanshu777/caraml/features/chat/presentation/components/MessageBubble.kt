@@ -102,6 +102,8 @@ fun MessageBubble(
     readAloudPreparing: Boolean = false,
     modifier: Modifier = Modifier,
     liveTokenCount: Int? = null,
+    onBranch: ((String) -> Unit)? = null,
+    branchEnabled: Boolean = true,
 ) {
     val isUser = message.role == MessageRole.User
     val alignment = if (isUser) Alignment.End else Alignment.Start
@@ -135,7 +137,18 @@ fun MessageBubble(
 
         if (isUser) {
             if (message.text.isNotEmpty()) {
-                PromptNote(message.text, textColor)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBranch != null) {
+                        ChatIconAction(
+                            label = "Edit in a new chat",
+                            icon = AppIcons.Create,
+                            enabled = branchEnabled,
+                            onClick = { onBranch(message.id) },
+                            modifier = Modifier.testTag("chat-branch-${message.id}"),
+                        )
+                    }
+                    PromptNote(message.text, textColor, Modifier.padding(start = if (onBranch == null) 32.dp else 4.dp))
+                }
             }
         } else if (message.role == MessageRole.Assistant && output.isNotEmpty()) {
             val outputModifier = Modifier.fillMaxWidth().testTag("chat-assistant-reply-${message.id}")
@@ -279,7 +292,7 @@ fun MessageBubble(
 
 /** Match the editor rim without creating another live blur for every message in history. */
 @Composable
-private fun PromptNote(text: String, ink: Color) {
+private fun PromptNote(text: String, ink: Color, modifier: Modifier) {
     val colors = AppTheme.colors
     val glass = AppTheme.softEffects
     val shape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp, bottomStart = 21.dp, bottomEnd = 7.dp)
@@ -288,7 +301,7 @@ private fun PromptNote(text: String, ink: Color) {
         else Color.White.copy(alpha = .92f)
     Text(
         text, style = AppTheme.typography.conversationBody, color = ink,
-        modifier = Modifier.padding(start = 32.dp)
+        modifier = modifier
             .background(Brush.linearGradient(listOf(
                 fill.copy(alpha = if (glass) .91f else 1f),
                 fill.copy(alpha = if (glass) .66f else 1f),
@@ -359,7 +372,7 @@ private fun ReplyNotice(message: ChatMessage) {
         MessageDelivery.TokenLimit -> if (hasAnswer) "Continue the reply, or try a shorter request." else "Try a shorter request or raise the output limit."
         MessageDelivery.ContextLimit -> "Continue in a refreshed context, or try another model."
         MessageDelivery.NoAnswer -> "Try again or choose another model."
-        MessageDelivery.Stopped -> "Your partial reply is saved. Continue whenever you’re ready."
+        MessageDelivery.Stopped -> "Continue whenever you’re ready."
         else -> "Your message is still here. Try again."
     }
     Column(

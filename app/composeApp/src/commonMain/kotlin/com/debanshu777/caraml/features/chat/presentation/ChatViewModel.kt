@@ -25,6 +25,7 @@ import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.core.recommendation.RiskAcknowledgement
 import com.debanshu777.caraml.core.recommendation.RunPlan
 import com.debanshu777.caraml.features.chat.data.ChatMessage
+import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
 import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
@@ -172,6 +173,7 @@ class ChatViewModel(
     private val releaseDiffusionModel: suspend () -> Unit = diffusionRepository::release,
     private val loadDiffusionModel: suspend (LoadRequest) -> ModelLoadResult = diffusionRepository::loadModel,
     private val lowMemory: suspend () -> Boolean? = { null },
+    historyProvider: (() -> ChatHistoryDao)? = null,
 ) : ViewModel() {
 
     private val generateMedia = GenerateMediaUseCase(diffusionRepository, generatedMediaStore)
@@ -202,6 +204,16 @@ class ChatViewModel(
     private val inactiveTranscripts = mutableMapOf<GenerationMode, PersistentList<ChatMessage>>()
     private val _messages = MutableStateFlow(persistentListOf<ChatMessage>())
     private var restoreTextContext = false
+    internal val transcript = _messages.asStateFlow()
+    internal val conversations = ConversationHistory(viewModelScope, modelLoadDispatcher, historyProvider) { rows ->
+        if (_generationMode.value == GenerationMode.Text) {
+            _messages.value = rows
+        } else {
+            inactiveTranscripts[GenerationMode.Text] = rows
+        }
+        // A resident runner may still hold the previous chat, including when the new chat is empty.
+        restoreTextContext = true
+    }
 
     private val _internal = MutableStateFlow<InternalChatState>(InternalChatState.NoModels)
 
@@ -922,7 +934,27 @@ class ChatViewModel(
         }
     }
 
+    private fun canChangeChat() = _generationMode.value == GenerationMode.Text &&
+        !conversations.busy.value && (_internal.value as? InternalChatState.ReadyCore)?.isGenerating != true
+
+    internal fun newConversation(temporary: Boolean) {
+        if (canChangeChat()) conversations.new(temporary)
+    }
+
+    internal fun openConversation(id: String) {
+        if (canChangeChat() && id != conversations.active.value.id) conversations.open(id)
+    }
+
+    internal fun deleteConversation(id: String) {
+        if (canChangeChat()) conversations.delete(id)
+    }
+
+    internal fun branchConversation(messageId: String) {
+        if (canChangeChat()) conversations.branch(_messages.value, messageId)
+    }
+
     fun sendMessage(text: String) {
+        if (_generationMode.value == GenerationMode.Text && conversations.busy.value) return
         val content = text.trim()
         if (content.isEmpty()) return
         val core = _internal.value
@@ -936,6 +968,7 @@ class ChatViewModel(
     }
 
     private fun sendTextMessage(content: String) {
+        conversations.submitted()
         val userMessage = ChatMessage(role = MessageRole.User, text = content)
         val assistantMessage = ChatMessage(role = MessageRole.Assistant, text = "")
 
@@ -1045,7 +1078,10 @@ class ChatViewModel(
         val messages = _messages.value
         val last = messages.lastOrNull() ?: return false
         if (last.id != id || last.delivery != null || last.role != MessageRole.Assistant) return false
-        return _messages.compareAndSet(messages, messages.set(messages.lastIndex, transform(last)))
+        val completed = messages.set(messages.lastIndex, transform(last))
+        if (!_messages.compareAndSet(messages, completed)) return false
+        if (_generationMode.value == GenerationMode.Text) conversations.record(completed)
+        return true
     }
 
     private fun finalizeMessage(assistantMessageId: String, result: GenerationResult) {
