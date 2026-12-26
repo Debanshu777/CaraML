@@ -28,6 +28,7 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- [Pixel inference profiles](android/cpp-study/inference.md) compare first-token delay, throughput and whole replies. Separate diagnostics track Vulkan allocations through shutdown.
 - The [Pixel 9 C++ comparison](android/cpp-study/README.md) records 26.2% lower median peak process memory for CPU chat and similar total reply time. Use `android cpp` to repeat the comparisons.
 
 - The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech.

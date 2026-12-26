@@ -1,0 +1,132 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -242,7 +242,14 @@
+ 
+ typedef std::shared_ptr<struct vk_pipeline_struct> vk_pipeline;
+ 
++#ifdef __ANDROID__
++void caraml_vk_diag(size_t bytes, bool create, bool shader);
++#endif
++
+ struct vk_pipeline_struct {
++#ifdef __ANDROID__
++    size_t caraml_spirv_bytes = 0;
++#endif
+     std::string name;
+     vk::ShaderModule shader_module;
+     vk::PipelineLayout layout;
+@@ -1039,6 +1046,9 @@
+ }
+ 
+ struct vk_buffer_struct {
++#ifdef __ANDROID__
++    size_t caraml_allocation_bytes = 0;
++#endif
+     vk::Buffer buffer = VK_NULL_HANDLE;
+     vk::DeviceMemory device_memory = VK_NULL_HANDLE;
+     vk::MemoryPropertyFlags memory_property_flags;
+@@ -1055,6 +1065,9 @@
+         VK_LOG_DEBUG("~vk_buffer_struct(" << buffer << ", " << size << ")");
+ 
+         device->device.freeMemory(device_memory);
++#ifdef __ANDROID__
++        caraml_vk_diag(caraml_allocation_bytes, false, false);
++#endif
+         device->device.destroyBuffer(buffer);
+     }
+ };
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
+@@ -1,4 +1,44 @@
+ #include "ggml-vulkan-common.h"
++
++#ifdef __ANDROID__
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++
++void caraml_vk_diag(size_t bytes, bool create, bool shader) {
++    static const bool enabled = [] {
++        const auto * mode = std::getenv("CARAML_VK_DIAG");
++        return mode && std::strcmp(mode, "1") == 0;
++    }();
++    if (!enabled || !bytes) return;
++    static std::mutex lock;
++    static size_t live = 0, peak = 0, allocated = 0, freed = 0, count = 0, spirv = 0;
++    std::lock_guard<std::mutex> guard(lock);
++    if (shader) {
++        if (create) { ++count; spirv += bytes; }
++        else { --count; spirv -= bytes; }
++    } else if (create) {
++        allocated += bytes;
++        live += bytes;
++        if (live > peak) peak = live;
++    } else {
++        freed += bytes;
++        live -= bytes;
++    }
++    auto save = [](const char * name, size_t n) {
++        char value[32];
++        std::snprintf(value, sizeof(value), "%zu", n);
++        setenv(name, value, 1);
++    };
++    save("CARAML_VK_LIVE_BYTES", live);
++    save("CARAML_VK_PEAK_BYTES", peak);
++    save("CARAML_VK_ALLOC_BYTES", allocated);
++    save("CARAML_VK_FREE_BYTES", freed);
++    save("CARAML_VK_SHADER_COUNT", count);
++    save("CARAML_VK_SPIRV_BYTES", spirv);
++}
++#endif
+ 
+ ggml_backend_buffer_type_i ggml_backend_vk_buffer_type_interface = {
+     /* .get_name         = */ ggml_backend_vk_buffer_type_name,
+@@ -169,6 +209,10 @@
+ 
+     buf->device = device;
+     buf->size = size;
++#ifdef __ANDROID__
++    buf->caraml_allocation_bytes = import_ptr ? size : mem_req.size;
++    caraml_vk_diag(buf->caraml_allocation_bytes, true, false);
++#endif
+ 
+     if (device->buffer_device_address) {
+         const vk::BufferDeviceAddressInfo addressInfo(buf->buffer);
+@@ -251,6 +295,10 @@
+         fprintf(stderr, "WARNING: failed to allocate %.2f MB of pinned memory\n",
+             size/1024.0/1024.0);
+         device->device.freeMemory(buf->device_memory);
++#ifdef __ANDROID__
++        caraml_vk_diag(buf->caraml_allocation_bytes, false, false);
++        buf->caraml_allocation_bytes = 0;
++#endif
+         device->device.destroyBuffer(buf->buffer);
+         return nullptr;
+     }
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -667,6 +667,10 @@
+ #endif
+ 
+     pipeline->shader_module = device->device.createShaderModule(shader_module_create_info);
++#ifdef __ANDROID__
++    pipeline->caraml_spirv_bytes = shader_module_create_info.codeSize;
++    caraml_vk_diag(pipeline->caraml_spirv_bytes, true, true);
++#endif
+ 
+     vk::PushConstantRange pcr(
+         vk::ShaderStageFlagBits::eCompute,
+@@ -809,6 +813,9 @@
+     device.destroyPipelineLayout(pipeline->layout);
+ 
+     device.destroyShaderModule(pipeline->shader_module);
++#ifdef __ANDROID__
++    caraml_vk_diag(pipeline->caraml_spirv_bytes, false, true);
++#endif
+ 
+     device.destroyPipeline(pipeline->pipeline);
+ }

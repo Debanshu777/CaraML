@@ -1,0 +1,17 @@
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -3375,7 +3375,13 @@
+ 
+     // Compute CPU masks for each thread
+     for (int j = 0; j < tpp->n_threads; j++) {
+-        ggml_thread_cpumask_next(tpp->cpumask, workers[j].cpumask, tpp->strict_cpu, &cpumask_iter);
++#ifdef __ANDROID__
++        const char * cluster = getenv("CARAML_CPU_CLUSTER");
++        const bool strict = tpp->strict_cpu && !(cluster && strcmp(cluster, "1") == 0);
++#else
++        const bool strict = tpp->strict_cpu;
++#endif
++        ggml_thread_cpumask_next(tpp->cpumask, workers[j].cpumask, strict, &cpumask_iter);
+     }
+ #else // GGML_USE_OPENMP
+     ggml_mutex_init(&threadpool->mutex);

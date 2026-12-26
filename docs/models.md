@@ -89,6 +89,8 @@ Choose an **instruct/chat** variant and check its model card. Projector, adapter
 
 Smaller quantizations usually reduce weight storage, but quality and runtime memory vary. Context length, KV cache, batch size, and native working buffers also consume memory. CaraML's admission checks can reject a model that fits on disk but does not fit the current memory budget.
 
+On Android, LFM2 models with tied embeddings can share file data between CPU input lookups and a separate Vulkan output projection. After upload, the loader lets Android reclaim complete pages of the input mapping. Savings depend on which rows the conversation uses. The [Pixel 9 study](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) measures this separately from GPU buffers.
+
 ## ONNX bundles
 
 Supported bundles include graph, configuration, tokenizer, and any external tensor data at a single Hub revision. The current implementation targets a specific set of causal text decoder layouts, float32 logits and KV caches, and supported byte-level BPE tokenizers. Empty or undersized logits are rejected before sampling on Apple and Java runtimes. Java cache dimensions are checked during load, and temporary input tensors are released when preparation fails.

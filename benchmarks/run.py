@@ -23,6 +23,7 @@ COMMANDS = {
     },
     "android": {
         "cpp": ("android/cpp_study.py", "main", "Compare C++ runner variants in an isolated debug package"),
+        "inference": ("android/inference.py", "main", "Measure inference speed and Vulkan memory on an isolated Android device"),
         "ui": ("android/ui.py", "main", "Startup, scrolling and Baseline Profile benchmarks"),
         "load": ("android/model_load.py", "main", "Fresh-process GGUF engine loads"),
         "journey": ("android/journey_matrix.py", "main", "Matched CPU/Vulkan installed-model journeys"),

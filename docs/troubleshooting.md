@@ -79,6 +79,8 @@ Local inference and Hub access are separate. Check connectivity, gated-model acc
 
 ## Android C++ study stops before reporting timings
 
+For `android inference`, use the offline `.cppstudyprod` APK and, for `candidate:` profiles, `.cppstudytune`. The host reads generation counters from the trial PID. A missing profile or mismatched token count invalidates a capture. The driver waits for thermal status zero and battery temperature at most 37 °C. Capture Android graphics memory with `--diagnostic` and compare the delayed samples before drawing conclusions about a leak.
+
 Check both isolated package IDs, APK and GGUF hashes and keep the dedicated phone unlocked with the study activity in front. Confirm that the requested GPU path can actually offload. Let the device cool before retrying a thermally rejected run. Keep the incomplete file for diagnosis and use a new output path. The [benchmark protocol](benchmarks.md#android-c-runner-comparison) describes the checks.
 
 ## Report a reproducible issue

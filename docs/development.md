@@ -40,6 +40,7 @@ This is the preferred local and CI JVM gate. If personal Git URL rewrites cause 
 | iOS bridge or shared Kotlin | `./gradlew :app:composeApp:compileKotlinIosArm64 :app:composeApp:compileKotlinIosSimulatorArm64` on macOS |
 | Desktop packaging | `./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke` |
 | Android GGUF load, cache or streaming | [Pixel C++ study](benchmarks.md#android-c-runner-comparison) and `python3 benchmarks/run.py test` |
+| Android inference speed or GPU memory | Run `python3 benchmarks/run.py test` and the [inference comparison](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) on an unlocked device. Keep diagnostics separate from timing. For Vulkan shader changes, also [repeat the FP16 shader compilation check](https://github.com/Debanshu777/CaraML/blob/main/libraries/patches/README.md#0012-vulkan-fp16-zeropatch). |
 | Native engine fixtures | `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest :plugin-diffusion:jvmTest` |
 | Docs or public assets | `python -m mkdocs build --strict` and `python tools/docs/check_site.py` after [docs setup](maintaining-docs.md) |
 

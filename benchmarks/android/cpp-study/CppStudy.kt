@@ -70,7 +70,7 @@ class CppStudy : Instrumentation() {
         var runner: LlamaRunner? = null
         var result = Activity.RESULT_CANCELED
         try {
-            check(targetContext.packageName == "com.debanshu777.caraml.cppstudyprod")
+            check(targetContext.packageName in setOf("com.debanshu777.caraml.cppstudyprod", "com.debanshu777.caraml.cppstudytune"))
             val variant = requireNotNull(args.getString("variant"))
             require(variant == "production")
             val gpu = args.getString("gpu", "0").toInt().also { require(it == 0 || it == 99) }
@@ -88,24 +88,34 @@ class CppStudy : Instrumentation() {
             fun focused() = activity.validationResumed && activity.validationFocused && power.isInteractive
             withTimeout(10_000) { while (!focused()) delay(50) }
 
+            val probe = RunnerProbe(args.getString("preset", "stock"), gpu, ctx)
+            val config = probe.config()
+            val diagnostic = args.getString("diagnostic") == "1"
+            if (diagnostic) android.system.Os.setenv("CARAML_VK_DIAG", "1", true)
+            fun snapshot(phase: String) {
+                if (diagnostic) {
+                    val data = probe.memory(phase, model)
+                    sendStatus(0, Bundle().apply { putString("stream", "CARAML_MEMORY $data\n") })
+                }
+            }
+            snapshot("start")
             val startTemp = temperature()
             val initStart = now()
             val engine = LlamaRunner()
             runner = engine
             engine.initialize(targetContext.applicationInfo.nativeLibraryDir)
             val loadStart = now()
-            val config = NativeRunnerConfig(nCtx = ctx, nThreads = 4, nThreadsBatch = 4,
-                nBatch = 256, nUbatch = 64, nGpuLayers = gpu, temperature = 0f, offloadKqv = gpu != 0, autoFit = false)
             check(engine.loadModel(model.path, config))
             val loadEnd = now()
             val actual = engine.getGpuLayers()
             check(if (gpu == 0) actual == 0 else actual > 0)
             check(engine.getContextLimit() == ctx)
-            report("load", JSONObject().put("variant", variant).put("model", model.name).put("layers", actual)
+            report("load", JSONObject().put("probe", probe.describe(config)).put("variant", variant).put("model", model.name).put("layers", actual)
                 .put("init_ms", (loadStart - initStart) / 1e6).put("load_ms", (loadEnd - loadStart) / 1e6)
                 .put("pss_kib", pss()).put("start_c", startTemp).put("thermal", power.currentThermalStatus)
                 .put("context", ctx).put("pid", android.os.Process.myPid()).put("engine", engine.engineVersion()))
 
+            snapshot("loaded")
             suspend fun turn(label: String, prompt: String, limit: Int, fresh: Boolean, cancel: Boolean = false) {
                 check(focused())
                 val peak = AtomicLong(pss().toLong())
@@ -171,6 +181,7 @@ class CppStudy : Instrumentation() {
                 when (test) {
                     "speed" -> {
                         turn("warmup", prompt, 32, true)
+                        snapshot("warm")
                         turn("speed", prompt, 96, true)
                         turn("followup", "Explain the first step again in one sentence.", 24, false)
                     }
@@ -178,12 +189,14 @@ class CppStudy : Instrumentation() {
                         val longPrompt = "North winds bring clouds over the mountains. ".repeat(56) +
                             "Remember that our project name is Maple. Repeat only the project name."
                         turn("long", longPrompt, 32, true)
+                        snapshot("warm")
                         turn("followup", "What is the project name?", 32, false)
                         turn("cancel", prompt, 64, false, true)
                         turn("recovery", "Please recall the project name.", 24, false)
                         engine.clearContext()
                         check(engine.getContextUsed() == 0)
                         engine.unloadModel()
+                        snapshot("beforeReload")
                         check(engine.loadModel(model.path, config) && engine.getGpuLayers() == actual)
                         turn("reload", "Write the word blue.", 16, true)
                     }
@@ -191,7 +204,22 @@ class CppStudy : Instrumentation() {
                 }
             }
             reportMemory(model)
+            snapshot("generated")
+            if (diagnostic) {
+                delay(1500)
+                snapshot("idle")
+            }
             engine.unloadModel()
+            snapshot("unloaded")
+            if (diagnostic) {
+                delay(1500)
+                snapshot("released")
+                engine.shutdown()
+                runner = null
+                snapshot("shutdown")
+                delay(1500)
+                snapshot("settled")
+            }
             report("complete", JSONObject().put("end_c", temperature()).put("pss_kib", pss())
                 .put("thermal", power.currentThermalStatus))
             result = Activity.RESULT_OK

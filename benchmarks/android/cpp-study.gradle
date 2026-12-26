@@ -4,9 +4,62 @@ gradle.beforeProject { p ->
     p.pluginManager.withPlugin('com.android.application') {
         p.androidComponents.finalizeDsl { android ->
             def dir = p.rootProject.file('benchmarks/android/cpp-study')
-            android.buildTypes.debug.applicationIdSuffix = '.cppstudyprod'
+            android.buildTypes.debug.applicationIdSuffix = p.findProperty('cppStudyTuned')?.toBoolean() ? '.cppstudytune' : '.cppstudyprod'
             android.sourceSets.debug.manifest.srcFile(new File(dir,'AndroidManifest.xml'))
             android.sourceSets.debug.kotlin.srcDir(dir)
+        }
+    }
+}
+
+// Only a dedicated comparison build may add the temporary native experiments.
+// Sync recreates the build-owned source when the init script or these inputs
+// change. A normal build applies only the production patches.
+gradle.afterProject { p ->
+    if (p.path != ':nativeEngine') return
+    def experiments = p.findProperty('cppStudyExperiments')?.toBoolean()
+    def baseline = p.findProperty('cppStudyBaseline')?.toBoolean()
+    def poolCheck = p.findProperty('cppStudyPoolCheck')?.toBoolean()
+    if (!experiments && !baseline && !poolCheck) return
+    // The native Sync output is shared by all targets in this invocation.
+    // Never package a reference or experimental engine in a regular app.
+    if (gradle.startParameter.taskNames != [':app:androidApp:assembleDebug']) {
+        throw new GradleException('Native study overrides require only :app:androidApp:assembleDebug')
+    }
+    if ([experiments, baseline, poolCheck].count { it } != 1) {
+        throw new GradleException('Choose one native study override')
+    }
+    if (!baseline && !p.findProperty('cppStudyTuned')?.toBoolean()) {
+        throw new GradleException('Use the isolated tuned package for experiments')
+    }
+    def patches = experiments ? p.rootProject.fileTree('benchmarks/android/cpp-study/experiments') {
+        include '*.patch'
+    }.files.sort { it.name } : []
+    if (poolCheck) patches = [p.rootProject.file('benchmarks/android/cpp-study/pool-check.patch')]
+    // Re-establish the pre-study engine in the isolated Sync output so the
+    // control and each individual experiment still run independently.
+    def shipped = poolCheck ? [] : [
+        p.rootProject.file('libraries/patches/llama.cpp/0010-vulkan-sparse-embedding.patch'),
+        p.rootProject.file('libraries/patches/llama.cpp/0011-mali-small-graph-submission.patch'),
+    ]
+    def root = p.rootProject.projectDir
+    def execProvider = p.providers
+    p.tasks.named('preparePatchedLlamaSource').configure { sync ->
+        inputs.files(patches)
+        doLast {
+            def output = root.toPath().relativize(sync.destinationDir.toPath()).toString()
+            shipped.reverseEach { patch ->
+                execProvider.exec {
+                    workingDir(root)
+                    commandLine('git', 'apply', '--reverse', "--directory=$output", patch.absolutePath)
+                }.result.get()
+            }
+            patches.each { patch ->
+                execProvider.exec {
+                    workingDir(root)
+                    commandLine('git', 'apply', "--directory=$output", patch.absolutePath)
+                }.result.get()
+                logger.lifecycle("Applied study-only patch ${patch.name}")
+            }
         }
     }
 }

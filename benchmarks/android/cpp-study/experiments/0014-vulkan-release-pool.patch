@@ -1,0 +1,20 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -1087,7 +1087,15 @@
+     VK_LOG_DEBUG("ggml_vk_command_pool_cleanup()");
+ 
+     // Requires command buffers to be done
+-    device->device.resetCommandPool(p.pool);
++#ifdef __ANDROID__
++    const char * release = getenv("CARAML_VK_RELEASE_POOL");
++    if (release && strcmp(release, "1") == 0) {
++        device->device.resetCommandPool(p.pool, vk::CommandPoolResetFlagBits::eReleaseResources);
++    } else
++#endif
++    {
++        device->device.resetCommandPool(p.pool);
++    }
+     // Don't clear the command buffers and mark them as not in use.
+     // This allows us to reuse them
+     for (auto& cmd_buffer : p.cmd_buffers) {

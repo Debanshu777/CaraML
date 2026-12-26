@@ -1,0 +1,627 @@
+{
+  "status": "matched",
+  "profiles": [
+    "stock"
+  ],
+  "blocks": 2,
+  "test": "speed",
+  "diagnostic": true,
+  "gpu_requested": 99,
+  "ctx": 2048,
+  "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+  "model_sha256": "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d",
+  "apk_sha256": {
+    "com.debanshu777.caraml.cppstudyprod": "255ba2a5110c59d8e4913e07d21ba0d95a1aeb0c7228e7101958aae68bbba36d"
+  },
+  "native_sha256": {
+    "com.debanshu777.caraml.cppstudyprod": {
+      "libggml-base.so": "fcb94c1448998826eb93a266fa37416da3567075582f226436939ef49f2fede7",
+      "libggml-cpu-android_armv8.0_1.so": "37106fe38833abd24c13f50b31793fe0d99c35e4f8a0371e3c7b4a22b47b0ecb",
+      "libggml-cpu-android_armv8.2_1.so": "53a600b1e964200ab2fc81791e66c736d74dc20da9784617f0eb0dd9c1eddb20",
+      "libggml-cpu-android_armv8.2_2.so": "646f2ab9ad16cab7adddbee0eee732f7d2041715e0658e0e073059939355c731",
+      "libggml-cpu-android_armv8.6_1.so": "1a3a13fd9edb261633743a9929ec128bde6a6027dd1483201212b7f8b2a3bd16",
+      "libggml-cpu-android_armv9.0_1.so": "5b3ee424f6faa81665a1c8bd7524cece94dfa47f03b083a32e2a5fce3c940aa8",
+      "libggml-cpu-android_armv9.2_1.so": "034ae766f6c2e1fc8b28647538c2ed76e21ce44b37787457e88384f233a95792",
+      "libggml-cpu-android_armv9.2_2.so": "15f9b177afbc6b8514154bc93846067ad7b117f65e04e948d3dc8d9873c468dc",
+      "libggml-vulkan.so": "7753cb6f0aa012cbb713ac7d4ed5d8d5443b225ec88637708f47a43a30c74927",
+      "libggml.so": "367546c5f7cafc742ec48ba9b470fabc8a377868b0a1798459b505a4517435f6",
+      "libllama-common.so": "db1bb5504d07a92e4ba3d91d6c892dfb488e9792e193a5ae03e3dfe674fdc7ec",
+      "libllama.so": "a4a73d4e4cf20958633a794276883b1cea5e2ee88caf5e4d8e7a235fb2e33aae",
+      "libllama_runner.so": "1d7065344697b5614c6a48b09c396882f4ad7a803a60236d329c7abcfd897bdd"
+    }
+  },
+  "device": "Pixel 9",
+  "android": "17",
+  "samples": [
+    {
+      "variant": "production",
+      "load": {
+        "probe": {
+          "preset": "stock",
+          "threads": 4,
+          "batchThreads": 4,
+          "batch": 256,
+          "microbatch": 64,
+          "mask": "",
+          "mmap": true,
+          "capabilities": "0=191,1=191,2=191,3=191,4=741,5=741,6=741,7=1024"
+        },
+        "variant": "production",
+        "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+        "layers": 17,
+        "init_ms": 20.047485,
+        "load_ms": 224.124594,
+        "pss_kib": 518747,
+        "start_c": 37,
+        "thermal": 0,
+        "context": 2048,
+        "engine": "llama.cpp-0.4.1-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "stop": 2,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 2438.111818,
+          "first_ms": 2696.765708,
+          "decode_tps": 67.10742200878781,
+          "finish_ms": 0.396322,
+          "reply_ms": 3159.107953,
+          "peak_pss_kib": 725946,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "stop": 2,
+          "used": 136,
+          "events_sha256": "8c54028cbb6c694a9311e25dbee0ffc0aa261f958317f0c01d425455a784f4e0",
+          "content_sha256": "282914eed38a6b6fa507e30ec7aa2ea4b786763846152b68277c1597433f9cad",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 305.559896,
+          "first_ms": 592.55245,
+          "decode_tps": 63.702362563584394,
+          "finish_ms": 0.203125,
+          "reply_ms": 2084.066041,
+          "peak_pss_kib": 745392,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "stop": 2,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 37.916544,
+          "first_ms": 315.921183,
+          "decode_tps": 60.91414541319385,
+          "finish_ms": 0.246582,
+          "reply_ms": 693.748372,
+          "peak_pss_kib": 745652,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 845712,
+        "VmHWM": 871256,
+        "RssAnon": 122712,
+        "RssFile": 708460,
+        "gguf_rss_kib": 53768,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 37.1,
+        "pss_kib": 655248,
+        "thermal": 0,
+        "event": "complete"
+      },
+      "snapshots": [
+        {
+          "phase": "start",
+          "total": 167729,
+          "heap": 10493,
+          "java": 3344,
+          "other": 153816,
+          "allocated": 13181,
+          "android": {
+            "summary.code": "97788",
+            "summary.stack": "1192",
+            "summary.graphics": "29696",
+            "summary.java-heap": "11052",
+            "summary.native-heap": "10472",
+            "summary.system": "12993",
+            "summary.total-pss": "167729",
+            "summary.private-other": "4536",
+            "summary.total-swap": "8460"
+          },
+          "pss": {
+            "art": 14687,
+            "file": 8313,
+            "anonymous": 610,
+            "gpu": 3,
+            "stack": 1188,
+            "code": 102611,
+            "malloc": 10513
+          }
+        },
+        {
+          "phase": "loaded",
+          "total": 518811,
+          "heap": 37137,
+          "java": 10172,
+          "other": 471426,
+          "allocated": 65862,
+          "android": {
+            "summary.code": "114044",
+            "summary.stack": "1252",
+            "summary.graphics": "277032",
+            "summary.java-heap": "17884",
+            "summary.native-heap": "37116",
+            "summary.system": "13183",
+            "summary.total-pss": "518811",
+            "summary.private-other": "58300",
+            "summary.total-swap": "8440"
+          },
+          "pss": {
+            "art": 21259,
+            "file": 8401,
+            "anonymous": 1202,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 37137,
+            "stack": 1268,
+            "code": 118683
+          }
+        },
+        {
+          "phase": "warm",
+          "total": 677200,
+          "heap": 53357,
+          "java": 17000,
+          "other": 606767,
+          "allocated": 82598,
+          "android": {
+            "summary.code": "117728",
+            "summary.stack": "1368",
+            "summary.graphics": "407612",
+            "summary.java-heap": "24712",
+            "summary.native-heap": "53336",
+            "summary.system": "13884",
+            "summary.total-pss": "677200",
+            "summary.private-other": "58560",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 28307,
+            "file": 8465,
+            "anonymous": 1244,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 53357,
+            "stack": 1384,
+            "code": 123000
+          }
+        },
+        {
+          "phase": "generated",
+          "total": 740220,
+          "heap": 56333,
+          "java": 32928,
+          "other": 650883,
+          "allocated": 126310,
+          "android": {
+            "summary.code": "117728",
+            "summary.stack": "1376",
+            "summary.graphics": "451668",
+            "summary.java-heap": "40644",
+            "summary.native-heap": "56312",
+            "summary.system": "13904",
+            "summary.total-pss": "740220",
+            "summary.private-other": "58588",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 44267,
+            "file": 8485,
+            "anonymous": 1244,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 56333,
+            "stack": 1392,
+            "code": 123000
+          }
+        },
+        {
+          "phase": "unloaded",
+          "total": 684748,
+          "heap": 45985,
+          "java": 41564,
+          "other": 597123,
+          "allocated": 32466,
+          "android": {
+            "summary.code": "117728",
+            "summary.stack": "1376",
+            "summary.graphics": "451668",
+            "summary.java-heap": "49280",
+            "summary.native-heap": "45964",
+            "summary.system": "13904",
+            "summary.total-pss": "684748",
+            "summary.private-other": "4828",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 52933,
+            "file": 8486,
+            "anonymous": 1244,
+            "gpu": 3,
+            "malloc": 45985,
+            "stack": 1424,
+            "code": 123000
+          }
+        },
+        {
+          "phase": "shutdown",
+          "total": 647182,
+          "heap": 45969,
+          "java": 3828,
+          "other": 597363,
+          "allocated": 32334,
+          "android": {
+            "summary.code": "117788",
+            "summary.stack": "1380",
+            "summary.graphics": "451668",
+            "summary.java-heap": "11548",
+            "summary.native-heap": "45960",
+            "summary.system": "13858",
+            "summary.total-pss": "647182",
+            "summary.private-other": "4980",
+            "summary.total-swap": "8176"
+          },
+          "pss": {
+            "art": 15209,
+            "file": 8531,
+            "anonymous": 1248,
+            "gpu": 3,
+            "malloc": 45969,
+            "stack": 1428,
+            "code": 123060
+          }
+        }
+      ],
+      "block": 1,
+      "profile": "stock",
+      "battery_before_c": 37.0,
+      "native": [
+        {
+          "sample_us": 16144,
+          "decode_submit_us": 212510,
+          "wait_us": 485031,
+          "parse_us": 548,
+          "parse_calls": 33,
+          "tokens": 32
+        },
+        {
+          "sample_us": 59944,
+          "decode_submit_us": 174503,
+          "wait_us": 1523947,
+          "parse_us": 1893,
+          "parse_calls": 97,
+          "tokens": 96
+        },
+        {
+          "sample_us": 17595,
+          "decode_submit_us": 48522,
+          "wait_us": 583720,
+          "parse_us": 389,
+          "parse_calls": 25,
+          "tokens": 24
+        }
+      ]
+    },
+    {
+      "variant": "production",
+      "load": {
+        "probe": {
+          "preset": "stock",
+          "threads": 4,
+          "batchThreads": 4,
+          "batch": 256,
+          "microbatch": 64,
+          "mask": "",
+          "mmap": true,
+          "capabilities": "0=191,1=191,2=191,3=191,4=741,5=741,6=741,7=1024"
+        },
+        "variant": "production",
+        "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+        "layers": 17,
+        "init_ms": 14.567424,
+        "load_ms": 202.005981,
+        "pss_kib": 519408,
+        "start_c": 37.1,
+        "thermal": 0,
+        "context": 2048,
+        "engine": "llama.cpp-0.4.1-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "stop": 2,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 2325.889283,
+          "first_ms": 2598.578452,
+          "decode_tps": 75.98730346285343,
+          "finish_ms": 0.142578,
+          "reply_ms": 3006.683921,
+          "peak_pss_kib": 727121,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "stop": 2,
+          "used": 136,
+          "events_sha256": "8c54028cbb6c694a9311e25dbee0ffc0aa261f958317f0c01d425455a784f4e0",
+          "content_sha256": "282914eed38a6b6fa507e30ec7aa2ea4b786763846152b68277c1597433f9cad",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 302.625285,
+          "first_ms": 589.135946,
+          "decode_tps": 65.10213195735331,
+          "finish_ms": 0.246501,
+          "reply_ms": 2048.628053,
+          "peak_pss_kib": 747427,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "stop": 2,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 28.262248,
+          "first_ms": 306.557862,
+          "decode_tps": 64.59472931217793,
+          "finish_ms": 0.220418,
+          "reply_ms": 662.844483,
+          "peak_pss_kib": 745639,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 846480,
+        "VmHWM": 872504,
+        "RssAnon": 122772,
+        "RssFile": 708720,
+        "gguf_rss_kib": 53768,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 37.1,
+        "pss_kib": 652186,
+        "thermal": 0,
+        "event": "complete"
+      },
+      "snapshots": [
+        {
+          "phase": "start",
+          "total": 164879,
+          "heap": 10437,
+          "java": 3248,
+          "other": 151118,
+          "allocated": 13202,
+          "android": {
+            "summary.code": "97560",
+            "summary.stack": "1324",
+            "summary.graphics": "29696",
+            "summary.java-heap": "10960",
+            "summary.native-heap": "10416",
+            "summary.system": "9967",
+            "summary.total-pss": "164879",
+            "summary.private-other": "4956",
+            "summary.total-swap": "8460"
+          },
+          "pss": {
+            "art": 20175,
+            "file": 5429,
+            "anonymous": 602,
+            "gpu": 3,
+            "stack": 1336,
+            "code": 102555,
+            "malloc": 10461
+          }
+        },
+        {
+          "phase": "loaded",
+          "total": 519420,
+          "heap": 37145,
+          "java": 10304,
+          "other": 471895,
+          "allocated": 65933,
+          "android": {
+            "summary.code": "114140",
+            "summary.stack": "1416",
+            "summary.graphics": "277032",
+            "summary.java-heap": "18020",
+            "summary.native-heap": "37124",
+            "summary.system": "13388",
+            "summary.total-pss": "519420",
+            "summary.private-other": "58300",
+            "summary.total-swap": "8440"
+          },
+          "pss": {
+            "art": 21443,
+            "file": 8728,
+            "anonymous": 1194,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 37149,
+            "code": 118655,
+            "stack": 1416
+          }
+        },
+        {
+          "phase": "warm",
+          "total": 654371,
+          "heap": 53093,
+          "java": 17188,
+          "other": 584014,
+          "allocated": 82650,
+          "android": {
+            "summary.code": "117868",
+            "summary.stack": "1536",
+            "summary.graphics": "384424",
+            "summary.java-heap": "24904",
+            "summary.native-heap": "53072",
+            "summary.system": "14055",
+            "summary.total-pss": "654371",
+            "summary.private-other": "58512",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 28475,
+            "file": 8776,
+            "anonymous": 1236,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 53093,
+            "code": 123000,
+            "stack": 1536
+          }
+        },
+        {
+          "phase": "generated",
+          "total": 740299,
+          "heap": 56053,
+          "java": 33192,
+          "other": 650978,
+          "allocated": 126381,
+          "android": {
+            "summary.code": "117888",
+            "summary.stack": "1556",
+            "summary.graphics": "451252",
+            "summary.java-heap": "40912",
+            "summary.native-heap": "56032",
+            "summary.system": "14071",
+            "summary.total-pss": "740299",
+            "summary.private-other": "58588",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 44563,
+            "file": 8812,
+            "anonymous": 1236,
+            "gpu": 3,
+            "gguf": 53768,
+            "malloc": 56053,
+            "code": 123000,
+            "stack": 1556
+          }
+        },
+        {
+          "phase": "unloaded",
+          "total": 685023,
+          "heap": 45833,
+          "java": 41896,
+          "other": 597218,
+          "allocated": 32537,
+          "android": {
+            "summary.code": "117888",
+            "summary.stack": "1556",
+            "summary.graphics": "451252",
+            "summary.java-heap": "49616",
+            "summary.native-heap": "45812",
+            "summary.system": "14071",
+            "summary.total-pss": "685023",
+            "summary.private-other": "4828",
+            "summary.total-swap": "8352"
+          },
+          "pss": {
+            "art": 53309,
+            "file": 8815,
+            "anonymous": 1236,
+            "gpu": 3,
+            "malloc": 45833,
+            "code": 123000,
+            "stack": 1564
+          }
+        },
+        {
+          "phase": "shutdown",
+          "total": 707960,
+          "heap": 45845,
+          "java": 61952,
+          "other": 600135,
+          "allocated": 32405,
+          "android": {
+            "summary.code": "117948",
+            "summary.stack": "1556",
+            "summary.graphics": "451252",
+            "summary.java-heap": "69672",
+            "summary.native-heap": "45836",
+            "summary.system": "14032",
+            "summary.total-pss": "707960",
+            "summary.private-other": "7664",
+            "summary.total-swap": "8204"
+          },
+          "pss": {
+            "art": 13893,
+            "file": 8828,
+            "anonymous": 1240,
+            "gpu": 3,
+            "malloc": 44221,
+            "code": 123061,
+            "stack": 1592
+          }
+        }
+      ],
+      "block": 2,
+      "profile": "stock",
+      "battery_before_c": 37.0,
+      "native": [
+        {
+          "sample_us": 8869,
+          "decode_submit_us": 191001,
+          "wait_us": 477357,
+          "parse_us": 201,
+          "parse_calls": 33,
+          "tokens": 32
+        },
+        {
+          "sample_us": 55793,
+          "decode_submit_us": 161517,
+          "wait_us": 1510749,
+          "parse_us": 1758,
+          "parse_calls": 97,
+          "tokens": 96
+        },
+        {
+          "sample_us": 15613,
+          "decode_submit_us": 45187,
+          "wait_us": 568303,
+          "parse_us": 358,
+          "parse_calls": 25,
+          "tokens": 24
+        }
+      ]
+    }
+  ]
+}

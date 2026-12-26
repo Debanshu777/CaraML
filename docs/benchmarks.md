@@ -25,6 +25,32 @@ The Android loader releases complete file pages after copying weights, and the C
 
 The [full study and reproduction steps](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/README.md) include cancellation, reload, two model families, cache reuse and the rejected JNI and Q4 packing trials. These are measurements on one device. No generation speedup is established.
 
+## Pixel 9 inference speed and Vulkan memory
+
+The follow-up study used the previous C++ result as its starting point. The same Pixel 9 ran LFM2.5 350M QAD Q4_0 with fixed placement, greedy sampling and a fresh foreground process for each trial. The [complete protocol and records](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/inference.md) cover CPU scheduling, synchronization, GPU submission, shader workgroups and prompt batching.
+
+**Production result.** The Android loader can release the tied input mapping's complete file pages after uploading the output projection. On the measured Mali-G715 GPU, the backend also batches more work per submission for small graphs. [Four alternating pairs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-final-vulkan-2026-12-26.json) at 2,048 context had identical token streams and 17 offloaded layers. Median peak process PSS fell by **59.8 MiB** and short follow-ups finished sooner in all four pairs. Whole replies improved in only two.
+
+| Vulkan metric | Before | Selected | Median paired change |
+| --- | ---: | ---: | ---: |
+| Peak process PSS | 702.5 MiB | 642.6 MiB | −8.5% |
+| First token | 588.8 ms | 586.2 ms | −0.5% |
+| Decode | 64.0 tok/s | 64.5 tok/s | +2.1% |
+| 96-token reply | 2,074.5 ms | 2,063.7 ms | −1.4% |
+| 24-token follow-up | 691.9 ms | 652.2 ms | −5.7% |
+
+The absolute values are medians across runs. Percentages use the median change within each pair. This short test does not establish a general throughput improvement across devices or models.
+
+A [second comparison at 4,096 context](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-final-4k-2026-12-26.json) used the app’s performance-core mask. Both pairs improved. Median decode rose from 63.4 to 65.8 tokens/s, replies took 2,028 ms instead of 2,085 ms and peak PSS fell from 726.6 to 659.2 MiB. This tests a larger context capacity with the same short prompt. A separate [multi-batch lifecycle check](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-final-lifecycle-2026-12-26.json) matched through cancellation, recovery and reload. Its long first turn took 4.92 seconds in each build.
+
+**Why the Vulkan peak is higher.** On CPU, model loading primarily increased the native heap. With all 17 layers offloaded, Android's graphics category grew by about 242 MiB on load. The [instrumented Vulkan build](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-vk-probe-2026-12-26.json) counted 236.1 MiB in explicit Vulkan buffers. Those totals overlap. Adding them would double-count memory.
+
+- **Active generation** raised graphics memory further while the buffer count in bytes barely changed. In one [idle check](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-vk-idle-2026-12-26.json), Android's graphics reading fell from 435 to 325 MiB after 1.5 seconds with the model still loaded.
+- **Unload** freed all tracked Vulkan buffers in all four allocator trials. Android's reading remained elevated immediately afterward. It settled to 57 MiB after 1.5 seconds in those trials, compared with 29 MiB at startup. Transient driver usage or reporting delay can explain the difference. The counters cannot resolve the driver's private allocations.
+- **CPU-side file pages** accounted for a separate 52.5 MiB even with full offload. The tied output projection already has a Vulkan copy. Releasing complete pages of the original read-only input mapping let the CPU fault in only the rows it used, about 4.9 MiB after the short conversation. This leaves the GPU allocation and model file size unchanged.
+
+**Speed checks.** The [4,096-token CPU trials](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-plan-affinity-2026-12-26.json) favored keeping the existing performance-core mask. The [Vulkan microbatch trial](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-vk-micro-2026-12-26.json) failed output parity at four and eight tokens, so its shorter first-token times do not qualify as gains.
+
 ## Small chat models on Pixel 9
 
 **Android 17 · 24–25 December 2026** · [All prompts, model hashes and measured replies](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-chat-models-2026-12-24.json)

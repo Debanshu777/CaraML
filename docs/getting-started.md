@@ -108,7 +108,7 @@ For separate native build diagnostics:
 
 Intel iOS simulators are not configured. The Kotlin framework and Xcode target use iOS 17.2 as the deployment minimum; use an Xcode SDK that can build it.
 
-The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requires Python 3.11+, ADB, `aapt2`, a local GGUF and a dedicated arm64 device. Its Gradle init script is specific to the isolated benchmark. The comparison uses separate reference and production test APKs. Build the app normally for everyday use.
+The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requires Python 3.11+, ADB, `aapt2`, a local GGUF and a dedicated arm64 device. Its Gradle init script is specific to the isolated benchmark. The original comparison uses separate reference and production test APKs. The [inference protocol](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) also supports a separate candidate package. Only its dedicated build enables experimental native code. Build the app normally for everyday use.
 
 ## 4. Have your first conversation
 

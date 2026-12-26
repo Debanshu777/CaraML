@@ -1,0 +1,50 @@
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -7,6 +7,13 @@
+ #include "llama-mmap.h"
+ #include "llama-cparams.h"
+ #include "llama-model-loader.h"
++
++#ifdef __ANDROID__
++#include "llama-weight-pages.h"
++#include <cstdlib>
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
+ 
+ #include "llama-kv-cache.h"
+ #include "llama-kv-cache-iswa.h"
+@@ -1873,6 +1880,32 @@
+         }
+     }
+ 
++#ifdef __ANDROID__
++    // Only the sparse CPU lookup still needs this read-only mapping. The dense
++    // output projection uses its own, already populated Vulkan device buffer.
++    const char * sparse = std::getenv("CARAML_VK_SPARSE_EMBEDDING");
++    if (sparse && std::strcmp(sparse, "1") == 0 &&
++        arch == LLM_ARCH_LFM2 && ml.use_mmap && !use_mlock && !ml.check_tensors && !ml.lazy.any() &&
++        tok_embd && output && tok_embd != output && tok_embd->data != output->data &&
++        !tok_embd->view_src && !output->view_src && tok_embd->buffer && output->buffer &&
++        ggml_backend_buffer_is_host(tok_embd->buffer) &&
++        std::strcmp(ggml_backend_buffer_name(output->buffer), "Vulkan0") == 0 &&
++        std::strcmp(ggml_get_name(tok_embd), ggml_get_name(output)) == 0) {
++        const auto * weight = ml.get_weight(ggml_get_name(tok_embd));
++        const long page_size = sysconf(_SC_PAGESIZE);
++        if (page_size > 0 && weight && weight->duplicated && weight->idx < ml.mappings.size()) {
++            const auto & mapping = ml.mappings[weight->idx];
++            auto * base = static_cast<uint8_t *>(mapping->addr());
++            if (tok_embd->data == base + weight->offs) {
++                const auto pages = llama_copied_weight_pages(mapping->size(), weight->offs, ggml_nbytes(tok_embd), page_size);
++                if (pages.length && madvise(base + pages.begin, pages.length, MADV_DONTNEED) == 0) {
++                    setenv("CARAML_VK_SPARSE_EMBEDDING_HIT", "1", 1);
++                }
++            }
++        }
++    }
++#endif
++
+     if (use_mmap_buffer) {
+         for (auto & mapping : ml.mappings) {
+             pimpl->mappings.emplace_back(std::move(mapping));

@@ -12,6 +12,8 @@ resolution. The build scripts include this directory explicitly in both targets.
 
 ## Recent Changes
 
+- The [mapped-weight tests](src/nativeTest/cpp/llama_weight_pages_test.h) check address, file and whole-page boundaries for the Android LFM2 Vulkan loader. The Kotlin and native APIs are unchanged.
+
 - The C++ runner reuses single-sequence batch metadata, decodes directly from the uncached prompt suffix and skips a redundant template render during finalization. JNI and cinterop contracts are unchanged. See [Pixel measurements and parity checks](../benchmarks/android/cpp-study/README.md).
 
 - Consolidated Android/JVM runner implementation while preserving JNI descriptors, validation, cancellation and teardown behavior. Platform library loading and existing diagnostics remain separate; Kotlin now supplies the plugin's standard library dependency.

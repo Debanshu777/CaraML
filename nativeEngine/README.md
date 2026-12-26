@@ -169,6 +169,8 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
+- The Android build includes [LFM2 embedding page release](../libraries/patches/README.md#0010-vulkan-sparse-embeddingpatch) and [small-graph scheduling for one Mali-G715 device ID](../libraries/patches/README.md#0011-mali-small-graph-submissionpatch). The [FP16 shader check](../libraries/patches/README.md#0012-vulkan-fp16-zeropatch) covers diagonal and triangular zero-fill. The [isolated study](../benchmarks/android/cpp-study/inference.md) applies optional test patches only to the Gradle-owned source copy.
+
 - Android releases whole mapped file pages after synchronous tensor copies and uses demand-zero CPU KV storage. The standard desktop native gate tests both on macOS and Linux. See the [Pixel protocol](../benchmarks/android/cpp-study/README.md) and [native tests](../docs/development.md#verify-the-application).
 
 - Chat and image builds use Android compile SDK 37. Speech is built separately by [plugin-speech](../plugin-speech/README.md) and the iOS app bridge.

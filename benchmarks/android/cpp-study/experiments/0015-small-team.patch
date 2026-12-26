@@ -1,0 +1,44 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -501,6 +501,9 @@
+     int32_t      prio;        // Scheduling priority
+     uint32_t     poll;        // Polling level (0 - no polling)
+ 
++#if defined(GGML_USE_OPENMP) && defined(__ANDROID__) && defined(__aarch64__)
++    bool small_team_barrier;
++#endif
+     enum ggml_status ec;
+ };
+ 
+@@ -579,9 +582,17 @@
+         return;
+     }
+ 
++#if defined(GGML_USE_OPENMP) && !(defined(__ANDROID__) && defined(__aarch64__))
++    #pragma omp barrier
++#else
+ #ifdef GGML_USE_OPENMP
+-    #pragma omp barrier
+-#else
++    // The arm64 OpenMP team size was published by omp single at graph kickoff.
++    // All workers must choose the same barrier. Never switch during a graph.
++    if (!tp->small_team_barrier || n_threads > 4) {
++        #pragma omp barrier
++        return;
++    }
++#endif
+     int n_passed = atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed);
+ 
+     // enter barrier (full seq-cst fence)
+@@ -3339,6 +3350,10 @@
+         threadpool->workers          = NULL;
+         threadpool->n_threads        = tpp->n_threads;
+         threadpool->poll             = tpp->poll;
++#if defined(GGML_USE_OPENMP) && defined(__ANDROID__) && defined(__aarch64__)
++        const char * enabled = getenv("CARAML_CPU_ATOMIC_BARRIER");
++        threadpool->small_team_barrier = enabled && strcmp(enabled, "1") == 0;
++#endif
+         threadpool->prio             = tpp->prio;
+         threadpool->ec               = GGML_STATUS_SUCCESS;
+     }

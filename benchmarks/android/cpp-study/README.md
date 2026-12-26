@@ -1,5 +1,9 @@
 # Measuring the Android C++ runner
 
+## Recent Changes
+
+- The [follow-up inference study](inference.md) measures CPU scheduling, Vulkan kernels, prompt batching and memory after unload. It uses the `android inference` command. The original `android cpp` protocol follows.
+
 Use a dedicated, unlocked arm64 device with USB debugging, Python 3.11+, ADB, the Android build tools and a local GGUF. Run from the repository root. This debug instrumentation uses the app's release-compiled native engine and the Kotlin runner directly. Each isolated package has private storage, no Internet permission and no setup journey. The init script is only for this experiment. Never install an ordinary debug APK for this comparison.
 
 ## Pixel 9 results on 26 December 2026

@@ -165,6 +165,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- On Pixel 9 with the default LFM2.5 model, [Vulkan chat](docs/benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) used 60 MiB less peak process memory in a 2,048-token context. Short follow-ups were faster in four paired runs. Full reply times were mixed.
 - On a Pixel 9, [Android CPU chat](docs/benchmarks.md#android-c-runner-comparison) used 168 MiB less peak process memory with the default LFM2.5 model and a 2,048-token context. Median reply time stayed near 1.11 seconds in this test.
 
 - [Pixel 9 model comparison](docs/benchmarks.md#small-chat-models-on-pixel-9) shows download size, response time, memory and example answers for small chat models.

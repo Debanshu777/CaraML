@@ -112,6 +112,7 @@ PYTHON
 
 ## Recent Changes
 
+- The [inference command](cpp-study/inference.md) checks full token streams, model placement and thermals across fresh processes. Dedicated diagnostics compare Android graphics memory with native Vulkan allocations.
 - The [C++ runner study](cpp-study/README.md) compares individual changes and the final build against the original path in separate offline packages. Across six CPU pairs, peak PSS fell from 641 to 473 MiB with matching token streams. Vulkan showed no comparable memory saving.
 
 - The Android onboarding journey checks the 209.2 MiB LFM2.5 default, selects both optional speech models and waits for three verified rows before testing speech. [Pixel 9 functional checks](results/pixel9-optional-speech-2026-12-25.json) cover chat-only setup, adding speech in Settings, resuming interrupted downloads with one or both speech options, offline use and a version 2 upgrade.
