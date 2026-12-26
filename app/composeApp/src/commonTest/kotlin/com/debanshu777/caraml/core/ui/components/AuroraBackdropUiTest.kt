@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.debanshu777.caraml.core.drawer.LocalDrawerVisible
 import com.debanshu777.caraml.core.theme.LocalAuroraColors
 import com.debanshu777.caraml.core.theme.LocalSoftEffects
 import com.debanshu777.caraml.core.theme.toAuroraColors
@@ -37,6 +38,28 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AuroraBackdropUiTest {
+    @Test
+    fun compactPreviewFreezesChatUntilDismissal() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val visible = mutableStateOf(true)
+        val reading = mutableStateOf(.5f)
+        setContent {
+            CompositionLocalProvider(LocalDrawerVisible provides visible.value, LocalDensity provides Density(1f)) {
+                MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFF5B33))) {
+                    AmbientCanvas(Modifier.requiredSize(240.dp, 320.dp).testTag("chat-canvas"), reading)
+                }
+            }
+        }
+
+        val canvas = onNodeWithTag("chat-canvas")
+        val preview = canvas.captureToImage().toPixelMap()
+        mainClock.advanceTimeBy(1_000)
+        assertTrue(preview.maxChannelDifference(canvas.captureToImage().toPixelMap()) <= .004f)
+        runOnIdle { visible.value = false }
+        mainClock.advanceTimeBy(4_000)
+        assertTrue(preview.maxChannelDifference(canvas.captureToImage().toPixelMap()) > .004f)
+    }
+
     @Test
     fun focalSurfaceAtmosphereEntersOnceThenBecomesPixelStable() = runComposeUiTest {
         mainClock.autoAdvance = false
