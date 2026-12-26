@@ -75,6 +75,7 @@ import com.debanshu777.caraml.core.theme.ThemeViewModel
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import com.debanshu777.caraml.features.chat.domain.usecase.GenerateResponseUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.GetAvailableModelsUseCase
+import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDatabase
 import com.debanshu777.caraml.features.chat.domain.usecase.ManageContextUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.TrackModelUsageUseCase
 import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
@@ -370,6 +371,7 @@ val appModule = module {
             generatedMediaStore = get(),
             installedModelLoadRequestResolver = get<InstalledModelLoadRequestResolver>(),
             lowMemory = { withContext(Dispatchers.Default) { capabilities.getResourceSnapshot().lowMemory } },
+            historyProvider = { get<ChatHistoryDatabase>().history() },
         )
     }
 }

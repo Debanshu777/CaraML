@@ -219,6 +219,14 @@ The paging source deduplicates repositories, retries failed pages, and keeps the
 
 ## State and ownership
 
+### Local text history
+
+`ConversationHistory` serializes writes, reads and deletes in the chat ViewModel scope. A separate Room database (`chat_history.db`, schema 1) opens on first use. It has no destructive migration fallback. Android uses the no-backup directory, iOS uses a backup-excluded Application Support folder, and desktop uses local app data. The database contains plain text. It has no separate application-level encryption.
+
+Only terminal turns write the unsaved suffix, including visible partial replies and delivery status. Closing the app during generation or before a write finishes can lose that turn. Speech recordings, thinking, runtime metrics, system instructions, images and videos stay outside this store. A temporary conversation bypasses writes. Opening another conversation replaces the transcript and resets native context before the next prompt.
+
+Search observes matching thread metadata while the library is visible. SQLite scans for literal substrings, with case folding for ASCII. Each chat has an opaque ID, a prompt-derived or user-edited title, comma-separated tags and optional parent and fork message IDs. Each branch copies the earlier visible turns with independent IDs on its first saved turn. Deleting a parent keeps those copies. Future generated titles and a separate embedding index could reference these IDs. There is no automatic retrieval from other chats, AI title generation or vector indexing today.
+
 Model details computes transfer progress, variant controls and batch errors through `projectDetailDownloads`. This function receives current data and performs no I/O. The ViewModel owns the subscription and publishes the result.
 
 Chat, Images and Videos keep separate in-memory transcripts, drafts and model choices. The app host starts the idle timer when it stops. The timer waits 60 seconds unless a resource check reports low memory. It waits for loading and generation to finish before releasing a ready runner. Returning cancels a pending timer or admits the selected model again. After a fresh text load, the next turn restores up to two recent answered exchanges. A failed restore blocks generation for that turn. Model reuse keeps its live context.

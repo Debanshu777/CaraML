@@ -87,6 +87,12 @@ If an onboarding row is waiting for a connection, reconnect the device so the pl
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 
+## A text chat is missing from history
+
+Open **Chat** and choose **Chat history**. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
+
+Temporary chats, drafts and unfinished turns are excluded. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and retry with the next turn. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+
 ## Browsing or downloads fail while chat still works
 
 Local inference and Hub access are separate. Check connectivity, gated-model access, token validity, and the repository's current revision. A fully downloaded supported model can run without Hub access.

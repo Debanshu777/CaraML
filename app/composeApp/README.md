@@ -225,7 +225,7 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
-- Model Hub derives transfer progress and controls in one testable function. Long transcripts track completed row animations with a count. The shared page scaffold reuses the host height on full-height screens.
+- `ConversationHistory` queues terminal text turns in a dedicated Room database. The chat library observes metadata only while open. Temporary chats bypass the store.
 
 - Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
 - Search, Downloads and Settings inset the scrollable content when the keyboard opens. Drawer motion reads progress in the layer and restores focus for keyboard navigation on the same destination. Catalog rows use standard Compose prefetch and reuse the app window width. See the [interaction checks](../../docs/development.md#screen-review).

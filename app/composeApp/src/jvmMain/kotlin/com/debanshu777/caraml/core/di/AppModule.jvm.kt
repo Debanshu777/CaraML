@@ -21,6 +21,10 @@ import com.debanshu777.caraml.core.speech.UnavailableSpeechService
 import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
 import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
 import com.debanshu777.caraml.core.download.JavaOnboardingArchivePreparer
+import com.debanshu777.caraml.features.chat.data.history.CHAT_HISTORY_FILE
+import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDatabase
+import com.debanshu777.caraml.features.chat.data.history.openChatHistoryDatabase
+import java.io.File
 
 actual val platformHuggingFaceModule = module {
     single<OnboardingArchivePreparer> { JavaOnboardingArchivePreparer() }
@@ -33,6 +37,11 @@ actual val platformHuggingFaceModule = module {
         val dbPath = pathProvider.getDatabasePath()
         val builder = getDatabaseBuilder(dbPath)
         getRoomDatabase(builder)
+    }
+
+    single<ChatHistoryDatabase> {
+        val catalog = File(get<StoragePathProvider>().getDatabasePath())
+        openChatHistoryDatabase(catalog.resolveSibling(CHAT_HISTORY_FILE).absolutePath)
     }
 
     single<DownloadDatabase> {

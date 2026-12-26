@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -84,14 +86,17 @@ import com.debanshu777.caraml.core.ui.components.LocalCompactImeLayout
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
+import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.core.ui.components.AmbientCanvas
+import com.debanshu777.caraml.features.chat.presentation.components.ChatIconAction
 import com.debanshu777.caraml.features.chat.presentation.components.ChatIconSize
 import com.debanshu777.caraml.features.chat.presentation.components.ChatInputBar
 import com.debanshu777.caraml.features.chat.presentation.components.ChatMessageList
 import com.debanshu777.caraml.features.chat.presentation.components.ContextStatsIndicator
+import com.debanshu777.caraml.features.chat.presentation.components.ConversationLibrarySheet
 import com.debanshu777.caraml.features.chat.presentation.components.CreateModelPrompt
 import com.debanshu777.caraml.features.chat.presentation.components.CreateWelcome
 import com.debanshu777.caraml.features.chat.presentation.components.LoadActionRequiredScreen
@@ -104,6 +109,8 @@ import com.debanshu777.caraml.features.chat.presentation.components.WelcomeActio
 import com.debanshu777.caraml.features.modelhub.presentation.search.ModelHubBrowseMode
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -147,6 +154,14 @@ fun ChatScreen(
     val streamingState by viewModel.streamingState.collectAsStateWithLifecycle()
     val speechState by speechService.state.collectAsStateWithLifecycle()
     val modeController = LocalGenerationModeController.current
+    val history = viewModel.conversations
+    val active by history.active.collectAsStateWithLifecycle()
+    val historyBusy by history.busy.collectAsStateWithLifecycle()
+    val historyError by history.error.collectAsStateWithLifecycle()
+    var showHistory by remember(modeController.mode) { mutableStateOf(false) }
+    val readOnlyMessages = if (modeController.mode == GenerationMode.Text &&
+        (uiState is ChatUiState.NoModels || uiState is ChatUiState.NoModelsForMode)
+    ) viewModel.transcript.collectAsStateWithLifecycle().value else persistentListOf()
 
     LaunchedEffect(modeController.mode) {
         viewModel.setGenerationMode(modeController.mode)
@@ -178,15 +193,60 @@ fun ChatScreen(
         },
         modifier = modifier,
         controlledGenerationMode = modeController.mode,
+        activeConversation = active,
+        historyBusy = historyBusy,
+        readOnlyMessages = readOnlyMessages,
+        onShowHistory = { showHistory = true },
+        onBranch = viewModel::branchConversation,
     )
+    if (showHistory && (uiState as? ChatUiState.Ready)?.isGenerating != true) {
+        val threads by history.threads.collectAsStateWithLifecycle()
+        val query by history.query.collectAsStateWithLifecycle()
+        ConversationLibrarySheet(
+            threads = threads,
+            activeId = active.id,
+            temporary = active.temporary,
+            query = query,
+            onQuery = history::search,
+            onNew = {
+                showHistory = false
+                viewModel.newConversation(it)
+            },
+            onOpen = {
+                showHistory = false
+                viewModel.openConversation(it)
+            },
+            onRename = history::rename,
+            onTags = history::setTags,
+            onPin = history::setPinned,
+            onDelete = viewModel::deleteConversation,
+            onDismiss = { showHistory = false },
+        )
+    }
+    historyError?.let { message ->
+        AlertDialog(
+            onDismissRequest = history::clearError,
+            title = { Text("Chat history") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = history::clearError) { Text("Dismiss") } },
+        )
+    }
 }
 
 // Keep all three slots alive. Keying a single rememberSaveable by mode would
 // discard the previous value on each switch. The first message is not a stable
 // draft key because it appears only after Send and disappears during loading.
 @Composable
-private fun <T> rememberDraftValue(mode: GenerationMode, initial: T): MutableState<T> {
-    val text = rememberSaveable { mutableStateOf(initial) }
+private fun <T> rememberDraftValue(
+    mode: GenerationMode,
+    conversation: ActiveConversation?,
+    initial: T,
+    textInitial: T = initial,
+): MutableState<T> {
+    val text = key(conversation?.id) {
+        if (conversation?.temporary == true) remember { mutableStateOf(textInitial) }
+        else rememberSaveable { mutableStateOf(textInitial) }
+    }
     val image = rememberSaveable { mutableStateOf(initial) }
     val video = rememberSaveable { mutableStateOf(initial) }
     return when (mode) {
@@ -221,9 +281,12 @@ fun ChatScreenContent(
     speechService: SpeechService? = null,
     speechState: SpeechState = SpeechState.Idle,
     requestMicrophonePermission: suspend () -> Boolean = { false },
+    activeConversation: ActiveConversation? = null,
+    historyBusy: Boolean = false,
+    readOnlyMessages: ImmutableList<ChatMessage> = persistentListOf(),
+    onShowHistory: (() -> Unit)? = null,
+    onBranch: ((String) -> Unit)? = null,
 ) {
-    val listState = rememberLazyListState()
-    val emptyListState = rememberLazyListState()
     val motion = LocalAuroraMotionPolicy.current
     val navigationMenuAction = LocalNavigationMenuAction.current
     val focusModeController = LocalFocusModeController.current
@@ -236,23 +299,37 @@ fun ChatScreenContent(
     }
     // Only compaction changes the page layout during a stream.
     val isCompacting by remember(streamingState) { derivedStateOf { streamingState().isCompacting } }
-    val hasConversation = ready?.messages?.isNotEmpty() == true
-    val messageCount = ready?.messages?.size ?: 0
-    val conversationKey = ready?.messages?.firstOrNull()?.id to generationMode
+    val isText = generationMode == GenerationMode.Text
+    val messages = when {
+        ready?.generationMode == generationMode -> ready.messages
+        isText && ready == null -> readOnlyMessages
+        else -> persistentListOf()
+    }
+    val hasConversation = messages.isNotEmpty()
+    val messageCount = messages.size
+    val conversationKey = generationMode to activeConversation?.id?.takeIf { isText }
+    val listState = key(conversationKey) {
+        rememberLazyListState(initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0))
+    }
+    val emptyListState = key(conversationKey) { rememberLazyListState() }
     val activeConversationKey by rememberUpdatedState(conversationKey)
     val imeInsets = LocalCreateImeInsetsOverride.current ?: WindowInsets.ime
     val density = LocalDensity.current
     val keyboardOpen by remember(imeInsets, density) {
         derivedStateOf { imeInsets.getBottom(density) > 0 }
     }
-    var draft by rememberDraftValue(generationMode, "")
-    var starterDraft by rememberDraftValue<String?>(generationMode, null)
-    var ideaPage by rememberDraftValue(generationMode, 0)
+    val initialDraft = activeConversation?.initialDraft.orEmpty()
+    var draft by rememberDraftValue(generationMode, activeConversation, "", initialDraft)
+    var starterDraft by rememberDraftValue<String?>(generationMode, activeConversation, null)
+    var ideaPage by rememberDraftValue(generationMode, activeConversation, 0)
     val focusManager = LocalFocusManager.current
     val resumeSetup = showOnboardingSetupResume && generationMode == GenerationMode.Text
-    var selectionStart by rememberDraftValue(generationMode, 0)
-    var selectionEnd by rememberDraftValue(generationMode, 0)
-    var pendingTranscript by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
+    var selectionStart by rememberDraftValue(generationMode, activeConversation, 0, initialDraft.length)
+    var selectionEnd by rememberDraftValue(generationMode, activeConversation, 0, initialDraft.length)
+    var pendingTranscript by key(conversationKey) {
+        if (isText && activeConversation?.temporary == true) remember { mutableStateOf<String?>(null) }
+        else rememberSaveable { mutableStateOf<String?>(null) }
+    }
     var microphonePermissionDenied by remember(conversationKey) { mutableStateOf(false) }
     var capturedDraft by remember(conversationKey) { mutableStateOf("") }
     var capturedSelection by remember(conversationKey) { mutableStateOf(TextRange.Zero) }
@@ -345,7 +422,7 @@ fun ChatScreenContent(
     var handledFocusRequest by remember { mutableIntStateOf(0) }
     // Programmatic focus requests belong to a specific idle composer.
     val composerOwner = ready?.takeUnless { it.isGenerating }?.let {
-        Triple(generationMode, it.selectedModel, hasConversation)
+        Triple(conversationKey, it.selectedModel, hasConversation)
     }
     val currentComposerOwner by rememberUpdatedState(composerOwner)
     LaunchedEffect(focusDraftRequest, composerOwner) {
@@ -382,12 +459,14 @@ fun ChatScreenContent(
 
     // The two hosts use the same editor geometry but have different scroll/IME ownership.
     // Record their layout positions outside the moving layer. Only drawing follows the clock.
-    val page = animateFloatAsState(
-        if (hasConversation) 1f else 0f, tween(if (motion.spatialTransitionsEnabled) 390 else 0),
-        label = "Dock the chat editor",
-    )
-    var landingY by remember { mutableFloatStateOf(Float.NaN) }
-    var dockY by remember { mutableFloatStateOf(Float.NaN) }
+    val page = key(conversationKey) {
+        animateFloatAsState(
+            if (hasConversation) 1f else 0f, tween(if (motion.spatialTransitionsEnabled) 390 else 0),
+            label = "Dock the chat editor",
+        )
+    }
+    var landingY by remember(conversationKey) { mutableFloatStateOf(Float.NaN) }
+    var dockY by remember(conversationKey) { mutableFloatStateOf(Float.NaN) }
     val dockedEditor = Modifier.onGloballyPositioned { dockY = it.positionInRoot().y }.graphicsLayer {
         if (motion.spatialTransitionsEnabled && landingY.isFinite() && dockY.isFinite()) {
             translationY = (landingY - dockY) * (1f - page.value)
@@ -401,7 +480,7 @@ fun ChatScreenContent(
     // Only the artwork feeds the editor blur, never the scrolling text or the field itself.
     val glass = rememberHazeState()
     val composer: @Composable (Modifier) -> Unit = { placement ->
-        if (ready != null) {
+        if (ready != null) key(conversationKey) {
             ChatInputBar(
                 backdrop = glass,
                 generationMode = generationMode,
@@ -411,6 +490,7 @@ fun ChatScreenContent(
                 onSelectModel = onSelectModel,
                 onDownloadModelClick = onNavigateToSearch,
                 onSendMessage = onSendMessage,
+                sendEnabled = !isText || !historyBusy,
                 onCancelGeneration = onCancelGeneration,
                 contextIndicator = contextIndicator,
                 draftText = draft,
@@ -440,6 +520,26 @@ fun ChatScreenContent(
             )
         }
     }
+    val historyEnabled = !historyBusy && ready?.isGenerating != true
+    val storageStatus = when {
+        !isText || activeConversation == null -> null
+        activeConversation.temporary -> "Temporary"
+        else -> "Saves locally"
+    }
+    val historyAction: @Composable () -> Unit = {
+        if (isText && onShowHistory != null) {
+            ChatIconAction(
+                label = "Chat history",
+                icon = AppIcons.Clock,
+                enabled = historyEnabled,
+                onClick = {
+                    focusManager.clearFocus()
+                    onShowHistory()
+                },
+                modifier = Modifier.testTag("chat-history"),
+            )
+        }
+    }
     FrostedPageScaffold(
         kind = AppContentKind.Chat,
         backdrop = {
@@ -458,17 +558,23 @@ fun ChatScreenContent(
         header = {
             if (hasConversation) {
                 ConversationHeading(
-                    title = if (messageCount <= 2) "On device"
-                        else ready.messages.firstOrNull { it.role == MessageRole.User }?.text.orEmpty(),
+                    title = if (messageCount <= 2) "Conversation"
+                        else messages.firstOrNull { it.role == MessageRole.User }?.text.orEmpty(),
                     onMenuClick = navigationMenuAction,
+                    storageStatus = storageStatus,
+                    historyAction = historyAction,
                 )
             } else if (ready != null || uiState is ChatUiState.NoModels || uiState is ChatUiState.NoModelsForMode) {
-                BrandPageHeader(title = generationDestinationTitle(generationMode), modifier = Modifier.testTag("generation-destination-heading")) {
+                BrandPageHeader(
+                    title = generationDestinationTitle(generationMode),
+                    subtitle = storageStatus,
+                    modifier = Modifier.testTag("generation-destination-heading"),
+                ) {
                     if (ready != null && !ready.isGenerating) {
                         if (starterDraft != null && starterDraft == draft && pendingTranscript == null &&
                             speechState != SpeechState.Recording && speechState != SpeechState.Transcribing
                         ) {
-                            WelcomeAction("Change idea", AppIcons.Refresh, "change-starter") {
+                            WelcomeAction("Change idea", AppIcons.Refresh, "change-starter", iconOnly = isText && onShowHistory != null) {
                                 focusManager.clearFocus()
                                 draft = ""
                                 starterDraft = null
@@ -477,19 +583,30 @@ fun ChatScreenContent(
                                 workspaceScope.launch { emptyListState.scrollToItem(0) }
                             }
                         } else if (resumeSetup && draft.isEmpty()) {
-                            WelcomeAction("Resume setup", AppIcons.Download, "chat-resume-onboarding-setup", onNavigateToOnboardingSetup)
+                            WelcomeAction(
+                                "Resume setup", AppIcons.Download, "chat-resume-onboarding-setup",
+                                iconOnly = onShowHistory != null, onClick = onNavigateToOnboardingSetup,
+                            )
                         }
                     }
+                    historyAction()
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12)) {
                     navigationMenuAction?.let { BrandNavigationButton(it) }
-                    Text(generationDestinationTitle(generationMode), style = AppTheme.typography.headingBase)
+                    Text(generationDestinationTitle(generationMode), style = AppTheme.typography.headingBase, modifier = Modifier.weight(1f))
+                    historyAction()
                 }
             }
         },
         bottomBar = {
+            if (ready == null && hasConversation) {
+                BrandButton(
+                    onClick = onNavigateToSearch,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("chat-get-model"),
+                ) { Text("Choose a model to continue") }
+            }
             if (ready != null && hasConversation) {
                 Box(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(bottom = if (LocalCompactImeLayout.current) 0.dp else 12.dp)) {
@@ -537,13 +654,15 @@ fun ChatScreenContent(
         }
         Box(Modifier.fillMaxSize()) {
             val outgoingLift = with(LocalDensity.current) { 36.dp.roundToPx() }
-            if (hasConversation) {
-                val lastMessage = ready.messages.lastOrNull()
-                val recoverable = !ready.isGenerating && lastMessage?.role == MessageRole.Assistant &&
+            if (hasConversation) key(conversationKey) {
+                val lastMessage = messages.lastOrNull()
+                val recoverable = ready != null && !ready.isGenerating && lastMessage?.role == MessageRole.Assistant &&
                     lastMessage.delivery != null && lastMessage.delivery != MessageDelivery.Complete
                 ChatMessageList(
-                    messages = ready.messages,
+                    messages = messages,
                     listState = listState,
+                    onBranch = onBranch.takeIf { isText && ready != null },
+                    branchEnabled = historyEnabled,
                     streamingState = streamingState,
                     loadMedia = loadMedia,
                     onReadAloud = speakReply,
@@ -563,16 +682,16 @@ fun ChatScreenContent(
                     contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
                     footer = if (recoverable) ({
                         ReplyRecoveryActions(
-                            stopped = lastMessage.text.isNotBlank() && lastMessage.delivery in setOf(MessageDelivery.Stopped, MessageDelivery.TokenLimit, MessageDelivery.ContextLimit) && ready.generationMode == GenerationMode.Text,
+                            stopped = lastMessage.text.isNotBlank() && lastMessage.delivery in setOf(MessageDelivery.Stopped, MessageDelivery.TokenLimit, MessageDelivery.ContextLimit) && isText,
                             onContinue = { onSendMessage("Please continue your previous reply.") },
                             onRetry = {
-                                ready.messages.lastOrNull { it.role == MessageRole.User }?.text
+                                messages.lastOrNull { it.role == MessageRole.User }?.text
                                     ?.takeIf(String::isNotBlank)?.let(onSendMessage)
                             },
                             hasDraft = draft.isNotEmpty(),
                             onEdit = {
                                 if (draft.isEmpty()) {
-                                    draft = ready.messages.lastOrNull { it.role == MessageRole.User }?.text.orEmpty()
+                                    draft = messages.lastOrNull { it.role == MessageRole.User }?.text.orEmpty()
                                     selectionStart = draft.length
                                     selectionEnd = draft.length
                                 }
@@ -582,7 +701,7 @@ fun ChatScreenContent(
                     }) else null,
                 )
             }
-            if (ready != null || uiState is ChatUiState.NoModels || uiState is ChatUiState.NoModelsForMode) {
+            if (ready != null || uiState is ChatUiState.NoModels || uiState is ChatUiState.NoModelsForMode) key(conversationKey) {
                 // Retain only the outgoing illustration. The field and its controls
                 // leave immediately so there is never a second actionable editor.
                 AnimatedVisibility(
@@ -661,9 +780,13 @@ fun ChatScreenContent(
 }
 
 @Composable
-private fun ConversationHeading(title: String, onMenuClick: (() -> Unit)?) {
-    val words = remember(title) { title.split(' ', '\n', '\t').filter(String::isNotBlank) }
-    val conversationTitle = words.take(4).joinToString(" ").let { if (words.size > 4) "$it…" else it }
+private fun ConversationHeading(
+    title: String,
+    onMenuClick: (() -> Unit)?,
+    storageStatus: String?,
+    historyAction: @Composable () -> Unit,
+) {
+    val conversationTitle = remember(title) { title.take(96).lineSequence().firstOrNull(String::isNotBlank).orEmpty() }
     val rule = AppTheme.colors.onSurface.copy(alpha = .14f)
     Box(Modifier.fillMaxWidth().drawBehind {
         val y = size.height + 6.dp.toPx()
@@ -682,13 +805,17 @@ private fun ConversationHeading(title: String, onMenuClick: (() -> Unit)?) {
             ReplyWave(Modifier.size(36.dp, 25.dp), active = false)
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = conversationTitle.ifBlank { "A little conversation" },
+                    text = conversationTitle.ifBlank { "Conversation" },
                     style = AppTheme.typography.itemTitle,
                     color = AppTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (storageStatus != null) {
+                    Text(storageStatus, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
+                }
             }
+            historyAction()
         }
     }
 }

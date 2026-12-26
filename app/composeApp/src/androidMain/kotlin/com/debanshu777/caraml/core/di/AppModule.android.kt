@@ -30,6 +30,8 @@ import com.debanshu777.caraml.core.download.storage.getDownloadDatabaseBuilder
 import com.debanshu777.caraml.core.download.storage.getDownloadRoomDatabase
 import com.debanshu777.caraml.core.download.transfer.AndroidStoragePathProvider
 import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
+import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDatabase
+import com.debanshu777.caraml.features.chat.data.history.openChatHistoryDatabase
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
@@ -71,6 +73,8 @@ actual val platformHuggingFaceModule: Module = module {
         val builder = getDatabaseBuilder(KoinPlatform.getKoin().get<Context>(), dbPath)
         getRoomDatabase(builder)
     }
+
+    single<ChatHistoryDatabase> { openChatHistoryDatabase(get<Context>()) }
 
     single<DownloadDatabase> {
         val context = KoinPlatform.getKoin().get<Context>()
