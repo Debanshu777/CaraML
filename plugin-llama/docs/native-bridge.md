@@ -107,10 +107,34 @@ the initialized backend; `shutdown()` also releases backend state.
 | `useMlock` | Boolean | Lock model in RAM (prevent swap) |
 
 `DeviceCapabilities` (in `:app:composeApp`) builds the appropriate config per platform.
+Preflight and load use the same context and placement settings. The fit call
+receives one local model path. The bridge includes skipped prediction layers
+in the loader's layer numbering and excludes reused layers from its offload
+limit. A CPU-only plan reports zero GPU layers.
+
+The native runner reuses a `llama_batch_ext` tied to the active context. It
+submits uncached tokens at their absolute positions via `llama_process` and
+requests logits only for the last prompt token. A failed batch insertion stops
+that submission. The batch is released before its context.
 
 ---
 
 ## Structured Streaming
+
+For templated chat, CaraML opts into the behavior of llama.cpp's
+[`--no-chat-input-special`](https://github.com/ggml-org/llama.cpp/pull/32033).
+The runner tokenizes rendered parts separately. Template control tokens remain
+active. User text such as `<|im_end|>` stays literal when the template marks it
+as input. Beginning and end tokens are added once around the full prompt
+according to the vocabulary. Raw native generation keeps its existing tokenizer
+settings. Templates and tokenizers can change between revisions, so compare
+token counts and output digests when repeating a benchmark.
+
+The parser receives the rendered generation prefix and the original IDs of
+sampled tokens. If a character spans multiple pieces, the runner waits for
+complete UTF-8 before exposing it and retains the token boundaries for
+reasoning and content parsing. Embedded NUL bytes remain unsupported by the
+native C string interface.
 
 `generateStructuredChunks()` returns content and reasoning deltas with explicit
 resynchronization flags when parsing reclassifies an earlier fragment. Apply a
@@ -147,6 +171,11 @@ The native `.so`/`.a`/`.dylib` is built by `:nativeEngine`, not this module. Thi
 
 ## Recent Changes
 
+- [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/releases/tag/b13719) adds token-aware prompt and reply handling. The bridge uses the extended batch API and keeps its single-sequence, single-model contract across Android, desktop and iOS.
+- `verifyProject` includes native checks for batch reuse and rejection, literal control-marker text with the pinned Qwen tokenizer, split UTF-8, reasoning templates, cancellation and fit-probe failure cleanup.
+
+## Compatibility and diagnostics
+
 - Android/JVM now share `LlamaRunner.java.kt` and use small platform library loaders. JNI signatures and native ownership are unchanged; usage and configuration examples reflect the current bridge API.
 - Bridge implementation moved from `runner` into `plugin-llama`; Kotlin packages, JNI symbols and cinterop bindings now use `com.debanshu777.caraml.sdk.plugin.llama.bridge`. Rebuild Kotlin and native binaries together. Consumer rules preserve JNI descriptor classes.
 
@@ -163,11 +192,9 @@ The native `.so`/`.a`/`.dylib` is built by `:nativeEngine`, not this module. Thi
 
 - Native preflight identifies Gemma assistant models that require a target context; chat reports the actual admission reason instead of labeling every temporary failure as memory/thermal pressure.
 
-<!-- Updated at end of each Claude Code session -->
-
 - Parameter audit validates cache types/CPU affinity and load paths, honors partial GPU requests, bounds single-sequence logits, and preserves multi-turn KV and final stream state.
-- Automatic fitting preserves llama.cpp's `-1` full-offload sentinel, fits the requested context, and reports resolved nonnegative GPU layer counts across preflight/JNI/FFI; Pixel 9 debug chat verified 43 GPU layers and 10.4 tok/s through 1,024 tokens
-- The runner now targets llama.cpp `f46bc30`, supports bounded lazy tensor loading and automatic integrated-GPU load mode, and exposes a sanitized bounded engine version across JNI and iOS
+- Automatic fitting preserves llama.cpp's `-1` full-offload sentinel and reports resolved nonnegative GPU layer counts across preflight, JNI and iOS.
+- The runner supports bounded lazy tensor loading and exposes the sanitized engine version. Use the repository's submodule revision to identify the exact source build.
 - Preflight and load use the same exact admitted budget and placement; rebased ownership, bounds, logger, and Vulkan shader-capability patches are applied only to the build-owned source copy
 - Opt-in native parity verifies a digest-pinned tiny GGUF can preflight successfully and a bounded corrupt GGUF fails safely; run `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest`, while ordinary JVM tests remain fixture- and native-build-free
 - Calibration now uses typed memory-copy/GEMM windows, pre-reserved exact-token cancellation, bounded caller timeouts, and permanent fail-closed operation quarantine if an in-process native probe becomes unresponsive; LLM chunks expose native decode-only timing

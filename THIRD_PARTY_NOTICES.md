@@ -8,6 +8,8 @@ This is a navigation guide to notable notices, not a complete binary-distributio
 | --- | --- |
 | llama.cpp | [Pinned submodule license](libraries/llama.cpp/LICENSE) |
 | stable-diffusion.cpp | [Pinned submodule license](libraries/stable-diffusion.cpp/LICENSE) |
+| Vulkan runtime compiler | [Shaderc](https://github.com/google/shaderc/blob/b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc/LICENSE), [glslang](https://github.com/KhronosGroup/glslang/blob/e1b562a8bed273a02f30b59b66a5d499793cede5/LICENSE.txt), [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools/blob/ef96ed763b43b59b33b31b362f09a02b729fa1c9/LICENSE) and [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers/blob/04fd3caa1e8267e4d95c806cad901181728e1006/LICENSE) |
+| Diffusion text processing | [Oniguruma](libraries/stable-diffusion.cpp/thirdparty/oniguruma/COPYING) and [utf8proc](libraries/stable-diffusion.cpp/thirdparty/utf8proc/LICENSE.md) |
 | ONNX Runtime | [Upstream license](https://github.com/microsoft/onnxruntime/blob/main/LICENSE); runtime versions are documented in [plugin-onnx](plugin-onnx/README.md) |
 | sherpa-onnx | [Apache 2.0 license](https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.1/LICENSE). Android packages dependency notices in `assets/caraml-speech-notices`. Preserve upstream notices for iOS distribution as well. |
 | LFM2.5 350M QAD Q4_0 (mobile onboarding) | [Pinned LiquidAI GGUF](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf) · [LFM Open License v1.0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LICENSE) |

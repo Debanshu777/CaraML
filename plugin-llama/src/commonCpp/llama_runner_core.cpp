@@ -32,6 +32,7 @@
 #include "ggml-cpp.h"
 #include "llama.h"
 #include "llama-arch.h"
+#include "llama-ext.h"
 #include "llama-model.h"
 #include "llama_operation_gate.h"
 #include "sampling.h"
@@ -45,7 +46,7 @@ constexpr const char *ROLE_ASSISTANT = "assistant";
 
 llama_model *g_model = nullptr;
 llama_context *g_context = nullptr;
-llama_batch g_batch = llama_batch_init(0, 0, 0);
+llama_batch_ext_ptr g_batch;
 common_sampler *g_sampler = nullptr;
 LlamaRunnerConfig g_config;
 LlamaLogFn g_logger = nullptr;
@@ -128,7 +129,7 @@ private:
 };
 llama_pos g_current_position = 0;
 llama_pos g_system_prompt_position = 0;
-std::string g_cached_utf8_chars;
+common_chat_input g_cached_utf8_chars;
 std::string g_current_token;
 int g_stop_reason = STOP_NONE;
 
@@ -150,7 +151,7 @@ std::vector<llama_token> g_kv_token_history;
 
 common_chat_templates_ptr g_chat_templates;
 std::vector<common_chat_msg> g_chat_msgs;
-static std::string g_assistant_buffer;
+static common_chat_input g_assistant_buffer;
 // True when a system prompt was added to g_chat_msgs but its KV decode was
 // deferred because the chat template refused to render `[system]` alone (e.g.
 // Qwen3-style templates that demand a user query). The deferred system content
@@ -386,7 +387,7 @@ static FitPlan resolve_fit_plan(const char *model_path, const LlamaRunnerConfig 
         // context sizing; a nonzero app limit must not first expand to training context.
         plan.context_params.n_ctx = static_cast<uint32_t>(config.n_ctx);
         plan.status = common_fit_params(
-            model_path,
+            {model_path},
             &plan.model_params,
             &plan.context_params,
             plan.tensor_split.data(),
@@ -601,10 +602,17 @@ static std::optional<common_chat_params> try_apply_chat_template(
     }
 }
 
-static std::optional<std::string> try_apply_full_template(
-    const std::vector<common_chat_msg> &messages, bool add_generation_prompt) {
-    auto params = try_apply_chat_template(messages, add_generation_prompt);
-    return params ? std::optional<std::string>(params->prompt) : std::nullopt;
+// Follow llama.cpp's text-only chat tokenization. Only template text can
+// introduce special tokens. BOS and EOS wrap the complete prompt exactly once.
+static llama_tokens tokenize_chat_prompt(const llama_vocab *vocab, const common_chat_prompt &prompt) {
+    llama_tokens tokens;
+    if (llama_vocab_get_add_bos(vocab)) tokens.push_back(llama_vocab_bos(vocab));
+    for (const auto &part : prompt.parts) {
+        auto part_tokens = common_tokenize(vocab, part.text, false, !part.is_input());
+        tokens.insert(tokens.end(), part_tokens.begin(), part_tokens.end());
+    }
+    if (llama_vocab_get_add_eos(vocab)) tokens.push_back(llama_vocab_eos(vocab));
+    return tokens;
 }
 
 // Format `new_msg` as the incremental diff against the existing chat history,
@@ -636,12 +644,13 @@ static std::optional<std::string> try_chat_format_single(
 // Rebuild g_parser_params from the current chat history so per-token parsing
 // knows the template's format, PEG parser arena, and forced-open generation
 // prompt. Called using the same parameters as the decoded prompt.
-static void capture_parser_params(const common_chat_params &params) {
+static void capture_parser_params(common_chat_params &params, const llama_vocab *vocab) {
     g_parser_params = common_chat_parser_params{};
     g_parser_params.format = params.format;
-    g_parser_params.generation_prompt = params.generation_prompt;
-    g_parser_params.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
-    if (!params.parser.empty()) g_parser_params.parser.load(params.parser);
+    g_parser_params.generation_prompt = vocab
+        ? common_chat_input_tokenize(vocab, params.generation_prompt)
+        : common_chat_input(params.generation_prompt);
+    g_parser_params.parser = std::move(params.parser);
 }
 
 static bool is_valid_utf8(const char *string) {
@@ -783,42 +792,44 @@ void finalize_assistant_turn() {
         // Other stops only need to commit the assistant text for the next turn.
         common_chat_msg asst_msg;
         asst_msg.role = ROLE_ASSISTANT;
-        asst_msg.content = g_assistant_buffer;
+        asst_msg.content = g_assistant_buffer.text;
         g_chat_msgs.push_back(std::move(asst_msg));
-        g_assistant_buffer.clear();
+        g_assistant_buffer.truncate(0);
         // The streaming caller still drains final parsed deltas after next_token
         // returns null. Preserve offsets until the next turn to avoid replay.
     }
 }
 
-// One sequence owns every slot in the runner's preallocated llama_batch.
-// Keep common_batch_add's upstream assertions without allocating {0} per token.
-static void add_token(llama_batch &batch, llama_token token, llama_pos position, bool logits) {
-    static const std::vector<llama_seq_id> sequence{0};
-    common_batch_add(batch, token, position, sequence, logits);
+// Populate the context's reusable batch directly. A failed add invalidates
+// this batch, so callers must never submit a partially populated suffix.
+static bool add_token(llama_batch_ext *batch, llama_token token, llama_pos position, bool logits) {
+    const int32_t index = llama_batch_ext_add_token(batch, 0, token);
+    return index >= 0 && llama_batch_ext_set_pos(batch, index, &position) &&
+        llama_batch_ext_set_output_logits(batch, index, logits);
 }
 
 int decode_tokens_in_batches(
     llama_context *context,
-    llama_batch &batch,
+    llama_batch_ext *batch,
     const std::vector<llama_token> &tokens,
     llama_pos start_pos,
     bool compute_last_logit,
     size_t offset = 0) {
     if (offset > tokens.size()) return -1;
     const int token_count = static_cast<int>(tokens.size() - offset);
-    const int batch_size = g_config.n_batch;
+    const int batch_size = static_cast<int>(llama_n_batch(context));
+    if (batch_size <= 0) return -1;
     for (int i = 0; i < token_count; i += batch_size) {
         const int cur_batch_size = std::min(token_count - i, batch_size);
-        common_batch_clear(batch);
+        llama_batch_ext_clear(batch);
         for (int j = 0; j < cur_batch_size; j++) {
             const llama_token token_id = tokens[offset + i + j];
             const llama_pos position = start_pos + i + j;
             const bool want_logit = compute_last_logit && (i + j == token_count - 1);
-            add_token(batch, token_id, position, want_logit);
+            if (!add_token(batch, token_id, position, want_logit)) return -1;
         }
         const int ret = trace_native_call("CaraML.native.prefillBatch", [&] {
-            return llama_decode(context, batch);
+            return llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch);
         });
         if (ret != 0) {
             log_line(LLAMA_LOG_ERROR,
@@ -850,12 +861,26 @@ static void reparse_assistant_buffer(bool is_partial) {
         // content so nothing is lost.
         if (!is_partial) {
             g_reasoning_accum.clear();
-            g_content_accum = g_assistant_buffer;
+            g_content_accum = g_assistant_buffer.text;
         }
         if (g_parse_diagnostic_count.fetch_add(1, std::memory_order_relaxed) == 0) {
             log_line(LLAMA_LOG_WARN, "native stage=PARSE reason=CHAT_PARSE_FAILED partial=%d", is_partial ? 1 : 0);
         }
     }
+}
+
+// Preserve token boundaries for the PEG parser even when one UTF-8 character
+// spans multiple samples. Only complete characters reach the UI or history.
+static const char *append_token_piece(const std::string &piece, llama_token token) {
+    g_cached_utf8_chars.append(piece, token);
+    if (!is_valid_utf8(g_cached_utf8_chars.text.c_str())) return "";
+    g_current_token = g_cached_utf8_chars.text;
+    if (g_chat_templates) {
+        g_assistant_buffer.append(g_cached_utf8_chars);
+        reparse_assistant_buffer(/*is_partial*/ true);
+    }
+    g_cached_utf8_chars.truncate(0);
+    return g_current_token.c_str();
 }
 
 static void unload_model_state() {
@@ -870,10 +895,10 @@ static void unload_model_state() {
         g_sampler = nullptr;
     }
 
-    if (g_batch.token) {
-        llama_batch_free(g_batch);
-        g_batch = llama_batch_init(0, 0, 0);
-    }
+    g_batch.reset();
+    g_parser_params = {};
+    g_assistant_buffer = {};
+    g_cached_utf8_chars = {};
 
     if (g_context) {
         if (g_tp_gen)   { if (g_tp_free_fn) g_tp_free_fn(g_tp_gen);   g_tp_gen   = nullptr; }
@@ -996,16 +1021,19 @@ LlamaPreflightResultNative llama_runner_core_preflight(
 
         std::vector<ggml_backend_dev_t> devices;
         uint32_t model_layers = 0;
+        uint32_t skipped_layers = 0;
         uint32_t training_context = 0;
         uint32_t expert_count = 0;
         const common_device_memory_data_vec memory = common_get_device_memory_data(
-            model_path,
+            {model_path},
             &plan.model_params,
             &plan.context_params,
             devices,
             model_layers,
+            skipped_layers,
             training_context,
             expert_count,
+            nullptr,
             GGML_LOG_LEVEL_ERROR);
         if (memory.empty() || memory.size() != devices.size() + 1 ||
             memory.size() > static_cast<size_t>(LLAMA_PREFLIGHT_MAX_POOLS)) {
@@ -1035,7 +1063,7 @@ LlamaPreflightResultNative llama_runner_core_preflight(
         result.status = LLAMA_PREFLIGHT_FIT;
         result.n_ctx = static_cast<int>(plan.context_params.n_ctx);
         result.n_gpu_layers = llama_runner_resolved_gpu_layers(
-            plan.model_params.n_gpu_layers, model_layers, !devices.empty());
+            plan.model_params.n_gpu_layers, model_layers + skipped_layers, !devices.empty());
         result.pool_count = static_cast<int>(memory.size());
         return result;
     } catch (const std::invalid_argument &) {
@@ -1478,7 +1506,7 @@ bool llama_runner_core_load_model(const char *model_path, const LlamaRunnerConfi
             model_diagnostic.success();
         }
         g_actual_gpu_layers = llama_runner_resolved_gpu_layers(
-            plan.model_params.n_gpu_layers, g_model->hparams.n_layer_all, !g_model->devices.empty());
+            plan.model_params.n_gpu_layers, llama_model_n_layer_offload(g_model), !g_model->devices.empty());
         // Report allocated weight buffers, not just the requested layer count.
         // Numeric backend/device codes and byte counts contain no model text.
         for (const auto &entry : g_model->memory_breakdown()) {
@@ -1536,7 +1564,7 @@ bool llama_runner_core_load_model(const char *model_path, const LlamaRunnerConfi
         }
     }
 
-    g_batch = llama_batch_init(g_config.n_batch, 0, 1);
+    g_batch.reset(llama_batch_ext_init(g_context));
     trace_native_call("CaraML.native.samplerInitialize", [] {
         recreate_sampler(g_config.temperature, std::string());
     });
@@ -1603,11 +1631,11 @@ bool llama_runner_core_start_generate(const char *prompt, int max_tokens, float 
     }
 
     g_cancel_flag = false;
-    g_cached_utf8_chars.clear();
+    g_cached_utf8_chars.truncate(0);
     g_streaming_n_generated = 0;
     g_generation_profile = {};
     g_parse_diagnostic_count.store(0, std::memory_order_relaxed);
-    g_assistant_buffer.clear();
+    g_assistant_buffer.truncate(0);
     reset_delta_offsets();
 
     if (!apply_sampler_for_turn(temperature, grammar)) {
@@ -1640,7 +1668,7 @@ bool llama_runner_core_start_generate(const char *prompt, int max_tokens, float 
     }
 
     int decode_ret = trace_native_call("CaraML.native.rawPrefill", [&] {
-        return decode_tokens_in_batches(g_context, g_batch, g_streaming_tokens, 0, true);
+        return decode_tokens_in_batches(g_context, g_batch.get(), g_streaming_tokens, 0, true);
     });
     if (decode_ret != 0) {
         log_line(LLAMA_LOG_ERROR, "start_generate: Prefill decode failed ret=%d", decode_ret);
@@ -1713,9 +1741,9 @@ const char *llama_runner_core_next_token() {
         // Without this, the next user-turn diff would tokenize from the same
         // position as the EOG, leaking the EOG bytes back into KV at the wrong
         // offset and causing template misalignment on multi-turn chats.
-        common_batch_clear(g_batch);
-        add_token(g_batch, token, g_current_position, false);
-        if (llama_decode(g_context, g_batch) == 0) {
+        llama_batch_ext_clear(g_batch.get());
+        if (add_token(g_batch.get(), token, g_current_position, false) &&
+            llama_process(g_context, LLAMA_PROCESS_TYPE_DECODE, g_batch.get()) == 0) {
             g_kv_token_history.push_back(token);
             g_current_position++;
             log_line(LLAMA_LOG_INFO,
@@ -1731,7 +1759,7 @@ const char *llama_runner_core_next_token() {
         // decode any tokens after the EOG. Template-agnostic: works for any
         // chat template that places template chars after the EOG.
         if (g_chat_templates && !g_assistant_buffer.empty()) {
-            auto diff = try_chat_format_single(ROLE_ASSISTANT, g_assistant_buffer);
+            auto diff = try_chat_format_single(ROLE_ASSISTANT, g_assistant_buffer.text);
             if (diff.has_value()) {
                 std::vector<llama_token> diff_tokens = common_tokenize(
                     g_context, *diff, /*add_special*/ false, /*parse_special*/ true);
@@ -1747,7 +1775,7 @@ const char *llama_runner_core_next_token() {
                     std::vector<llama_token> residual(
                         diff_tokens.begin() + eog_idx + 1, diff_tokens.end());
                     if (decode_tokens_in_batches(
-                            g_context, g_batch, residual,
+                            g_context, g_batch.get(), residual,
                             g_current_position, /*compute_last_logit*/ false) == 0) {
                         const int first_residual = residual.front();
                         g_kv_token_history.insert(g_kv_token_history.end(),
@@ -1780,14 +1808,17 @@ const char *llama_runner_core_next_token() {
 
     common_sampler_accept(g_sampler, token, true);
 
-    common_batch_clear(g_batch);
-    add_token(g_batch, token, g_current_position, true);
+    llama_batch_ext_clear(g_batch.get());
+    if (!add_token(g_batch.get(), token, g_current_position, true)) {
+        g_stop_reason = STOP_ERROR;
+        return nullptr;
+    }
 
     int decode_ret;
     {
         ScopedProfileTimer decode_timer(g_generation_profile.decode_ns);
         ScopedNativeTrace trace("CaraML.native.firstTokenDecodeSubmit", first_token);
-        decode_ret = llama_decode(g_context, g_batch);
+        decode_ret = llama_process(g_context, LLAMA_PROCESS_TYPE_DECODE, g_batch.get());
     }
     if (decode_ret != 0) {
         log_line(LLAMA_LOG_ERROR, "next_token: Decode failed ret=%d", decode_ret);
@@ -1800,20 +1831,7 @@ const char *llama_runner_core_next_token() {
     g_streaming_n_generated++;
     g_max_tokens_remaining--;
 
-    std::string new_token_chars = common_token_to_piece(vocab, token, true);
-    g_cached_utf8_chars += new_token_chars;
-
-    g_current_token.clear();
-    if (is_valid_utf8(g_cached_utf8_chars.c_str())) {
-        g_current_token = g_cached_utf8_chars;
-        g_cached_utf8_chars.clear();
-        if (g_chat_templates) {
-            g_assistant_buffer += g_current_token;
-            reparse_assistant_buffer(/*is_partial*/ true);
-        }
-        return g_current_token.c_str();
-    }
-    return "";
+    return append_token_piece(common_token_to_piece(vocab, token, true), token);
 }
 
 void llama_runner_core_cancel_generate() {
@@ -1841,7 +1859,7 @@ void llama_runner_core_finalize_generation() {
         reparse_assistant_buffer(/*is_partial*/ false);
     }
     finalize_assistant_turn();
-    g_cached_utf8_chars.clear();
+    g_cached_utf8_chars.truncate(0);
     log_line(LLAMA_LOG_INFO, "native stage=GENERATION reason=FINISHED stop=%d tokens=%zu context_used=%d", g_stop_reason, g_streaming_n_generated, static_cast<int>(g_current_position));
     log_line(LLAMA_LOG_INFO,
         "native stage=GENERATION_PROFILE sample_us=%lld decode_submit_us=%lld wait_us=%lld parse_us=%lld parse_calls=%zu tokens=%zu",
@@ -1866,7 +1884,7 @@ int llama_runner_core_process_system_prompt(const char *system_prompt) {
     g_pending_chat_decode = false;
     g_system_prompt_position = 0;
     g_current_position = 0;
-    g_assistant_buffer.clear();
+    g_assistant_buffer.truncate(0);
     reset_delta_offsets();
     g_kv_token_history.clear();
     llama_memory_seq_rm(llama_get_memory(g_context), 0, -1, -1);
@@ -1885,7 +1903,7 @@ int llama_runner_core_process_system_prompt(const char *system_prompt) {
             return 1;
         }
         if (trace_native_call("CaraML.native.systemPrefill", [&] {
-                return decode_tokens_in_batches(g_context, g_batch, tokens, 0, false);
+                return decode_tokens_in_batches(g_context, g_batch.get(), tokens, 0, false);
             }) != 0) {
             return 2;
         }
@@ -1894,14 +1912,13 @@ int llama_runner_core_process_system_prompt(const char *system_prompt) {
         return 0;
     }
 
-    auto formatted = trace_native_call("CaraML.native.systemTemplate", [&] {
-        return try_chat_format_single(ROLE_SYSTEM, system_prompt);
-    });
-
     common_chat_msg system_msg;
     system_msg.role = ROLE_SYSTEM;
     system_msg.content = system_prompt;
-    g_chat_msgs.push_back(system_msg);
+    g_chat_msgs.push_back(std::move(system_msg));
+    auto formatted = trace_native_call("CaraML.native.systemTemplate", [&] {
+        return try_apply_chat_template(g_chat_msgs, false);
+    });
 
     if (!formatted.has_value()) {
         log_line(LLAMA_LOG_INFO,
@@ -1911,7 +1928,7 @@ int llama_runner_core_process_system_prompt(const char *system_prompt) {
     }
 
     std::vector<llama_token> tokens = trace_native_call("CaraML.native.systemTokenize", [&] {
-        return common_tokenize(g_context, *formatted, /*add_special*/ true, /*parse_special*/ true);
+        return tokenize_chat_prompt(llama_model_get_vocab(g_model), formatted->prompt);
     });
     const uint32_t n_ctx = llama_n_ctx(g_context);
     const int max_tokens = static_cast<int>(n_ctx) - 4;
@@ -1921,7 +1938,7 @@ int llama_runner_core_process_system_prompt(const char *system_prompt) {
     }
 
     if (trace_native_call("CaraML.native.systemPrefill", [&] {
-            return decode_tokens_in_batches(g_context, g_batch, tokens, 0, false);
+            return decode_tokens_in_batches(g_context, g_batch.get(), tokens, 0, false);
         }) != 0) {
         return 2;
     }
@@ -1947,11 +1964,11 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
     }
 
     g_cancel_flag = false;
-    g_cached_utf8_chars.clear();
+    g_cached_utf8_chars.truncate(0);
     g_streaming_n_generated = 0;
     g_generation_profile = {};
     g_parse_diagnostic_count.store(0, std::memory_order_relaxed);
-    g_assistant_buffer.clear();
+    g_assistant_buffer.truncate(0);
     reset_delta_offsets();
     g_stop_reason = STOP_NONE;
     g_reasoning_accum.clear();
@@ -1978,8 +1995,7 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
             return 3;
         }
         tokens = trace_native_call("CaraML.native.userTokenize", [&] {
-            return common_tokenize(g_context, turn_params->prompt,
-                /*add_special*/ true, /*parse_special*/ true);
+            return tokenize_chat_prompt(llama_model_get_vocab(g_model), turn_params->prompt);
         });
         decode_start_pos = 0;
     } else {
@@ -2009,7 +2025,7 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
     try {
         ScopedNativeTrace trace("CaraML.native.userSamplerPrepare");
         if (turn_params) {
-            capture_parser_params(*turn_params);
+            capture_parser_params(*turn_params, llama_model_get_vocab(g_model));
             recreate_sampler(/*temperature*/ -1.0f, "", &*turn_params, response_budget);
         } else {
             g_parser_params = common_chat_parser_params{};
@@ -2043,7 +2059,7 @@ int llama_runner_core_process_user_prompt(const char *user_prompt, int predict_l
     }
 
     if (trace_native_call("CaraML.native.userPrefill", [&] {
-            return decode_tokens_in_batches(g_context, g_batch, tokens, decode_start_pos, true, token_offset);
+            return decode_tokens_in_batches(g_context, g_batch.get(), tokens, decode_start_pos, true, token_offset);
         }) != 0) {
         llama_memory_seq_rm(llama_get_memory(g_context), 0, -1, -1);
         g_current_position = 0;
@@ -2194,9 +2210,9 @@ void llama_runner_core_clear_context() {
     g_system_prompt_position = 0;
     g_chat_msgs.clear();
     g_pending_chat_decode = false;
-    g_assistant_buffer.clear();
+    g_assistant_buffer.truncate(0);
     reset_delta_offsets();
-    g_cached_utf8_chars.clear();
+    g_cached_utf8_chars.truncate(0);
     g_streaming_tokens.clear();
     g_streaming_n_generated = 0;
     g_generation_profile = {};

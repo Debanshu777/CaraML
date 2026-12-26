@@ -102,6 +102,27 @@ class InferenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "17 starter layers"):
             inference.summarize(record)
 
+    def test_engine_upgrade_requires_explicit_labels_and_identical_outputs(self):
+        record = pair()
+        record["profiles"] = ["stock", "candidate:stock"]
+        record["apk_sha256"][inference.TUNED_PACKAGE] = "1" * 64
+        record["native_sha256"][inference.TUNED_PACKAGE] = {"libllama.so": "2" * 64}
+        control = record["samples"][0]["load"]
+        for row in record["samples"]:
+            if row["profile"] == "pin":
+                row["profile"] = "candidate:stock"
+                row["load"].update(engine="llama.cpp-new", probe=control["probe"].copy())
+        self.assertEqual(inference.summarize(record), {"status": "parity_failed"})
+        record["expected_engines"] = [control["engine"], "llama.cpp-new"]
+        self.assertEqual(inference.summarize(record)["status"], "matched")
+        record["samples"][1]["turns"][1]["content_sha256"] = "e" * 64
+        self.assertEqual(inference.summarize(record), {"status": "parity_failed"})
+        record["samples"][1]["load"]["engine"] = "llama.cpp-unexpected"
+        with self.assertRaisesRegex(ValueError, "Unexpected engine version"):
+            inference.summarize(record)
+        with self.assertRaisesRegex(ValueError, "matching APK presets"):
+            inference.validate_engine_pair(["pin", "candidate:stock"], record["expected_engines"])
+
     def test_any_changed_turn_or_engine_excludes_timing(self):
         for key in ("events_sha256", "content_sha256", "reasoning_sha256", "used", "engine"):
             with self.subTest(key=key):
@@ -188,6 +209,11 @@ class InferenceTest(unittest.TestCase):
             self.assertEqual(len(inference.native_metadata(apk, ["stock", "rows4"])), 2)
             with self.assertRaises(ValueError):
                 inference.native_metadata(apk, ["vkcombined"])
+            with self.assertRaises(ValueError):
+                inference.native_metadata(apk, ["noReplay"])
+            with ZipFile(apk, "a") as z:
+                z.writestr("lib/arm64-v8a/libggml.so", b"GGML_VK_DISABLE_GRAPH_REPLAY")
+            self.assertEqual(len(inference.native_metadata(apk, ["noReplay"])), 3)
 
     def test_native_profile_fields_and_order(self):
         line = "I native stage=GENERATION_PROFILE sample_us=1 decode_submit_us=2 wait_us=3 parse_us=4 parse_calls=5 tokens="

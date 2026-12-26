@@ -5,7 +5,8 @@ Patches stay in the main repo so the pinned upstream submodule remains immutable
 
 ## Recent Changes
 
-- [Patch 0010](#0010-vulkan-sparse-embeddingpatch) releases whole pages of the Android LFM2 input mapping after the tied output has been uploaded to Vulkan. The [Pixel study](../../benchmarks/android/cpp-study/inference.md) covers the Mali submission change in patch 0011. [Patch 0012](#0012-vulkan-fp16-zeropatch) makes FP16 shader zeros reproducible with the tested NDK.
+- Patch 0013 keeps Q6_K weights in their original quantization on Android. Other supported KleidiAI formats remain enabled.
+- Rebased the Android loader, CPU cache, Vulkan admission and probe patches on llama.cpp b13719. Upstream now handles Xe shader capabilities, small submissions and FP16 zero literals. See the [previous Pixel measurements](../../benchmarks/android/cpp-study/inference.md).
 
 ## Layout
 
@@ -28,9 +29,12 @@ The `:nativeEngine:preparePatchedLlamaSource` Gradle task runs automatically bef
 ## Bumping a submodule
 
 ```sh
-git submodule update --remote libraries/llama.cpp
+git -C libraries/llama.cpp fetch origin --tags
+git -C libraries/llama.cpp checkout --detach b13719
 ./gradlew :nativeEngine:preparePatchedLlamaSource
 ```
+
+On a version change, update the corresponding gitlink, pin test, and native calibration identity together. Run `./gradlew verifyProject` and the device comparisons after integrating API changes.
 
 If `preparePatchedLlamaSource` fails after a bump, the upstream change touched the patched region. Rebase the numbered patch against the new source and rerun:
 
@@ -56,15 +60,9 @@ If `preparePatchedLlamaSource` fails after a bump, the upstream change touched t
 
 ### `0003-fit-memory-probe-raii.patch`
 
-**What:** Makes llama.cpp memory-fit probes restore the global logger and release transient model/context handles through RAII on every return and exception path.
+**What:** Keeps the probe model and context in upstream `common_fit_loaded` until a successful transfer. Upstream `common_fit_log_scope` restores logging on exit.
 
 **Why:** CaraML invokes fit probing as part of bounded preflight, so probe failure must not leak native state or leave process-global logging redirected.
-
-### `0004-vulkan-gate-xe-flash-attention-shaders.patch`
-
-**What:** Builds and references the Intel Xe cooperative-matrix flash-attention decode shaders only when the selected `glslc` supports `GL_KHR_cooperative_matrix`.
-
-**Why:** Android NDK shader toolchains can legitimately omit that extension. The pinned upstream generator detected the missing capability but still compiled the two extension-only shaders, which prevented Vulkan Android packaging instead of retaining the scalar flash-attention path.
 
 ### `0005-fit-account-cpu-repack-memory.patch`
 
@@ -95,30 +93,25 @@ the normal `verifyProject` gate, using host Python/Git/C++ tools without downloa
 
 Android armv9 compilation and assembly inspection confirm removal of the inner runtime-length copy calls. Device load and token checks are still required to establish the performance gain for a model/backend.
 
+### Android model and KV memory
+
+Patch 0008 drops whole pages after a synchronous weight copy on eligible Android mappings. Patch 0009 allocates fresh zero-filled CPU KV storage with an anonymous mapping and a zeroed heap fallback. It uses the upstream buffer owner, skips allocation probes, and keeps the standard path for other memory types. Explicit clears still zero the cache.
+
 ### `0010-vulkan-sparse-embedding.patch`
 
 LFM2 can use the same GGUF bytes for a sparse input lookup and a dense output projection. On Android, when the latter has its own Vulkan device buffer, the loader can discard complete pages of the original input mapping after uploading all weights. The mapping stays valid and later row lookups fault the needed pages back in. The file cache may retain pages.
 
 This extends the whole-page calculation in patch 0008. It checks the device registry and buffer type, a duplicated tensor name, the original file address and file bounds. It skips locked, lazy and verification loads, tensor views, shared pointers and partial edge pages. A failed `madvise` leaves the normal mapping in place. This path does not change the CPU KV storage in patch 0009, the Vulkan buffer size, context settings or admission budgets.
 
-### `0011-mali-small-graph-submission.patch`
+### `0013-android-preserve-q6-k.patch`
 
-On Android with the Pixel 9's Mali-G715 GPU ID, when the previous graph required at most one billion estimated floating-point operations, ggml uses one eighth of the previous graph's work as its initial Vulkan submission threshold. Upstream starts at one fortieth. The larger threshold reduces queue submissions on small graphs. Completion, node and fence limits remain in force. Larger estimates and other GPU IDs retain the upstream scheduling policy. This is a ggml backend change and can affect other small graphs on the same GPU. The [measurements](../../benchmarks/android/cpp-study/inference.md) cover chat inference.
+[Upstream KleidiAI support](https://github.com/ggml-org/llama.cpp/pull/29219) expands Q6_K tensors to floats a row at a time, then rounds each weight to Q8 and packs a new matrix. Android declines that one combination for matrix multiplication. This preserves the original quantization and allows GGML to use the existing Q6_K repacker or the native layout. The [Pixel 9 check](../../benchmarks/android/cpp-study/upstream.md) used a 65,536 × 1,024 tied embedding. Q4_0 and Q8_0 remain eligible for KleidiAI.
+
+### Superseded Vulkan patches
+
+- Patch 0004 gated two Xe shaders at build time. The [runtime compiler](https://github.com/ggml-org/llama.cpp/pull/33639) now compiles only requested variants and upstream gates the Xe path.
+- Patch 0011 batched small Mali-G715 graphs more aggressively. Upstream now disables the FLOP-based split below one billion estimated operations. Keep its node, fence and device-specific limits. The original [Pixel comparison](../../benchmarks/android/cpp-study/inference.md) was run with the previous pin.
 
 ### `0012-vulkan-fp16-zero.patch`
 
-In the diagonal and triangular Vulkan shaders, write `D_TYPE(0.0)` for a masked element. The Android NDK 28.1.13356709 macOS compiler produced four different SPIR-V binaries in 24 compilations of each FP16 shader using `D_TYPE(0)`. A differing float constant fed the conversion to half precision. With a floating-point literal, each shader produced one binary across 24 compilations. Both matched the shader data in the baseline and selected Pixel APKs.
-
-To repeat after a normal native build, set `GLSLC` to the Android NDK shader compiler and run this from the repository root. Each shader should have one digest. Use the pinned source directory in place of the patched directory to check the upstream behavior.
-
-```bash
-shader_dir=nativeEngine/build/patched-native-sources/llama.cpp/ggml/src/ggml-vulkan/vulkan-shaders
-for shader in diag tri; do
-  for iteration in {1..24}; do
-    "$GLSLC" -fshader-stage=compute --target-env=vulkan1.2 -O \
-      -DA_TYPE=float16_t -DD_TYPE=float16_t -I"$shader_dir" \
-      "$shader_dir/$shader.comp" -o "build/$shader.spv" || exit 1
-    shasum -a 256 "build/$shader.spv"
-  done | sort | uniq -c
-done
-```
+The pinned diagonal and triangular shaders now both use `D_TYPE(0.0)`. The original integer literal produced inconsistent FP16 SPIR-V with the macOS Android NDK 28.1 compiler. The old reproduction commands and patch live at CaraML `0c82951f`. Current Vulkan builds use target-side Shaderc.

@@ -219,6 +219,8 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
+- iOS app tests link the same merged engine archive and audio frameworks as the app. Shared test dispatchers use the multiplatform coroutine `Runnable`.
+- Updated the calibration namespace for the new llama.cpp and stable-diffusion.cpp pair. The minimum versions recorded for existing onboarding files still describe the earliest compatible engines.
 - [Mobile setup](../../docs/models.md#android-and-ios-onboarding-models) downloads LFM2.5 350M QAD by default. Chat, dictation and read-aloud controls follow their own verified files.
 
 - Setup keeps completed transfers in **Verifying** until SHA-256 validation finishes. Android prompts for notifications at most once per process. iOS validates the pinned chat payload before rebinding its path after a container change.

@@ -1,10 +1,15 @@
 import unittest
 
-from run_android import process_exit_reason
+from run_android import process_exit_reason, target_package
 from run_matrix import parse_thermal
 
 
 class ProcessExitTest(unittest.TestCase):
+    def test_study_targets_do_not_replace_the_debug_app(self):
+        self.assertEqual("com.debanshu777.caraml", target_package(None))
+        self.assertEqual("com.debanshu777.caraml.cppstudyprod", target_package("control"))
+        self.assertEqual("com.debanshu777.caraml.cppstudytune", target_package("candidate"))
+
     def test_matches_process_instead_of_reusing_another_trials_exit(self):
         report = """ApplicationExitInfo #0:
           timestamp=2026-10-25 pid=1234 realUid=10000

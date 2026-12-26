@@ -83,6 +83,8 @@ Hugging Face separates [model-card metadata from its prose](https://huggingface.
 
 ## GGUF language models
 
+The chat bridge distinguishes user text from model control tokens in structured chat templates. The engine update does not expand the app’s validated model or quantization lists.
+
 For an initial smoke test, the project has exercised small models from the SmolLM2, Qwen2.5, Qwen3, Gemma 3, and LFM2 families. Exact checkpoints, quantizations, and results are in the [benchmark reports](benchmarks.md). A different export of the same family can behave differently.
 
 Choose an **instruct/chat** variant and check its model card. Projector, adapter, and auxiliary GGUF files are not standalone chat models. Download all shards when the selected model is split.

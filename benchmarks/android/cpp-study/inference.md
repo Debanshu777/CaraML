@@ -1,5 +1,7 @@
 # Pixel 9 inference speed and Vulkan memory
 
+Reproduce this historical study at CaraML `0c82951f` with its pinned submodules. Its shader counters and kernel overrides target that precompiled Vulkan backend. Current builds use upstream scheduling and compile shaders on demand. The current `cppStudyBaseline` isolates the sparse embedding change alone. The updated experiments count bytes passed to Vulkan shader-module creation. Runtime compiler memory and cached recipes are separate. Upstream can already skip FLOP splits on small graphs, so `vk0` can match the default.
+
 **26 December 2026 • Android 17 • LFM2.5 350M QAD Q4_0**. This follow-up starts at `763580ff`, after the [original C++ memory changes](README.md). The original study's 168 MiB CPU saving is already in the baseline here.
 
 The archive contains 118 fresh processes and 362 turns across 19 studies. Eighteen studies matched all output checks. One deliberately retained microbatch screen failed parity and has no timing summary. Run `python3 benchmarks/run.py test` to revalidate the records. An interrupted trial lost foreground focus and was discarded before collecting a replacement block.
@@ -79,7 +81,7 @@ In a [second paired command-pool check](../results/pixel9-inference-pool-check-2
 
 ## Shader reproducibility
 
-Rebuilding the same Vulkan sources exposed an independent issue. Android NDK 28.1.13356709 on macOS sometimes emitted a different constant for an integer zero converted to FP16 in the diagonal or triangular shader. [Patch 0012 and its check](../../../libraries/patches/README.md#0012-vulkan-fp16-zeropatch) use floating-point zero. The original and selected production-comparison APKs already contained both correct shader binaries. This fix remains enabled across study builds and earns no speed or memory credit.
+Rebuilding the same Vulkan sources exposed an independent issue. Android NDK 28.1.13356709 on macOS sometimes emitted a different constant for an integer zero converted to FP16 in the diagonal or triangular shader. [Patch 0012 and its check](../../../libraries/patches/README.md#0012-vulkan-fp16-zeropatch) use floating-point zero. The original and selected production-comparison APKs already contained both correct shader binaries. The study builds included this fix. The new upstream source handles the conversion directly. No speed or memory benefit was attributed to it.
 
 ## Reproduce
 

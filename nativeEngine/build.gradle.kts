@@ -85,14 +85,13 @@ val selectedNativeEngines = providers.gradleProperty("caramlNativeEngines")
 val androidNativeBackend = providers.gradleProperty("caramlAndroidBackend").orElse(
     selectedNativeEngines.map { if ("llama" in it) "vulkan" else "cpu" },
 )
-// Explicit host compiler experiment; omitted builds retain the bundled NDK glslc.
-val androidVulkanGlslcPath = providers.gradleProperty("caramlVulkanGlslcPath").map { raw ->
-    if (raw.isBlank()) throw GradleException("caramlVulkanGlslcPath must name a glslc executable")
-    val compiler = rootProject.file(raw).canonicalFile
-    if (!compiler.isFile || (!hostOsName.contains("win") && !compiler.canExecute())) {
-        throw GradleException("caramlVulkanGlslcPath is not an executable file: $compiler")
+// ggml now builds Shaderc for the target. The optional local tree must include its DEPS.
+val vulkanShadercSource = providers.gradleProperty("caramlShadercSourceDir").map { raw ->
+    val source = rootProject.file(raw).canonicalFile
+    if (raw.isBlank() || !source.resolve("CMakeLists.txt").isFile) {
+        throw GradleException("caramlShadercSourceDir must point to a populated Shaderc checkout")
     }
-    compiler.invariantSeparatorsPath
+    source.invariantSeparatorsPath
 }
 val desktopNativeBackend = providers.gradleProperty("caramlDesktopBackend")
     .orElse(if (isMacHost) "metal" else "cpu")
@@ -310,7 +309,7 @@ if (isMacHost) {
                     "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
                     "-DBUILD_SHARED_LIBS=OFF",
                     "-DGGML_OPENMP=OFF",
-                    "-DLLAMA_CURL=OFF",
+                    "-DLLAMA_OPENSSL=OFF",
                     "-DCARAML_NATIVE_BACKEND=metal",
                     "-DCARAML_ENABLE_LLAMA=ON",
                     "-DCARAML_ENABLE_DIFFUSION=ON",
@@ -461,6 +460,7 @@ val buildLlamaRunnerDesktop by tasks.registering(Exec::class) {
             "-B", desktopJniBuildDir.absolutePath,
             "-DCMAKE_BUILD_TYPE=Release",
             "-DCARAML_NATIVE_BACKEND=${desktopNativeBackend.get()}",
+            "-DGGML_VULKAN_SHADERC_SOURCE_DIR=${vulkanShadercSource.orNull.orEmpty()}",
             "-DCARAML_ENABLE_LLAMA=${selectedNativeEngines.get().contains("llama").toString().uppercase()}",
             "-DCARAML_ENABLE_DIFFUSION=${selectedNativeEngines.get().contains("diffusion").toString().uppercase()}",
         )
@@ -997,7 +997,7 @@ android {
                 arguments += "-DCMAKE_VERBOSE_MAKEFILE=ON"
                 arguments += "-DBUILD_SHARED_LIBS=ON"
                 arguments += "-DLLAMA_BUILD_COMMON=ON"
-                arguments += "-DLLAMA_CURL=OFF"
+                arguments += "-DLLAMA_OPENSSL=OFF"
                 arguments += "-DGGML_LLAMAFILE=OFF"
                 arguments += "-DLLAMA_SRC=$patchedLlamaSourcePath"
                 arguments += "-DLLAMA_BUILD_COMMIT=${pinnedLlamaCommit.get()}"
@@ -1006,7 +1006,7 @@ android {
                 // 16 KB page-size devices (Google Play requirement, 2025-11-01).
                 arguments += "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
                 arguments += "-DCARAML_NATIVE_BACKEND=${androidNativeBackend.get()}"
-                arguments += "-DCARAML_VULKAN_GLSLC=${androidVulkanGlslcPath.orNull.orEmpty()}"
+                arguments += "-DGGML_VULKAN_SHADERC_SOURCE_DIR=${vulkanShadercSource.orNull.orEmpty()}"
                 arguments += "-DCARAML_ENABLE_LLAMA=${selectedNativeEngines.get().contains("llama").toString().uppercase()}"
                 arguments += "-DCARAML_ENABLE_DIFFUSION=${selectedNativeEngines.get().contains("diffusion").toString().uppercase()}"
                 // CMake already excludes unselected engines. Leave AGP's runtime

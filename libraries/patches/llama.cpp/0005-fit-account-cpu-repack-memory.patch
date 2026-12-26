@@ -5,17 +5,18 @@ diff --git a/common/fit.cpp b/common/fit.cpp
  #include "fit.h"
 +#include "fit-memory-pool.h"
  
+ #include "common.h"
  #include "json.h"
- #include "log.h"
-@@ -76,26 +77,19 @@
+@@ -98,26 +99,20 @@
  
      llama_memory_breakdown memory_breakdown = llama_get_memory_breakdown(ctx);
  
-+    std::vector<ggml_backend_dev_t> memory_devices;
-+    memory_devices.reserve(nd);
++    devs.clear();
++    devs.reserve(nd);
 +    for (size_t i = 0; i < nd; ++i) {
-+        memory_devices.push_back(llama_model_get_device(model, i));
++        devs.push_back(llama_model_get_device(model, i));
 +    }
++
      for (const auto & [buft, mb] : memory_breakdown) {
 -        if (ggml_backend_buft_is_host(buft)) {
 -            ret.back().mb.model   += mb.model;
@@ -36,7 +37,7 @@ diff --git a/common/fit.cpp b/common/fit.cpp
 -                break;
 -            }
 -        }
-+        const int pool = common_fit_memory_pool_index(buft, memory_devices);
++        const int pool = common_fit_memory_pool_index(buft, devs);
 +        if (pool < 0) {
 +            throw std::runtime_error("unaccounted memory buffer in fit probe");
 +        }
@@ -46,7 +47,19 @@ diff --git a/common/fit.cpp b/common/fit.cpp
      }
  
      {
-@@ -939,29 +933,13 @@
+@@ -153,11 +148,6 @@
+         }
+         ret[i].free  = free;
+         ret[i].total = total;
+-    }
+-
+-    devs.clear();
+-    for (int i = 0; i < llama_model_n_devices(model); i++) {
+-        devs.push_back(llama_model_get_device(model, i));
+     }
+ 
+     // without MTP the NextN layers hold no weights but the model loader still counts them for n_gpu_layers
+@@ -1061,29 +1051,13 @@
      for (const auto & buft_mb : memory_breakdown) {
          ggml_backend_buffer_type_t          buft = buft_mb.first;
          const llama_memory_breakdown_data & mb   = buft_mb.second;

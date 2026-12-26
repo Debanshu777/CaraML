@@ -26,6 +26,7 @@ python3 benchmarks/run.py android inference --help
 # Native engine builds (required before first run)
 ./gradlew :nativeEngine:compileLlamaRunnerDesktop          # Desktop native libs
 ./gradlew :nativeEngine:mergeLlamaRunnerStaticIosArm64     # iOS native libs
+./gradlew :app:composeApp:linkDebugTestIosSimulatorArm64   # Check app + merged archive linkage
 
 # Tests
 ./gradlew :buildSrc:test                                  # iOS tool discovery
@@ -80,7 +81,7 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 - **iOS**: cinterop `.def` files linking to merged static libraries; linker flags for Metal/Accelerate frameworks
 - **Android**: JNI bindings loaded via `System.loadLibrary()`
 - **JVM**: shared native-runtime resolver loads JNI libraries from an explicit override or packaged Compose resources, falling back to `System.loadLibrary()` only when neither directory is configured
-- **Git submodules**: `libraries/llama.cpp`, `libraries/stable-diffusion.cpp`
+- **Git submodules**: `libraries/llama.cpp`, `libraries/stable-diffusion.cpp`. Update the gitlinks, native pin test and calibration identity together. Vulkan builds use the pinned Shaderc sources or a local tree via `-PcaramlShadercSourceDir`.
 
 ### Key Data Flows
 - **Inference**: `ChatViewModel` -> `GenerateResponseUseCase` -> `InferenceRepository` -> `LlamaRunner` (native) -> token `Flow<String>`

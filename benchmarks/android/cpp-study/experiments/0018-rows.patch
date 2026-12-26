@@ -1,26 +1,33 @@
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -2730,6 +2730,12 @@
- #define OCP_DMMV_DATA(NAME, REDUC) NAME ## _data[REDUC]
- #endif
+@@ -4077,6 +4077,11 @@
+     static constexpr uint32_t mul_mat_vec_num_bindings = 5;
+     static constexpr uint32_t mul_mat_vec_id_num_bindings = 6;
  
-+    // Isolated Pixel study: change only one-column Q4_0 x F32 matvec.
-+    // Dispatch size and the shader's NUM_ROWS specialization must agree.
++#ifdef __ANDROID__
 +    const char * rows_env = getenv("CARAML_VK_ROWS");
 +    const uint32_t decode_rows = rows_env && (rows_env[0] == '1' || rows_env[0] == '4') && rows_env[1] == '\0'
-+        ? static_cast<uint32_t>(rows_env[0] - '0') : 2*rm_stdq;
-+
-     for (uint32_t w = 0; w < DMMV_WG_SIZE_COUNT; ++w) {
-         const uint32_t wg_size_subgroup   = (w == DMMV_WG_SIZE_SUBGROUP) ? subgroup_size : (subgroup_size * 4);
-         const uint32_t wg_size_subgroup16 = (w == DMMV_WG_SIZE_SUBGROUP) ? subgroup_size16 : (subgroup_size16 * 4);
-@@ -2748,7 +2754,8 @@
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_BF16][i], "mul_mat_vec_bf16_f32_f32", arr_dmmv_bf16_f32_f32_len[reduc], arr_dmmv_bf16_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2, 1, 1}, {wg_size_subgroup, 2, i+1}, 1, false, use_subgroups, force_subgroup_size);
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q1_0][i], "mul_mat_vec_q1_0_f32_f32", arr_dmmv_q1_0_f32_f32_len[reduc], arr_dmmv_q1_0_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q2_0][i], "mul_mat_vec_q2_0_f32_f32", arr_dmmv_q2_0_f32_f32_len[reduc], arr_dmmv_q2_0_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
--            ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q4_0][i], "mul_mat_vec_q4_0_f32_f32", arr_dmmv_q4_0_f32_f32_len[reduc], arr_dmmv_q4_0_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
-+            const uint32_t q4_rows = i == 0 ? decode_rows : 2*rm_stdq;
-+            ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q4_0][i], "mul_mat_vec_q4_0_f32_f32", arr_dmmv_q4_0_f32_f32_len[reduc], arr_dmmv_q4_0_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {q4_rows, 1, 1}, {wg_size_subgroup, q4_rows, i+1}, 1, true, use_subgroups, force_subgroup_size);
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q4_1][i], "mul_mat_vec_q4_1_f32_f32", arr_dmmv_q4_1_f32_f32_len[reduc], arr_dmmv_q4_1_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q5_0][i], "mul_mat_vec_q5_0_f32_f32", arr_dmmv_q5_0_f32_f32_len[reduc], arr_dmmv_q5_0_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
-             ggml_vk_create_pipeline(device, device->pipeline_dequant_mul_mat_vec_f32_f32[w][GGML_TYPE_Q5_1][i], "mul_mat_vec_q5_1_f32_f32", arr_dmmv_q5_1_f32_f32_len[reduc], arr_dmmv_q5_1_f32_f32_data[reduc], "main", mul_mat_vec_num_bindings, sizeof(vk_mat_vec_push_constants), {2*rm_stdq, 1, 1}, {wg_size_subgroup, 2*rm_stdq, i+1}, 1, true, use_subgroups, force_subgroup_size);
++        ? static_cast<uint32_t>(rows_env[0] - '0') : 0;
++#endif
+     auto const &create_mat_vec_pipelines = [&](vk_mat_vec_pipelines & pipelines, const vk_mat_vec_shader (&shaders)[2],
+             uint32_t parameter_count, uint32_t push_constant_size, std::array<uint32_t, 3> wg_denoms,
+             const std::vector<uint32_t> & specialization_constants, bool disable_robustness, bool require_full_subgroups, uint32_t required_subgroup_size,
+@@ -4084,6 +4089,17 @@
+         for (size_t d = 0; d < pipelines.size(); ++d) {
+             const auto & shader = shaders[d];
+             const char * name = bf16_input ? shader.bf16_input_name : shader.name;
++#ifdef __ANDROID__
++            // Q4_0 x F32, one column, F32 output only. The on-demand
++            // pipeline needs matching dispatch and NUM_ROWS values.
++            if (decode_rows && !bf16_input && d == 0 && specialization_constants.size() == 3 &&
++                specialization_constants[2] == 1 && strcmp(name, "mul_mat_vec_q4_0_f32_f32") == 0) {
++                ggml_vk_create_pipeline(device, pipelines[d], name, shader.len, shader.data, "main", parameter_count,
++                                        push_constant_size, {decode_rows, 1, 1}, {specialization_constants[0], decode_rows, 1},
++                                        1, disable_robustness, require_full_subgroups, required_subgroup_size);
++                continue;
++            }
++#endif
+             ggml_vk_create_pipeline(device, pipelines[d], name, shader.len, shader.data, "main", parameter_count,
+                                     push_constant_size, wg_denoms, specialization_constants, 1, disable_robustness,
+                                     require_full_subgroups, required_subgroup_size);

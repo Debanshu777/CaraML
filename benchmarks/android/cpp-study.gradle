@@ -35,11 +35,10 @@ gradle.afterProject { p ->
         include '*.patch'
     }.files.sort { it.name } : []
     if (poolCheck) patches = [p.rootProject.file('benchmarks/android/cpp-study/pool-check.patch')]
-    // Re-establish the pre-study engine in the isolated Sync output so the
-    // control and each individual experiment still run independently.
+    // Isolate embedding residency in the control. Current small-graph
+    // scheduling and FP16 zero literals are supplied by upstream.
     def shipped = poolCheck ? [] : [
         p.rootProject.file('libraries/patches/llama.cpp/0010-vulkan-sparse-embedding.patch'),
-        p.rootProject.file('libraries/patches/llama.cpp/0011-mali-small-graph-submission.patch'),
     ]
     def root = p.rootProject.projectDir
     def execProvider = p.providers

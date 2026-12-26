@@ -82,18 +82,15 @@ kotlin {
             }
         }
         val mergeTaskName = "mergeLlamaRunnerStatic${archName.replaceFirstChar { it.uppercase() }}"
-        nativeEngineProject.tasks.findByName(mergeTaskName)?.let { mergeTask ->
-            tasks.matching { it.name.startsWith("link") && it.name.contains(archName) }.configureEach {
-                dependsOn(mergeTask)
-            }
-        }
         val libPath = nativeEngineBuildDir.resolve("llama-runner-ios/$sdkName/$archName").absolutePath
         val mergedLib = "$libPath/libllama_runner_merged.a"
-        target.binaries.framework {
-            baseName = "ComposeApp"
-            isStatic = false
-            freeCompilerArgs += "-Xbinary=bundleId=com.debanshu777.caraml"
-            freeCompilerArgs += "-Xoverride-konan-properties=osVersionMin.ios_simulator_arm64=$minIos;osVersionMin.ios_arm64=$minIos"
+        // Link both the app and its test executable against the exact archive that
+        // CMake produced. Depending on the merge alone can reuse stale Kotlin binaries.
+        target.binaries.configureEach {
+            linkTaskProvider.configure {
+                dependsOn(":nativeEngine:$mergeTaskName")
+                inputs.file(mergedLib)
+            }
             linkerOpts(
                 "-L$libPath",
                 "-Wl,-force_load",
@@ -113,6 +110,12 @@ kotlin {
                 "-lbz2",
                 "-Wl,-no_implicit_dylibs",
             )
+        }
+        target.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = false
+            freeCompilerArgs += "-Xbinary=bundleId=com.debanshu777.caraml"
+            freeCompilerArgs += "-Xoverride-konan-properties=osVersionMin.ios_simulator_arm64=$minIos;osVersionMin.ios_arm64=$minIos"
         }
     }
 

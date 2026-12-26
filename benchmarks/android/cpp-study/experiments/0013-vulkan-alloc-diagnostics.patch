@@ -1,9 +1,9 @@
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
-@@ -242,7 +242,14 @@
- 
- typedef std::shared_ptr<struct vk_pipeline_struct> vk_pipeline;
+@@ -305,7 +305,14 @@
+ using vk_mat_vec_pipelines = std::array<vk_pipeline, 2>; // F32 and BF16 dst
+ using vk_mat_vec_input_pipelines = std::array<vk_mat_vec_pipelines, 2>; // F32 and BF16 src1
  
 +#ifdef __ANDROID__
 +void caraml_vk_diag(size_t bytes, bool create, bool shader);
@@ -16,7 +16,7 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggm
      std::string name;
      vk::ShaderModule shader_module;
      vk::PipelineLayout layout;
-@@ -1039,6 +1046,9 @@
+@@ -1267,6 +1274,9 @@
  }
  
  struct vk_buffer_struct {
@@ -26,9 +26,9 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggm
      vk::Buffer buffer = VK_NULL_HANDLE;
      vk::DeviceMemory device_memory = VK_NULL_HANDLE;
      vk::MemoryPropertyFlags memory_property_flags;
-@@ -1055,6 +1065,9 @@
-         VK_LOG_DEBUG("~vk_buffer_struct(" << buffer << ", " << size << ")");
- 
+@@ -1285,6 +1295,9 @@
+         // bump before destroying, so a thread that sees the buffer gone also sees the new count
+         device->buffer_destroy_count.fetch_add(1, std::memory_order_release);
          device->device.freeMemory(device_memory);
 +#ifdef __ANDROID__
 +        caraml_vk_diag(caraml_allocation_bytes, false, false);
@@ -39,15 +39,17 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggm
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp
-@@ -1,4 +1,44 @@
- #include "ggml-vulkan-common.h"
+@@ -4,6 +4,46 @@
+ #include <cstdlib>
+ #include <mutex>
+ #include <shared_mutex>
 +
 +#ifdef __ANDROID__
 +#include <cstdio>
-+#include <cstdlib>
 +#include <cstring>
-+#include <mutex>
 +
++// Shaderc can finish compilation on multiple threads. Serialize the live
++// counters and their process-local publication for the study harness.
 +void caraml_vk_diag(size_t bytes, bool create, bool shader) {
 +    static const bool enabled = [] {
 +        const auto * mode = std::getenv("CARAML_VK_DIAG");
@@ -82,9 +84,9 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp b/ggml/src/ggml-vulkan
 +}
 +#endif
  
- ggml_backend_buffer_type_i ggml_backend_vk_buffer_type_interface = {
-     /* .get_name         = */ ggml_backend_vk_buffer_type_name,
-@@ -169,6 +209,10 @@
+ static void * portable_aligned_malloc(size_t align, size_t size) {
+ #ifdef _WIN32
+@@ -184,6 +224,10 @@
  
      buf->device = device;
      buf->size = size;
@@ -92,35 +94,26 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-buffers.cpp b/ggml/src/ggml-vulkan
 +    buf->caraml_allocation_bytes = import_ptr ? size : mem_req.size;
 +    caraml_vk_diag(buf->caraml_allocation_bytes, true, false);
 +#endif
+     buf->ptr = nullptr;
  
-     if (device->buffer_device_address) {
-         const vk::BufferDeviceAddressInfo addressInfo(buf->buffer);
-@@ -251,6 +295,10 @@
-         fprintf(stderr, "WARNING: failed to allocate %.2f MB of pinned memory\n",
-             size/1024.0/1024.0);
-         device->device.freeMemory(buf->device_memory);
-+#ifdef __ANDROID__
-+        caraml_vk_diag(buf->caraml_allocation_bytes, false, false);
-+        buf->caraml_allocation_bytes = 0;
-+#endif
-         device->device.destroyBuffer(buf->buffer);
-         return nullptr;
-     }
+     if (import_ptr) {
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -667,6 +667,10 @@
- #endif
+@@ -780,6 +780,12 @@
  
-     pipeline->shader_module = device->device.createShaderModule(shader_module_create_info);
+     try {
+         pipeline->shader_module = device->device.createShaderModule(shader_module_create_info);
 +#ifdef __ANDROID__
-+    pipeline->caraml_spirv_bytes = shader_module_create_info.codeSize;
-+    caraml_vk_diag(pipeline->caraml_spirv_bytes, true, true);
++        // Measure the final module input after compilation and any SPIR-V
++        // rewrites. The generated shader table now stores source recipes.
++        pipeline->caraml_spirv_bytes = shader_module_create_info.codeSize;
++        caraml_vk_diag(pipeline->caraml_spirv_bytes, true, true);
 +#endif
- 
-     vk::PushConstantRange pcr(
-         vk::ShaderStageFlagBits::eCompute,
-@@ -809,6 +813,9 @@
+     } catch (const vk::SystemError& e) {
+         std::cerr << "ggml_vulkan: shader module creation failed for " << pipeline->name << ": " << e.what() << std::endl;
+         throw;
+@@ -950,6 +956,9 @@
      device.destroyPipelineLayout(pipeline->layout);
  
      device.destroyShaderModule(pipeline->shader_module);

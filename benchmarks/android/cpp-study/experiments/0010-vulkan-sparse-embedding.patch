@@ -1,3 +1,30 @@
+diff --git a/src/llama-weight-pages.h b/src/llama-weight-pages.h
+--- a/src/llama-weight-pages.h
++++ b/src/llama-weight-pages.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <cstddef>
++#include <cstdint>
+ 
+ struct llama_weight_page_span {
+     size_t begin;
+@@ -23,3 +24,15 @@
+     const size_t length = (bytes - skip) / page_size * page_size;
+     return {offset + skip, length};
+ }
++
++// A directly mapped tensor must still point at its original file span. The
++// mapping may have holes outside live tensors, so compare addresses as integers.
++inline llama_weight_page_span llama_direct_weight_pages(
++        size_t file_size, size_t offset, size_t bytes, size_t page_size,
++        uintptr_t mapping, uintptr_t tensor) {
++    if (!page_size || !mapping || mapping % page_size ||
++        tensor < mapping || tensor - mapping != offset || bytes > UINTPTR_MAX - tensor) {
++        return {0, 0};
++    }
++    return llama_copied_weight_pages(file_size, offset, bytes, page_size);
++}
 diff --git a/src/llama-model.cpp b/src/llama-model.cpp
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
@@ -15,36 +42,68 @@ diff --git a/src/llama-model.cpp b/src/llama-model.cpp
  
  #include "llama-kv-cache.h"
  #include "llama-kv-cache-iswa.h"
-@@ -1873,6 +1880,32 @@
-         }
-     }
+@@ -1880,6 +1887,48 @@
+     prec_policy.load(ml, *this);
+ }
  
 +#ifdef __ANDROID__
-+    // Only the sparse CPU lookup still needs this read-only mapping. The dense
-+    // output projection uses its own, already populated Vulkan device buffer.
-+    const char * sparse = std::getenv("CARAML_VK_SPARSE_EMBEDDING");
-+    if (sparse && std::strcmp(sparse, "1") == 0 &&
-+        arch == LLM_ARCH_LFM2 && ml.use_mmap && !use_mlock && !ml.check_tensors && !ml.lazy.any() &&
-+        tok_embd && output && tok_embd != output && tok_embd->data != output->data &&
-+        !tok_embd->view_src && !output->view_src && tok_embd->buffer && output->buffer &&
-+        ggml_backend_buffer_is_host(tok_embd->buffer) &&
-+        std::strcmp(ggml_backend_buffer_name(output->buffer), "Vulkan0") == 0 &&
-+        std::strcmp(ggml_get_name(tok_embd), ggml_get_name(output)) == 0) {
-+        const auto * weight = ml.get_weight(ggml_get_name(tok_embd));
-+        const long page_size = sysconf(_SC_PAGESIZE);
-+        if (page_size > 0 && weight && weight->duplicated && weight->idx < ml.mappings.size()) {
-+            const auto & mapping = ml.mappings[weight->idx];
-+            auto * base = static_cast<uint8_t *>(mapping->addr());
-+            if (tok_embd->data == base + weight->offs) {
-+                const auto pages = llama_copied_weight_pages(mapping->size(), weight->offs, ggml_nbytes(tok_embd), page_size);
-+                if (pages.length && madvise(base + pages.begin, pages.length, MADV_DONTNEED) == 0) {
-+                    setenv("CARAML_VK_SPARSE_EMBEDDING_HIT", "1", 1);
-+                }
-+            }
++// LFM2 looks up individual input rows. Once its tied output has been copied
++// to Vulkan, the input can fault those rows back from the read-only GGUF.
++static void llama_release_sparse_embedding_pages(const llama_model_loader & ml,
++        const ggml_tensor * input, const ggml_tensor * output) {
++    if (!input || !output || !input->buffer || !output->buffer ||
++        !input->data || !output->data || input->data == output->data ||
++        input->view_src || output->view_src || !ggml_backend_buffer_is_host(input->buffer) ||
++        std::strcmp(ggml_get_name(input), ggml_get_name(output)) != 0) {
++        return;
++    }
++
++    // Accept only the primary device buffer, never a Vulkan host buffer.
++    const auto buft = ggml_backend_buffer_get_type(output->buffer);
++    const auto dev = ggml_backend_buft_get_device(buft);
++    const auto reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++    if (!reg || std::strcmp(ggml_backend_reg_name(reg), "Vulkan") != 0 ||
++        buft != ggml_backend_dev_buffer_type(dev)) {
++        return;
++    }
++
++    const auto * weight = ml.get_weight(ggml_get_name(input));
++    if (!weight || !weight->duplicated || weight->idx >= ml.mappings.size()) {
++        return;
++    }
++    const auto & mapping = ml.mappings[weight->idx];
++    const long page_size = sysconf(_SC_PAGESIZE);
++    if (!mapping || page_size <= 0) {
++        return;
++    }
++
++    const auto pages = llama_direct_weight_pages(mapping->size(), weight->offs, ggml_nbytes(input), page_size,
++            reinterpret_cast<uintptr_t>(mapping->addr()), reinterpret_cast<uintptr_t>(input->data));
++    if (pages.length) {
++        auto * start = static_cast<uint8_t *>(input->data) + (pages.begin - weight->offs);
++        if (madvise(start, pages.length, MADV_DONTNEED) == 0) {
++            setenv("CARAML_VK_SPARSE_EMBEDDING_HIT", "1", 1);
 +        }
 +    }
++}
 +#endif
 +
+ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+     const auto & split_mode   = params.split_mode;
+     const bool use_mlock      = params.load_mode == LLAMA_LOAD_MODE_MLOCK || params.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
+@@ -2221,6 +2270,15 @@
+             return false;
+         }
+     }
++
++#ifdef __ANDROID__
++    // All copies, asynchronous uploads and validation work have completed.
++    const char * sparse = std::getenv("CARAML_VK_SPARSE_EMBEDDING");
++    if (sparse && std::strcmp(sparse, "1") == 0 &&
++        arch == LLM_ARCH_LFM2 && ml.use_mmap && !use_mlock && !ml.check_tensors && !ml.lazy.any()) {
++        llama_release_sparse_embedding_pages(ml, tok_embd, output);
++    }
++#endif
+ 
      if (use_mmap_buffer) {
-         for (auto & mapping : ml.mappings) {
-             pimpl->mappings.emplace_back(std::move(mapping));
+         for (size_t idx = 0; idx < ml.mappings.size(); idx++) {

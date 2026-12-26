@@ -57,6 +57,7 @@ The shared chat UI uses one compact toolbar for model selection, speech and Send
 
 ## Recent Changes
 
+- A new native engine identity separates load and performance history for the updated chat and image engines. Installed models and conversations remain available.
 - Added a [size and performance guide](#mobile-setup-and-performance) for choosing between the onboarding pack and a separate chat model.
 - [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) offers LFM2.5 chat with independently selectable speech downloads. Android asks about notifications once per process and continues if you decline.
 - Android and iOS use sherpa-onnx directly for [dictation and read-aloud](../docs/architecture.md#onboarding-setup-and-speech). iOS also verifies the pinned chat model before repairing an outdated container path.

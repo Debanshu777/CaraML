@@ -23,7 +23,7 @@ struct DiffusionModelConfigFFI {
     float flow_shift;
     int flow_shift_is_set;
     int n_threads;
-    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=FLUX2_FLOW */
+    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=SEFI_FLOW */
     int prediction;
     int sampling_scheduler;
     /** Optional path to TAESD safetensors. Empty string = disabled. */

@@ -11,6 +11,14 @@ int main() {
         }
     };
     progress.begin(4);
+    sd_generation_progress_t event{"loading", "", "tensors", 1, 4, nullptr};
+    progress.observe_event(&event); // Even when the count matches the image step budget.
+    expect(0, 0);
+    event.stage = "sampling";
+    event.completed = 0;
+    progress.observe_event(&event);
+    expect(0, 4);
+    progress.begin(4);
     progress.observe(372, 372); // Text encoder load.
     progress.observe(686, 686); // UNet load.
     expect(0, 0);

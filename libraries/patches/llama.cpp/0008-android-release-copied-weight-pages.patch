@@ -14,10 +14,10 @@ diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -13,6 +13,12 @@
- #include <cstring>
+@@ -14,6 +14,12 @@
  #include <future>
  #include <regex>
+ #include <unordered_set>
 +
 +#ifdef __ANDROID__
 +#include "llama-weight-pages.h"
@@ -27,7 +27,7 @@ diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
  
  static const size_t kiB = 1024;
  static const size_t MiB = 1024*kiB;
-@@ -1381,6 +1387,10 @@
+@@ -1546,6 +1552,10 @@
      ggml_set_name(tensor, ggml_get_name(&t_meta));
  
      if (duplicated) {
@@ -38,19 +38,19 @@ diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
          size_data += ggml_nbytes(&t_meta);
      } else {
          n_created++;
-@@ -1622,6 +1632,11 @@
-         });
-     }
+@@ -1870,6 +1880,11 @@
  
+     // staging buffer for non-host buffers without async uploads, reused because a fresh allocation per tensor page faults on every load
+     // allocated from the CPU buffer type, which uses vm_allocate on Apple platforms, so freeing it returns its pages to the OS right away
 +#ifdef __ANDROID__
 +    const bool release_pages = use_mmap && !lmlocks && !check_tensors && !lazy.any();
 +    const long page_size = release_pages ? sysconf(_SC_PAGESIZE) : 0;
 +#endif
 +
+     ggml_backend_buffer_ptr read_buf;
      for (struct ggml_tensor * cur : tensors) {
          const auto * weight = get_weight(ggml_get_name(cur));
-         if (weight == nullptr) {
-@@ -1668,6 +1683,17 @@
+@@ -1923,6 +1938,17 @@
                  mmap_used.second = std::max(mmap_used.second, weight->offs + n_size);
              } else {
                  ggml_backend_tensor_set(cur, data, 0, n_size);

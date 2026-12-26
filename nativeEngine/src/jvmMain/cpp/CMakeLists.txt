@@ -74,7 +74,12 @@ caraml_assert_patched_source_contains(
 )
 caraml_assert_patched_source_contains(
     "${LLAMA_SRC}/common/fit.cpp"
-    "ScopedRestore<ggml_log_callback, void *>"
+    "common_fit_log_scope log_scope(log_level);"
+    "Upstream fit-probe logging guard is missing"
+)
+caraml_assert_patched_source_contains(
+    "${LLAMA_SRC}/common/fit.cpp"
+    "common_fit_loaded resources;"
     "CaraML fit-probe cleanup patch is missing"
 )
 

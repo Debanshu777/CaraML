@@ -103,7 +103,7 @@ artifact access and resource readings, and retain ownership of UI, preferences,
 application schemas, migrations, OS scheduling, permissions and notifications.
 Custom engines, providers and stores implement the neutral contracts; discovery
 and default storage are optional for local-file inference. `nativeEngine` builds
-the selected native code, with GGML shared by both engines.
+the selected native code, with GGML shared by both engines. The image bridge owns the checked options, context and result. It reads borrowed image tensors before releasing the owning result. The app keys calibration by both source revisions, keeping older measurements separate after an upgrade.
 
 ### Android GGUF memory ownership
 

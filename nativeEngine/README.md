@@ -76,12 +76,12 @@ This prevents duplicate symbol errors from linking two independent GGML builds.
 
 - Detects `ANDROID_ABI` (arm64-v8a, x86_64)
 - Configures `GGML_SYSTEM_ARCH`, KleidiAI, OpenMP
-- Uses an explicit CPU or Vulkan backend profile; Vulkan builds locate `glslc` and manage Vulkan headers
+- Uses an explicit CPU or Vulkan backend profile. The arm64 Vulkan build needs host Vulkan and SPIR-V headers.
 - JNI headers from `JAVA_HOME`
 - Output: `llama_runner.so`, `diffusion_runner.so`
 - Llama builds default to Vulkan on arm64. Use `-PcaramlAndroidBackend=cpu` for an explicit CPU build; diffusion-only builds default to CPU.
-- The Vulkan profile packages arm64 GPU support alongside an x86_64 CPU fallback. It requires the NDK shader compiler plus Vulkan and SPIR-V headers (`brew install vulkan-headers spirv-headers` on macOS); its host shader generator reuses Android's bundled Ninja path.
-- For a controlled compiler comparison, pass `-PcaramlVulkanGlslcPath=PATH_TO_GLSLC` (relative to the repository root or absolute). The default remains the NDK compiler. CMake records the selected compiler path, version and SHA-256 in `caraml-vulkan-compiler.txt`; see the [pinned workspace-local acquisition and validation recipe](../benchmarks/android/native-profiling.md#vulkan-shader-compiler-experiment). Compiler capability and device support are checked independently.
+- The Vulkan profile packages arm64 GPU support alongside an x86_64 CPU fallback. Shaderc compiles the requested variants on the target. First use can cost more than subsequent runs in the same process.
+- The first Vulkan build downloads [four SHA-256-pinned source archives](../libraries/llama.cpp/ggml/src/ggml-vulkan/cmake/shaderc/sources.json). To reuse a local Shaderc v2026.4 source tree with matching glslang, SPIRV-Tools and SPIRV-Headers under `third_party`, pass `-PcaramlShadercSourceDir=/absolute/path/to/shaderc`. The former host compiler override is obsolete.
 
 ### iOS CMakeLists.txt
 
@@ -141,15 +141,16 @@ libraries/patches/
     ├── 0001-metal-pin-shading-language-version.patch
     ├── 0002-vulkan-norm-require-f32.patch
     ├── 0003-fit-memory-probe-raii.patch
-    ├── 0004-vulkan-gate-xe-flash-attention-shaders.patch
     ├── 0005-fit-account-cpu-repack-memory.patch
     ├── 0006-vulkan-forward-host-build-tool.patch
     ├── 0007-cpu-repack-constant-interleave.patch
     ├── 0008-android-release-copied-weight-pages.patch
-    └── 0009-android-demand-zero-cpu-kv.patch
+    ├── 0009-android-demand-zero-cpu-kv.patch
+    ├── 0010-vulkan-sparse-embedding.patch
+    └── 0013-android-preserve-q6-k.patch
 ```
 
-`preparePatchedLlamaSource` recreates `nativeEngine/build/patched-native-sources/llama.cpp` from the pinned upstream tree, then applies each patch with `git apply`. Submodule worktrees stay immutable, so a submodule bump requires only checking that this task still succeeds.
+`preparePatchedLlamaSource` recreates `nativeEngine/build/patched-native-sources/llama.cpp` from the pinned upstream tree, then applies each patch with `git apply`. Submodule worktrees stay immutable. The [patch guide](../libraries/patches/README.md#bumping-a-submodule) covers pin checks and verification after an update.
 
 ---
 
@@ -169,7 +170,8 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
-- The Android build includes [LFM2 embedding page release](../libraries/patches/README.md#0010-vulkan-sparse-embeddingpatch) and [small-graph scheduling for one Mali-G715 device ID](../libraries/patches/README.md#0011-mali-small-graph-submissionpatch). The [FP16 shader check](../libraries/patches/README.md#0012-vulkan-fp16-zeropatch) covers diagonal and triangular zero-fill. The [isolated study](../benchmarks/android/cpp-study/inference.md) applies optional test patches only to the Gradle-owned source copy.
+- Android keeps Q6_K tensors in a lossless layout instead of expanding and rounding them to Q8 on load. See the [engine comparison](../benchmarks/android/cpp-study/upstream.md).
+- Updated llama.cpp to `b13719` and stable-diffusion.cpp to `master-1307-0a45f1e`. Both use the same GGML implementation. Retained the [Android memory patches](../libraries/patches/README.md#android-model-and-kv-memory) and switched to upstream small-graph scheduling and target-side Shaderc.
 
 - Android releases whole mapped file pages after synchronous tensor copies and uses demand-zero CPU KV storage. The standard desktop native gate tests both on macOS and Linux. See the [Pixel protocol](../benchmarks/android/cpp-study/README.md) and [native tests](../docs/development.md#verify-the-application).
 
@@ -185,7 +187,6 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 - Android llama links native ATrace spans for model load, context, prompt prefill and first-token waits; the disabled tracing path adds no synchronization. Native captures preserve matching unstripped libraries for symbol attribution.
 - Build-owned patch `0007` specializes Q4_K/Q6_K CPU repack copies; all 6,532 equivalence cases pass, including standalone sanitizers. A fixed-plan pilot with three runs per build reduces full-app CPU median load from 3,337 to 2,536 ms (24.0%); settings and build inputs match, but order/caches remain uncontrolled. Earlier exploratory runs and exclusions remain in the [native results and limits](../benchmarks/android/README.md#native-follow-up--october-24-2026).
-- Added an opt-in host `glslc` override with compiler identity records. Shaderc 2026.4 builds both ABIs and improves GPU prefill about 10% but regresses decode about 38% in timestamp diagnostics. It is not promoted pending the MMVQ follow-up and controlled untraced validation; the NDK compiler remains the default.
 
 - Apple validation links the merged native archive into simulator tests and a physical iPhone harness. The llama bridge recognizes `MTL` as Metal and releases model/context allocations before backend shutdown; all five iPhone Metal cases pass.
 
@@ -216,23 +217,20 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 - Native runner regression coverage now accepts upstream full-offload fitting, rejects invalid negative layer counts and empty context, and checks resolved full/partial/CPU-only layer counts
 - Android CI installs pinned CMake 3.31.1 before native configuration; Windows artifact opens retain metadata-read access, and publication uses `NtSetInformationFile` with the pinned target-directory handle for root-contained atomic rename
 - Desktop static dependencies now build as position-independent code for Linux shared-library linking, the Android-root fixture uses the host temporary directory, and Windows directory creation uses best-effort metadata flushing when supported while preserving pinned no-reparse checks
-- Native builds pin llama.cpp `f46bc30` and stable-diffusion.cpp `c92d73c`, compile both runners against one patched llama GGML tree, and verify the exact public gitlinks before project checks
-- Android's Vulkan build gates Intel Xe cooperative-matrix shaders on `glslc` capability; arm64-v8a/x86_64 APK packaging and iOS device/simulator one-GGML archive merges pass locally
 - Secure artifact storage now supports root-pinned append-only reopening for resumable transfers, with native regression coverage for concatenation and symlink/root replacement rejection
 - Android `artifact_fs` now opens the trusted app-owned models root directly instead of traversing `/`; a host regression covers search-only ancestors and final-root symlink rejection
 - Added a strict versioned native-fixture manifest, fixed-host HTTPS acquisition with redirect/size/digest enforcement, generated corrupt fixtures, and isolated opt-in runner parity CI; normal JVM verification performs no fixture download
 - Desktop native hardening now verifies bounded typed calibration inputs, token-owned lock-free cancellation, and timed operation admission; iOS builds export the same calibrated backend bridge
-- `verifyProject` now builds and executes all six stable-diffusion native regressions through CTest, including the production `sd_ctx_params_t.backend` assignment path, source-bound bundle subdivisions, external TAESD placement, and component-selected Vulkan safety
+- `verifyProject` now builds and executes all six stable-diffusion native regressions through CTest, including checked production backend options, source-bound bundle subdivisions, external TAESD placement, and component-selected Vulkan safety
 - Stable-diffusion native builds now expose bounded metadata-only preflight and use the same pinned backend-fit resolver for preflight and actual context creation
 - Desktop native tests cover bundled-role placement, pinned max-VRAM assignment, effective streaming constraints, and failure-atomic context publication
 - Desktop native verification now covers stream-scoped unload exclusion, cross-thread token calls, lock-free cancellation, exact quantization labels, and transient-handle cleanup
 - Desktop builds now find CMake through validated explicit/PATH executables and place and assert `artifact_fs` at one configuration-independent path before packaging and installed-image smoke tests
 - The bounded `artifact_fs` JNI target supplies strict UTF-8 POSIX `openat` and Windows no-reparse operations, creates fixed roots durably from a pinned platform parent, and is packaged into Desktop application images and Android APKs
 - Native bridge verification now covers Android arm64/x86_64 and iOS simulator builds; app-owned JNI/iOS exports contain C++ exceptions before they cross language boundaries
-- Stable-diffusion native config now carries stable CPU/Metal/Vulkan/CUDA integers across desktop JNI and iOS FFI; production resolution assigns that exact runtime to `sd_ctx_params_t.backend`
+- Stable-diffusion native config now carries stable CPU/Metal/Vulkan/CUDA integers across desktop JNI and iOS FFI; production resolution sets each component’s backend through the checked context options
 - Fix: ggml-vulkan `supports_op` for `GROUP_NORM`/`NORM` now requires F32 type, preventing `GGML_ABORT` crash when SD2 models load with F16 weights on Vulkan
 - `GgmlUnified.cmake` now builds both llama.cpp and stable-diffusion.cpp from single GGML
-- Default Vulkan profile via NDK glslc (Android arm64 llama); CPU remains an explicit override and the x86_64 fallback.
 - GPU acceleration enabled: Vulkan (Android), Metal (iOS/macOS)
 - Numbered llama.cpp patches are applied only to a shared build-owned source copy used by Desktop, Android, and iOS builds
 - `GGML_MAX_NAME` compatibility fix patch for stable-diffusion.cpp

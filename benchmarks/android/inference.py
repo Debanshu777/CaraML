@@ -17,7 +17,9 @@ STARTER_SHA256 = "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b
 CONFIG_KEYS = ("threads", "batchThreads", "batch", "microbatch", "mask", "mmap", "capabilities")
 PHASES = ("start", "loaded", "warm", "generated", "unloaded", "shutdown")
 CPU = ("pin3", "two", "three", "five", "chunk1", "chunk8", "barrier", "pinAtomic", "concat", "both", "cluster")
-VK = ("submit", "short", "sync", "sparse", "release", "vk8", "vk0", "vkfew", "vkcombined",
+UPSTREAM_VK = {"noReplay": "GGML_VK_DISABLE_GRAPH_REPLAY", "noReuse": "GGML_VK_DISABLE_DESCRIPTOR_REUSE",
+               "noOpt": "GGML_VK_SPIRV_OPT", "mmvq": "GGML_VK_FORCE_MMVQ"}
+VK = (*UPSTREAM_VK, "submit", "short", "sync", "sparse", "release", "vk8", "vk0", "vkfew", "vkcombined",
       "micro4", "micro8", "micro16", "pin4", "pin8", "rows1", "rows4")
 BOTH = ("stock", "pin", "app", "unpin")
 # Reject no-op selections against an APK built without the experimental patches.
@@ -32,6 +34,7 @@ SELECTORS = {
 
 def native_metadata(apk, profiles):
     required = {f"CARAML_{key}".encode() for name in profiles for key in SELECTORS.get(name, ())}
+    required.update(UPSTREAM_VK[name].encode() for name in profiles if name in UPSTREAM_VK)
     hashes = {}
     with ZipFile(apk) as z:
         for entry in z.namelist():
@@ -126,7 +129,16 @@ def check_packages(names, hashes):
         if not hashes.get(PRODUCTION_PACKAGE) or not hashes.get(TUNED_PACKAGE):
             raise ValueError("Missing paired APK library hashes")
         if hashes[PRODUCTION_PACKAGE] == hashes[TUNED_PACKAGE]:
-            raise ValueError("Paired profiles have identical native libraries. Check cppStudyBaseline")
+            raise ValueError("Paired profiles have identical native libraries. Check APK inputs")
+
+
+def validate_engine_pair(names, pair):
+    controls = {name for name in names if not name.startswith("candidate:")}
+    candidates = {name.removeprefix("candidate:") for name in names if name.startswith("candidate:")}
+    if (not isinstance(pair, list) or len(pair) != 2
+            or not all(isinstance(v, str) and re.fullmatch(r"llama\.cpp-[\w.+-]+", v) for v in pair)
+            or pair[0] == pair[1] or not controls or controls != candidates):
+        raise ValueError("Engine comparisons require two distinct versions and matching APK presets")
 
 
 def summarize(record):
@@ -136,6 +148,9 @@ def summarize(record):
             or type(record["diagnostic"]) is not bool or len(rows) != len(names) * blocks):
         raise ValueError("Incomplete design")
     check_packages(names, record["native_sha256"])
+    engines = record.get("expected_engines")
+    if engines is not None:
+        validate_engine_pair(names, engines)
     configurations = {}
     by_name = {p: [] for p in names}
     signatures = set()
@@ -154,7 +169,12 @@ def summarize(record):
         if configurations.setdefault(probe["preset"], settings) != settings:
             raise ValueError("Probe configuration changed between packages or blocks")
         thermal |= any(item["thermal"] for item in [row["load"], *row["turns"], row["end"]])
-        signatures.add((row["load"]["layers"], row["load"]["engine"],
+        version = row["load"]["engine"]
+        if engines is not None:
+            if version != engines[int(name.startswith("candidate:"))]:
+                raise ValueError("Unexpected engine version for study APK")
+            version = tuple(engines)
+        signatures.add((row["load"]["layers"], version,
                         tuple(tuple(t[k] for k in IDENTITY) for t in row["turns"])))
         by_name[name].append(row)
     if thermal:
@@ -165,8 +185,13 @@ def summarize(record):
     if record["diagnostic"] or test != "speed":
         return result
     def metrics(r):
-        _, speed, follow = r["turns"]
+        warmup, speed, follow = r["turns"]
+        # Old archives report only warm timings. Engine comparisons also
+        # need the first prompt, when the Vulkan compiler can populate its cache.
+        startup = {} if engines is None else {"init_ms": r["load"]["init_ms"],
+                                              "cold_first_ms": warmup["first_ms"]}
         return {"load_ms": r["load"]["load_ms"], "loaded_pss_kib": r["load"]["pss_kib"],
+                **startup,
                 "followup_ms": follow["reply_ms"], "followup_first_ms": follow["first_ms"],
                 "high_water_rss_kib": r["memory"]["VmHWM"], "unloaded_pss_kib": r["end"]["pss_kib"],
                 **{key: speed[key] for key in ("first_ms", "reply_ms", "decode_tps", "peak_pss_kib")}}
@@ -186,6 +211,8 @@ def main(argv):
     parser.add_argument("--serial", required=True)
     parser.add_argument("--apk", required=True, type=Path)
     parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--expected-engines", nargs=2, metavar=("CONTROL", "CANDIDATE"),
+                        help="Require these exact engine labels for matched presets across two APKs")
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--profiles", required=True, nargs="+",
@@ -198,6 +225,8 @@ def main(argv):
     parser.add_argument("--diagnostic", action="store_true")
     args = parser.parse_args(argv)
     names = args.profiles
+    if args.expected_engines:
+        validate_engine_pair(names, args.expected_engines)
     if (args.output.exists() or args.model.suffix != ".gguf"
             or not valid_design(names, args.blocks, args.gpu, args.candidate)):
         parser.error("Use a new output file, local GGUF, and one or an even number of distinct compatible profiles")
@@ -231,6 +260,8 @@ def main(argv):
                   gpu_requested=args.gpu, ctx=args.ctx, model=args.model.name, model_sha256=model_sha,
                   apk_sha256=sha, native_sha256=native, device=shell("getprop", "ro.product.model"),
                   android=shell("getprop", "ro.build.version.release"), samples=[])
+    if args.expected_engines:
+        result["expected_engines"] = args.expected_engines
     args.output.parent.mkdir(parents=True, exist_ok=True)
     def save():
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")

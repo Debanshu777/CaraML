@@ -3,7 +3,7 @@
 #include "llama_runner_core.h"
 #include "llama_fit_policy.h"
 #include "llama_config_validation.h"
-#include "scoped-model-context.h"
+#include "fit.h"
 #include "gguf.h"
 #include "llama.h"
 #include "log.h"
@@ -36,22 +36,6 @@
 #include <vector>
 
 namespace {
-
-struct FakeModel {};
-struct FakeContext {};
-int fake_model_frees = 0;
-int fake_context_frees = 0;
-std::vector<std::string> cleanup_order;
-
-void free_fake_model(FakeModel *) {
-    fake_model_frees++;
-    cleanup_order.emplace_back("model");
-}
-void free_fake_context(FakeContext *) {
-    fake_context_frees++;
-    cleanup_order.emplace_back("context");
-}
-void restore_fake_logger(int, void *) { cleanup_order.emplace_back("logger"); }
 
 void expect(bool condition, const char *message) {
     if (!condition) {
@@ -289,29 +273,32 @@ void streamed_session_excludes_unload_between_tokens() {
         "unload remained blocked after stream finalization");
 }
 
-void exceptional_context_path_releases_both_handles() {
-    fake_model_frees = 0;
-    fake_context_frees = 0;
-    cleanup_order.clear();
-    FakeModel model;
-    FakeContext context;
-
+void failed_fit_restores_logger_and_transfers_no_handles() {
+    ggml_log_callback original_callback = nullptr;
+    void *original_data = nullptr;
+    llama_log_get(&original_callback, &original_data);
+    int marker = 0;
+    ggml_log_callback callback = [](ggml_log_level, const char *, void *) {};
+    llama_log_set(callback, &marker);
+    const auto model = llama_model_default_params();
+    const auto context = llama_context_default_params();
+    common_fit_loaded loaded;
+    std::vector<ggml_backend_dev_t> devices;
+    uint32_t layers = 0, skipped = 0, training_context = 0, experts = 0;
+    bool failed = false;
     try {
-        caraml::ScopedRestore<int, void *> logger(0, nullptr, restore_fake_logger);
-        caraml::ScopedModelContext<FakeModel, FakeContext> resources(
-            free_fake_model,
-            free_fake_context);
-        resources.reset_model(&model);
-        resources.reset_context(&context);
-        throw std::runtime_error("fault after context creation");
+        common_get_device_memory_data({"missing-caraml-fit-test-model.gguf"}, &model, &context,
+            devices, layers, skipped, training_context, experts, &loaded, GGML_LOG_LEVEL_ERROR);
     } catch (const std::runtime_error &) {
+        failed = true;
     }
-
-    expect(fake_context_frees == 1, "exceptional path did not release context");
-    expect(fake_model_frees == 1, "exceptional path did not release model");
-    expect(
-        cleanup_order == std::vector<std::string>({"context", "model", "logger"}),
-        "native fit resources were not released before restoring the logger");
+    ggml_log_callback restored_callback = nullptr;
+    void *restored_data = nullptr;
+    llama_log_get(&restored_callback, &restored_data);
+    llama_log_set(original_callback, original_data);
+    expect(failed, "missing model did not fail the memory probe");
+    expect(!loaded.ctx && !loaded.model, "failed probe transferred model or context ownership");
+    expect(restored_callback == callback && restored_data == &marker, "failed probe left a dangling logger");
 }
 
 void repeated_initialization_is_idempotent() {
@@ -784,7 +771,7 @@ int main() {
     expect(llama_runner_resolved_gpu_layers(-1, 24, false) == 0, "CPU-only device reports GPU layers");
     operation_gate_excludes_concurrent_owners();
     streamed_session_excludes_unload_between_tokens();
-    exceptional_context_path_releases_both_handles();
+    failed_fit_restores_logger_and_transfers_no_handles();
     repeated_initialization_is_idempotent();
     assistant_architecture_requires_a_target_model_context();
     core_gate_blocks_discovery_but_not_atomic_cancellation();

@@ -47,6 +47,10 @@ internal class RunnerProbe(val preset: String, private val gpu: Int, private val
                 option("CARAML_VK_SUBMIT_DIVISOR", "0")
             }
             "pin" -> pinned(4)
+            "noReplay" -> { option("GGML_VK_DISABLE_GRAPH_REPLAY"); pinned(4) }
+            "noReuse" -> { option("GGML_VK_DISABLE_DESCRIPTOR_REUSE"); pinned(4) }
+            "noOpt" -> { option("GGML_VK_SPIRV_OPT", "0"); pinned(4) }
+            "mmvq" -> { option("GGML_VK_FORCE_MMVQ"); pinned(4) }
             "cluster" -> { option("CARAML_CPU_CLUSTER"); pinned(4) }
             "micro4" -> base.copy(nUbatch = 4)
             "micro8" -> base.copy(nUbatch = 8)

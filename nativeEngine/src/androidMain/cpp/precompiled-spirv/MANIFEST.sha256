@@ -1,3 +1,3 @@
 # Precompiled Vulkan SPIR-V shaders for ggml-vulkan (Phase 09)
-# Android's Vulkan CMake profile compiles shaders using the NDK glslc.
+# The Vulkan backend compiles requested variants on the device using Shaderc.
 # No precompiled shaders are stored here.

@@ -1,5 +1,10 @@
 #include "diffusion_runner_preflight_internal.h"
 
+#include "api/options.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -12,10 +17,77 @@ void expect(bool condition, const char *message) {
     if (!condition) throw std::runtime_error(message);
 }
 
+void check_generation_options() {
+    DiffusionModelConfig model;
+    model.model_path = "/models/model.gguf";
+    model.sampling_scheduler = 5;
+    model.vae_tiling = true;
+    model.flow_shift = 3.0f;
+    model.flow_shift_is_set = true;
+    ImageGenConfig request;
+    request.sample_method = 1;
+    request.steps = 4;
+    request.cfg_scale = 1.5f;
+    request.seed = 5'000'000'001;
+    const char *paths[] = {"/models/adapter.safetensors"};
+    float strengths[] = {0.75f};
+    request.lora_paths = paths;
+    request.lora_strengths = strengths;
+    request.lora_count = 1;
+
+    for (bool video : {false, true}) {
+        std::unique_ptr<sd_opt_t, decltype(&sd_opt_free)> options(
+            video ? sd_vid_gen_opt_create() : sd_img_gen_opt_create(), sd_opt_free);
+        expect(diffusion_runner_core_set_generation_options_for_test(options.get(), model, request),
+               "generation options rejected");
+        sd::OptConfig resolved;
+        expect(sd::api::resolve(options.get(), video ? sd::api::Video : sd::api::Image, resolved) == SD_STATUS_OK,
+               "generation options failed to resolve");
+        const auto &sample = video ? resolved.video.sample_params : resolved.image.sample_params;
+        expect(sample.sample_method == EULER_A_SAMPLE_METHOD && sample.scheduler == SGM_UNIFORM_SCHEDULER &&
+               sample.flow_shift == 3.0f && sample.sample_steps == 4 && sample.guidance.txt_cfg == 1.5f,
+               "sampler or inherited flow shift changed");
+        const auto check = [&](const auto &output) {
+            expect(output.seed == request.seed && output.vae_tiling_params.enabled,
+                   "seed or VAE tiling changed");
+            expect(output.lora_count == 1 && output.loras[0].multiplier == strengths[0] &&
+                   std::strcmp(output.loras[0].path, paths[0]) == 0,
+                   "LoRA options were not preserved");
+        };
+        if (video) check(resolved.video);
+        else check(resolved.image);
+        request.sample_method = -1;
+        expect(!diffusion_runner_core_set_generation_options_for_test(options.get(), model, request),
+               "negative sampler index must fail before the upstream name lookup");
+        request.sample_method = 1;
+    }
+}
+
+void check_borrowed_image() {
+    const int64_t shape[] = {3, 2, 1};
+    const uint8_t pixels[] = {255, 0, 0, 0, 0, 255};
+    auto *image = sd_tensor_create(SD_TENSOR_U8, 3, shape, pixels, sizeof(pixels));
+    expect(image != nullptr, "image tensor creation failed");
+    const auto png = diffusion_runner_core_encode_png_for_test(image);
+    sd_tensor_free(image);
+    std::unique_ptr<uint8_t, decltype(&std::free)> owner(png.data, std::free);
+    const uint8_t signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
+    expect(owner && png.size >= 24 && std::memcmp(png.data, signature, sizeof(signature)) == 0 &&
+           png.data[19] == 2 && png.data[23] == 1, "PNG must outlive the U8 [C,W,H] source tensor");
+
+    const int64_t bad_shape[] = {6, 1, 1};
+    auto *bad = sd_tensor_create(SD_TENSOR_U8, 3, bad_shape, pixels, sizeof(pixels));
+    expect(bad && !diffusion_runner_core_encode_png_for_test(bad).data, "unsupported channel count accepted");
+    sd_tensor_free(bad);
+}
+
 } // namespace
 
 int main() {
     using namespace caraml::diffusion;
+
+    check_generation_options();
+    check_borrowed_image();
 
     static_assert(DIFFUSION_RUNTIME_BACKEND_CPU == 0);
     static_assert(DIFFUSION_RUNTIME_BACKEND_METAL == 1);
@@ -36,7 +108,7 @@ int main() {
         expect(diffusion_runner_core_capture_context_params_for_test(config, captured),
                "production context-backend resolution failed");
         expect(captured.backend == expected,
-               "production sd_ctx_params_t.backend did not match the requested runtime");
+               "resolved context backend did not match the requested runtime");
     }
 
     std::string spec;

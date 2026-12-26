@@ -18,6 +18,8 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.
+
 For speech changes, run the [offline speech checks](#offline-speech-verification).
 
 The standard Android build includes the onboarding speech runtime; the UI Automator journey runs in the release-derived benchmark APK. Use the device journey to exercise actual download publication and a process-cold offline session. Keep artifact changes versioned and verify the exact checksum and runtime when updating the pack. The version 3 setup tests cover the four chat and speech combinations, partial readiness, remaining download sizes, separate LFM2.5 and SmolLM2 identities, and picker labels. The Compose UI regression also checks that a paused queue shows the saved speech choices and prevents edits until the queue finishes. The full Android journey explicitly selects both speech options and waits for all three verified rows before testing playback. The manifest regression covers distinct version 1 and 2 dictation identities and checks that the version 2 encoder, decoder, and tokens publish as one generation. The device runner checks that both APK ABIs contain exactly one sherpa-onnx JNI library and one shared ONNX Runtime. [Run and interpret the onboarding benchmark](benchmarks.md#android-onboarding-setup-and-offline-journey)
@@ -40,7 +42,7 @@ This is the preferred local and CI JVM gate. If personal Git URL rewrites cause 
 | iOS bridge or shared Kotlin | `./gradlew :app:composeApp:compileKotlinIosArm64 :app:composeApp:compileKotlinIosSimulatorArm64` on macOS |
 | Desktop packaging | `./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke` |
 | Android GGUF load, cache or streaming | [Pixel C++ study](benchmarks.md#android-c-runner-comparison) and `python3 benchmarks/run.py test` |
-| Android inference speed or GPU memory | Run `python3 benchmarks/run.py test` and the [inference comparison](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) on an unlocked device. Keep diagnostics separate from timing. For Vulkan shader changes, also [repeat the FP16 shader compilation check](https://github.com/Debanshu777/CaraML/blob/main/libraries/patches/README.md#0012-vulkan-fp16-zeropatch). |
+| Android inference speed or GPU memory | Run `python3 benchmarks/run.py test` and the [inference comparison](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) on a physical device. For an engine upgrade, pin the exact control and candidate labels with `--expected-engines` and check first use separately from warm generation. |
 | Native engine fixtures | `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest :plugin-diffusion:jvmTest` |
 | Docs or public assets | `python -m mkdocs build --strict` and `python tools/docs/check_site.py` after [docs setup](maintaining-docs.md) |
 

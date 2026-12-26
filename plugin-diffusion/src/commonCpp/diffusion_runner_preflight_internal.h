@@ -1,7 +1,7 @@
 #pragma once
 
 #include "diffusion_runner_core.h"
-#include "core/ggml_graph_cut.h"
+#include "core/max_vram.h"
 #include "ggml-backend.h"
 
 #include <algorithm>
@@ -227,7 +227,7 @@ inline std::vector<PreflightComponentEvidence> classify_bundled_components(
 inline size_t max_vram_bytes_for_backend(
         const std::string &spec,
         ggml_backend_t backend) {
-    sd::ggml_graph_cut::MaxVramAssignment assignment;
+    sd::MaxVramAssignment assignment;
     assignment.reset(0.0f);
     std::string error;
     if (!backend || !assignment.parse(spec, &error) ||
@@ -238,7 +238,7 @@ inline size_t max_vram_bytes_for_backend(
 }
 
 inline bool max_vram_bytes_for_device(
-        sd::ggml_graph_cut::MaxVramAssignment &assignment,
+        sd::MaxVramAssignment &assignment,
         ggml_backend_dev_t device,
         int64_t &bytes) {
     if (!device) return false;

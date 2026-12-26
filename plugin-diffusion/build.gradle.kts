@@ -111,6 +111,16 @@ kotlin {
             }
 
             val merged = "$libPath/libllama_runner_merged.a"
+            arch.binaries.configureEach {
+                linkTaskProvider.configure {
+                    dependsOn(mergeTaskPath)
+                    inputs.file(merged)
+                }
+            }
+            arch.binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach {
+                linkerOpts("-Wl,-force_load", merged, "-lc++", "-framework", "Metal",
+                    "-framework", "Accelerate", "-framework", "Foundation")
+            }
             listOf("DEBUG", "RELEASE").forEach { buildType ->
                 arch.binaries.getFramework(buildType).apply {
                     baseName = xcfName

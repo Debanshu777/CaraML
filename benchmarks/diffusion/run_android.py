@@ -10,7 +10,10 @@ import time
 from datetime import datetime, timezone
 
 PACKAGE = "com.debanshu777.caraml"
-INSTRUMENTATION = PACKAGE + "/" + PACKAGE + ".benchmark.DiffusionGenerationBenchmark"
+
+
+def target_package(study):
+    return PACKAGE + {None: "", "control": ".cppstudyprod", "candidate": ".cppstudytune"}[study]
 
 
 def adb(*args, **kwargs):
@@ -34,6 +37,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, choices=["sd15", "sd-turbo", "sdxl-base", "sdxl-turbo", "z-image-turbo"])
     parser.add_argument("--tag", required=True)
+    parser.add_argument("--study", choices=["control", "candidate"],
+                        help="Target an isolated cpp-study APK instead of the normal debug app")
     parser.add_argument("--output", type=Path, default=Path("build/diffusion-benchmark/results"))
     parser.add_argument("--models", type=Path, default=Path("build/diffusion-benchmark/models"))
     parser.add_argument("--transfer", action="store_true")
@@ -63,6 +68,8 @@ def main(argv=None):
     parser.add_argument("--cfg", type=float)
     parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args(argv)
+    package = target_package(args.study)
+    instrumentation = package + "/" + PACKAGE + ".benchmark.DiffusionGenerationBenchmark"
     if args.quantized and args.model != "sdxl-turbo":
         parser.error("--quantized is only defined for SDXL-Turbo")
     if args.preview and args.model not in ["sd15", "sd-turbo"]:
@@ -82,7 +89,7 @@ def main(argv=None):
     if args.preview:
         entries += [manifest["optional_files"]["preview-decoder"]]
     if args.transfer or args.transfer_only:
-        adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files/diffusion-benchmark")
+        adb("shell", "run-as", package, "mkdir", "-p", "files/diffusion-benchmark")
         for entry in entries:
             source = args.models / entry["local"]
             if source.stat().st_size != entry["size"]:
@@ -92,23 +99,23 @@ def main(argv=None):
                     raise ValueError(f"Wrong hash: {source}")
             temporary = "/data/local/tmp/caraml-" + source.name
             adb("push", str(source), temporary)
-            adb("shell", "run-as", PACKAGE, "cp", temporary, "files/diffusion-benchmark/" + source.name)
+            adb("shell", "run-as", package, "cp", temporary, "files/diffusion-benchmark/" + source.name)
             adb("shell", "rm", temporary)
-            verified = text("shell", "run-as", PACKAGE, "sha256sum", "files/diffusion-benchmark/" + source.name).split()[0]
+            verified = text("shell", "run-as", package, "sha256sum", "files/diffusion-benchmark/" + source.name).split()[0]
             if verified != entry["sha256"]:
                 raise ValueError(f"Device checksum mismatch: {source.name}")
     if args.transfer_only:
         (destination / "transfer.json").write_text(json.dumps(entries, indent=2) + "\n")
         return
 
-    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "am", "force-stop", package)
     apk_hashes = [text("shell", "sha256sum", line.removeprefix("package:")).split()[0]
-                  for line in text("shell", "pm", "path", PACKAGE).splitlines() if line.startswith("package:")]
+                  for line in text("shell", "pm", "path", package).splitlines() if line.startswith("package:")]
     snapshots = {}
     def snapshot(label):
         snapshots[label] = {key: text("shell", "dumpsys", service) for key, service in
                             [("thermal", "thermalservice"), ("battery", "battery")]}
-        snapshots[label]["memory"] = text("shell", "dumpsys", "meminfo", PACKAGE)
+        snapshots[label]["memory"] = text("shell", "dumpsys", "meminfo", package)
         snapshots[label]["system_memory"] = text("shell", "cat", "/proc/meminfo")
     snapshot("before")
     command = ["shell", "am", "instrument", "-w", "-r"]
@@ -118,7 +125,7 @@ def main(argv=None):
         value = getattr(args, key)
         if value is not None:
             command += ["-e", key, str(value)]
-    command.append(INSTRUMENTATION)
+    command.append(instrumentation)
     started = time.monotonic()
     started_utc = datetime.now(timezone.utc).isoformat()
     host_timeout = False
@@ -128,7 +135,7 @@ def main(argv=None):
         app_pid = None
         while process.poll() is None:
             if app_pid is None:
-                found = subprocess.run(["adb", "shell", "pidof", PACKAGE], capture_output=True, text=True)
+                found = subprocess.run(["adb", "shell", "pidof", package], capture_output=True, text=True)
                 candidate = found.stdout.strip()
                 if candidate.isdecimal():
                     app_pid = candidate
@@ -139,7 +146,7 @@ def main(argv=None):
                               "gpu_khz": frequency.stdout.strip() if frequency.returncode == 0 else None})
             if time.monotonic() - started > args.timeout * args.runs + 180:
                 host_timeout = True
-                adb("shell", "am", "force-stop", PACKAGE)
+                adb("shell", "am", "force-stop", package)
                 process.terminate()
                 process.wait(timeout=15)
                 break
@@ -153,7 +160,7 @@ def main(argv=None):
     completed = [e for e in events if e.get("event") == "generation"]
     for event in completed:
         with (destination / event["output"]).open("wb") as stream:
-            adb("exec-out", "run-as", PACKAGE, "cat", "files/diffusion-benchmark/" + event["output"], stdout=stream)
+            adb("exec-out", "run-as", package, "cat", "files/diffusion-benchmark/" + event["output"], stdout=stream)
     record = {"events": events, "conditions": snapshots, "gpu_frequency_samples": telemetry,
               "files": entries, "command": command, "exit_code": process.returncode,
               "apk_sha256": apk_hashes,
@@ -164,7 +171,7 @@ def main(argv=None):
               "host_timeout": host_timeout,
               "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()}
     if not record["success"]:
-        exit_info = text("shell", "dumpsys", "activity", "exit-info", PACKAGE)
+        exit_info = text("shell", "dumpsys", "activity", "exit-info", package)
         (destination / "exit-info.txt").write_text(exit_info)
         record["process_exit"] = process_exit_reason(exit_info, app_pid) if app_pid else None
     (destination / "result.json").write_text(json.dumps(record, indent=2) + "\n")

@@ -23,9 +23,9 @@ diff --git a/ggml/src/ggml-backend.cpp b/ggml/src/ggml-backend.cpp
 +#include <sys/mman.h>
 +#endif
  #include <unordered_map>
+ #include <unordered_set>
  #include <vector>
- 
-@@ -2484,6 +2487,48 @@
+@@ -3214,6 +3217,48 @@
      return &ggml_backend_cpu_buffer_type;
  }
  
@@ -77,37 +77,25 @@ diff --git a/ggml/src/ggml-backend.cpp b/ggml/src/ggml-backend.cpp
 diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
 --- a/src/llama-kv-cache.cpp
 +++ b/src/llama-kv-cache.cpp
-@@ -276,11 +276,17 @@
-     // allocate tensors and initialize the buffers to avoid NaNs in the padding
+@@ -369,7 +369,20 @@
+ 
+     // allocate the tensors and initialize the buffers to avoid NaNs in the padding
      for (auto & [buft, ctx] : ctx_map) {
-         ggml_backend_buffer_t buf;
-+        bool zeroed = false;
-         if (hparams.no_alloc) {
-             buf = ggml_backend_buft_alloc_buffer(buft, /*size =*/ 0); // dummy buffer
-             for (ggml_tensor * t = ggml_get_first_tensor(ctx.get()); t != nullptr; t = ggml_get_next_tensor(ctx.get(), t)) {
-                 t->buffer = buf; // set dummy buffer for KV cache so that the backend scheduler won't try to allocate it
-             }
+-        ggml_backend_buffer_t buf = ctxs_bufs.emplace(std::move(ctx), buft, "kv cache");
++        ggml_backend_buffer_t buf;
 +#ifdef __ANDROID__
-+        } else if (buft == ggml_backend_cpu_buffer_type()) {
-+            buf = ggml_backend_alloc_zeroed_cpu_tensors(ctx.get());
-+            zeroed = true;
++        if (!ctxs_bufs.no_alloc && buft == ggml_backend_cpu_buffer_type()) {
++            ggml_backend_buffer_ptr owner(ggml_backend_alloc_zeroed_cpu_tensors(ctx.get()));
++            if (!owner) {
++                throw std::runtime_error("failed to allocate buffer for kv cache");
++            }
++            buf = owner.get();
++            ctxs_bufs.bufs.emplace_back(std::move(ctx), std::move(owner));
++        } else
 +#endif
-         } else {
-             buf = ggml_backend_alloc_ctx_tensors_from_buft(ctx.get(), buft); // real buffer
-         }
-@@ -288,10 +294,13 @@
-             throw std::runtime_error("failed to allocate buffer for kv cache");
-         }
- 
-+        ggml_backend_buffer_ptr owner(buf);
-         LLAMA_LOG_INFO("%s: %10s KV buffer size = %8.2f MiB\n", __func__, ggml_backend_buffer_name(buf), ggml_backend_buffer_get_size(buf)/1024.0/1024.0);
- 
--        ggml_backend_buffer_clear(buf, 0);
--        ctxs_bufs.emplace_back(std::move(ctx), buf);
-+        if (!zeroed) {
-+            ggml_backend_buffer_clear(buf, 0);
++        {
++            buf = ctxs_bufs.emplace(std::move(ctx), buft, "kv cache");
 +        }
-+        ctxs_bufs.emplace_back(std::move(ctx), std::move(owner));
-     }
  
-     {
+         LLAMA_LOG_INFO("%s: %10s KV buffer size = %8.2f MiB\n", __func__, ggml_backend_buffer_name(buf), ggml_backend_buffer_get_size(buf)/1024.0/1024.0);
+     }

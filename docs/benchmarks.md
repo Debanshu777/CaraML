@@ -4,6 +4,16 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 # On-device AI benchmarks
 
+## Native engine upgrade
+
+**26 December 2026, Pixel 9.** The move to llama.cpp b13719 and stable-diffusion.cpp master-1307 changed the 96-token replies on CPU and Vulkan. The multi-turn checks still matched through cancellation, recovery and reload. The [full study](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/upstream.md) keeps the mismatches visible and excludes them from speed claims.
+
+- **CPU load** took 467 ms on the initial upgrade. A separate run with the original Q6_K precision preserved took 189 ms. The previous engine took 219–229 ms across those two tests. These times exclude engine initialization.
+- **Vulkan graph replay** on the upgraded engine raised decode throughput from 60.6 to 75.3 tokens/s and peak process memory from 768 to 919 MiB. Both settings generated identical replies in two pairs. This comparison isolates replay within one version.
+- **Vulkan first use** includes shader compilation. In the [final two pairs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-upstream-vk-final-2026-12-26.json), the first prompt took 3.16 s to start versus 2.39 s previously. Peak process PSS during the timed turn rose from 672 to 914 MiB. The graphics memory difference between engine versions fell below 0.1 MiB shortly after unload in one diagnostic trial.
+
+The [SD-Turbo comparison](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/README.md#native-engine-upgrade) used a single prompt and seed. On Pixel Vulkan the old build produced noise. Both upgraded runs produced the same recognizable teapot, with generation taking about 28 seconds versus 16 seconds previously. The earlier chat measurements below used the previous native revisions and different workloads.
+
 ## Android C++ runner comparison
 
 **Pixel 9, Android 17, 26 December 2026.** With LFM2.5 350M QAD Q4_0, the final build used **168 MiB less peak process memory** on CPU. All six pairs saved memory and produced matching token streams. Overall reply time was effectively unchanged.
@@ -29,7 +39,7 @@ The [full study and reproduction steps](https://github.com/Debanshu777/CaraML/bl
 
 The follow-up study used the previous C++ result as its starting point. The same Pixel 9 ran LFM2.5 350M QAD Q4_0 with fixed placement, greedy sampling and a fresh foreground process for each trial. The [complete protocol and records](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/inference.md) cover CPU scheduling, synchronization, GPU submission, shader workgroups and prompt batching.
 
-**Production result.** The Android loader can release the tied input mapping's complete file pages after uploading the output projection. On the measured Mali-G715 GPU, the backend also batches more work per submission for small graphs. [Four alternating pairs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-final-vulkan-2026-12-26.json) at 2,048 context had identical token streams and 17 offloaded layers. Median peak process PSS fell by **59.8 MiB** and short follow-ups finished sooner in all four pairs. Whole replies improved in only two.
+**Result at `0c82951f`.** The Android loader can release the tied input mapping's complete file pages after uploading the output projection. On the measured Mali-G715 GPU, the backend also batches more work per submission for small graphs. [Four alternating pairs](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-inference-final-vulkan-2026-12-26.json) at 2,048 context had identical token streams and 17 offloaded layers. Median peak process PSS fell by **59.8 MiB** and short follow-ups finished sooner in all four pairs. Whole replies improved in only two.
 
 | Vulkan metric | Before | Selected | Median paired change |
 | --- | ---: | ---: | ---: |

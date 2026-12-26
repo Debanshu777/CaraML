@@ -1,33 +1,43 @@
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
 --- a/ggml/src/ggml-cpu/ops.cpp
 +++ b/ggml/src/ggml-cpu/ops.cpp
-@@ -2051,6 +2051,39 @@
-     const int32_t dim = ggml_get_op_params_i32(dst, 0);
+@@ -11,6 +11,8 @@
+ #include <algorithm>
+ #include <cfloat>
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
  
-     GGML_ASSERT(dim >= 0 && dim < 4);
+ // ggml_compute_forward_dup
+ 
+@@ -1988,6 +1990,40 @@
+ 
+     const int64_t ir0 = dr*params->ith;
+     const int64_t ir1 = MIN(ir0 + dr, nr);
 +
-+    // LFM2 causal short convolution prepends two cached values to each
-+    // transposed channel. A single sequence has no parallelism along ne2.
-+    static const bool fast_concat = getenv("CARAML_FAST_CONCAT") && strcmp(getenv("CARAML_FAST_CONCAT"), "1") == 0;
++#ifdef __ANDROID__
++    // Keep the upstream row partition. Specialize the two-value LFM2
++    // convolution state followed by a single transposed F32 sequence.
++    static const bool fast_concat = [] {
++        const char * enabled = std::getenv("CARAML_FAST_CONCAT");
++        return enabled && std::strcmp(enabled, "1") == 0;
++    }();
 +    if (fast_concat && dim == 0 && ne2 == 1 && ne3 == 1 && ne00 == 2 &&
-+        src0->type == GGML_TYPE_F32 && src1->type == GGML_TYPE_F32 &&
++        dst->type == GGML_TYPE_F32 && src0->type == GGML_TYPE_F32 && src1->type == GGML_TYPE_F32 &&
 +        nb00 == sizeof(float) && nb01 == 2*sizeof(float) &&
 +        nb11 == sizeof(float) && nb10 == ne1*sizeof(float) &&
 +        nb0 == sizeof(float) && nb1 == ne0*sizeof(float)) {
-+        const int64_t rows = (ne1 + nth - 1) / nth;
-+        const int64_t begin = rows*ith;
-+        const int64_t end = MIN(begin + rows, ne1);
 +        const float * state = (const float *) src0->data;
 +        const float * input = (const float *) src1->data;
 +        float * out = (float *) dst->data;
-+
 +        if (ne10 == 1) {
-+            for (int64_t i = begin; i < end; ++i) {
++            for (int64_t i = ir0; i < ir1; ++i) {
 +                out[3*i + 0] = state[2*i + 0];
 +                out[3*i + 1] = state[2*i + 1];
 +                out[3*i + 2] = input[i];
 +            }
 +        } else {
-+            for (int64_t i = begin; i < end; ++i) {
++            for (int64_t i = ir0; i < ir1; ++i) {
 +                out[ne0*i + 0] = state[2*i + 0];
 +                out[ne0*i + 1] = state[2*i + 1];
 +                for (int64_t j = 0; j < ne10; ++j) {
@@ -37,6 +47,7 @@
 +        }
 +        return;
 +    }
++#endif
  
-     int64_t o[4] = {0, 0, 0, 0};
-     o[dim] = src0->ne[dim];
+     for (int64_t ir = ir0; ir < ir1; ) {
+         int64_t i[4] = { 0, ir % ne1, (ir/ne1) % ne2, ir/(ne1*ne2) };

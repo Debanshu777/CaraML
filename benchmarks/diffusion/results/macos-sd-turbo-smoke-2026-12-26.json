@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-26",
+  "purpose": "Standalone C API smoke test. The host was building Android and iOS binaries concurrently, so no speed comparison is reported.",
+  "host": "Apple M5 Pro, 48 GiB, macOS 27.0.1",
+  "engines": {
+    "old": {
+      "llama.cpp": "f46bc30cb6a7f68a67e34a00061e20a4ad1eff43",
+      "stable-diffusion.cpp": "c92d73c408515c94beef32161bb5960764fde7a0",
+      "probe": "0c82951f:benchmarks/diffusion/gpu_probe.cpp",
+      "probe_sha256": "ce4567a5e12811b893f243edeb3e539d1d2d9c3b2ff2c4baa49818ee262c3b65"
+    },
+    "new": {
+      "llama.cpp": "525dba5653262812d0a607e9ef1d81a9c74a2fee",
+      "stable-diffusion.cpp": "0a45f1ec4c4dde81ac8fe1b231bed42756498649",
+      "probe": "benchmarks/diffusion/gpu_probe.cpp",
+      "probe_sha256": "617e6b8421c1085fd4159ea7d48344183745824f5fec53d13eb0163a77991998"
+    }
+  },
+  "model": "sd-turbo",
+  "model_sha256": "d50be7655f0a554cf8041c145d88b210bd5f3c545423119dee62ae08cae51580",
+  "settings": {
+    "threads": 4,
+    "width": 256,
+    "height": 256,
+    "seed": 42,
+    "steps": 1,
+    "batch": 1,
+    "cfg": 1.0,
+    "prediction": "eps",
+    "sampler": "euler",
+    "scheduler": "simple",
+    "mmap": true,
+    "params_backend": "cpu",
+    "flash_attention": "diffusion only",
+    "prompt": "A red ceramic teapot on a wooden table by a window, soft morning light, detailed photograph"
+  },
+  "method": "Two fresh processes per engine and backend. Within each pair both PNG files were identical. Differences between versions are absolute differences over all 8-bit RGB channel values. Node counts report assigned buffer devices, not kernel timings. Outputs were visually checked for the red teapot scene.",
+  "cpu": {
+    "old": {
+      "successful_runs": 2,
+      "png_sha256": "56c46334d7b432191a5906f4884af6d4b7f8d7efe193fa4349baf0520556818e",
+      "graph_nodes": {
+        "unknown": 4097
+      }
+    },
+    "new": {
+      "successful_runs": 2,
+      "png_sha256": "6a85fcfd7115ae9b9ac204aea7345664e8a55bc092852435c1c1e3e7adbaf675",
+      "graph_nodes": {
+        "unknown": 4001
+      }
+    },
+    "rgb_mean_absolute_difference": 1.35416,
+    "rgb_max_absolute_difference": 70
+  },
+  "metal": {
+    "old": {
+      "successful_runs": 2,
+      "png_sha256": "42937a98c70af86df62a4b9887a900a7772a3de37d322c5de300717130cced90",
+      "graph_nodes": {
+        "MTL0": 4097
+      }
+    },
+    "new": {
+      "successful_runs": 2,
+      "png_sha256": "39582390d23f15dc2bc189dd9fc7d14d98c0b449283fe76cdfe06ea102fa03b4",
+      "graph_nodes": {
+        "MTL0": 4000,
+        "unknown": 1
+      }
+    },
+    "rgb_mean_absolute_difference": 0.10094,
+    "rgb_max_absolute_difference": 5
+  }
+}

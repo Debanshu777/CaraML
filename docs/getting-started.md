@@ -83,7 +83,7 @@ sudo apt-get install libvulkan-dev spirv-headers
 ./gradlew :app:androidApp:assembleDebug
 ```
 
-The shader compiler comes from the NDK. CPU remains a runtime option. Vulkan support and benefit depend on the model and device. See [native build details](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/README.md).
+The first Vulkan build fetches SHA-256-pinned Shaderc, glslang, SPIRV-Tools and SPIRV-Headers sources. The app compiles requested variants on the device without downloading anything. To supply those sources locally, use `-PcaramlShadercSourceDir=/absolute/path/to/shaderc` with a populated Shaderc v2026.4 checkout. CPU remains a runtime option. Vulkan support and benefit depend on the model and device. See [native build details](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/README.md).
 
 #### Android and iOS onboarding setup
 
