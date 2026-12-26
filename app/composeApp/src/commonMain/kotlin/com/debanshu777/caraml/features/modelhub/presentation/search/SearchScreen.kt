@@ -199,7 +199,10 @@ internal fun ModelDeviceScreen(
         storageInfo = storageInfo,
         profile = effectiveProfile.takeIf { profileAvailable },
         onBack = onBack,
-        onRefresh = modelViewModel::refreshDeviceInfo,
+        onRefresh = {
+            modelViewModel.refreshDeviceInfo()
+            modelViewModel.refreshBrowseFit()
+        },
         onOpenProfile = if (profileAvailable) ({ profileEditorVisible = true }) else null,
         backContentDescription = "Back",
         onOpenDownloads = onOpenDownloads,
@@ -455,6 +458,22 @@ internal fun SearchTabContent(
                         if (isLlmHub) "${languageFormat.uppercase()} · $count" else count,
                         style = AppTheme.typography.labelSmall,
                         color = AppTheme.colors.onSurfaceVariant,
+                    )
+                }
+                if (isLlmHub && models.isNotEmpty() && !results.initialLoading && results.initialError == null) {
+                    val priority by viewModel.browsePriority.collectAsStateWithLifecycle()
+                    val pick = remember(models, results.recommendations) {
+                        suggestedModel(models.mapNotNull { results.recommendationById[it.id] })
+                    }
+                    ModelSuggestion(
+                        candidate = pick,
+                        priority = priority,
+                        onPriority = viewModel::setBrowsePriority,
+                        onOpen = {
+                            val id = pick?.repositoryId
+                            if (id != null) onNavigateToDetails(id, browseMode, pick.sourceModel.detailsPreview())
+                        },
+                        onExplain = { pick?.let(onRecommendationInfoClick) },
                     )
                 }
                 if (isLlmHub && modelOrdering is ModelOrdering.Personalized && results.models.isNotEmpty()) {

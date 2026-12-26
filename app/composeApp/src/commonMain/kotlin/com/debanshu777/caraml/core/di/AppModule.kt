@@ -352,6 +352,7 @@ val appModule = module {
         SettingsViewModel(
             repository = get(),
             quickCalibrationRunner = get(),
+            resetCalibration = { get<CalibrationRepository>().reset() },
         )
     }
     viewModel {

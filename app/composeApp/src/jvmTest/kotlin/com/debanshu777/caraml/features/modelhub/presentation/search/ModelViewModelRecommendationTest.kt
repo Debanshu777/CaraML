@@ -45,6 +45,7 @@ import com.debanshu777.caraml.core.recommendation.ModelAssessment
 import com.debanshu777.caraml.core.recommendation.ModelDescriptor
 import com.debanshu777.caraml.core.recommendation.ModelFileIdentity
 import com.debanshu777.caraml.core.recommendation.NoCalibrationSource
+import com.debanshu777.caraml.core.recommendation.OptimizationPriority
 import com.debanshu777.caraml.core.recommendation.PersonalizedRecommendation
 import com.debanshu777.caraml.core.recommendation.QuantizationEvidence
 import com.debanshu777.caraml.core.recommendation.RecommendationCategory
@@ -2814,12 +2815,91 @@ class ModelViewModelRecommendationTest {
             assertTrue(profiles.isNotEmpty())
             assertTrue(profiles.all { it.riskTolerance == RiskTolerance.CONSERVATIVE })
             profiles.clear()
+            vm.setBrowsePriority(OptimizationPriority.SPEED_EFFICIENCY)
+            vm.refreshBrowseFit()
             settings.updateSettings { it.copy(temperature = 0.7f) }
             advanceUntilIdle()
-            assertTrue(profiles.isEmpty())
+            assertTrue(profiles.isEmpty(), "Browse controls must not change details or admission")
             settings.updateSettings { it.copy(riskTolerance = RiskTolerance.EXPERIMENTAL) }
             advanceUntilIdle()
             assertEquals(RiskTolerance.EXPERIMENTAL, profiles.last().riskTolerance)
+            assertEquals(OptimizationPriority.BALANCED, profiles.last().optimizationPriority)
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun browsePriorityAndResourceRefreshReuseCachedCandidatesAndPreserveTheSavedProfile() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        var requests = 0
+        var assessments = 0
+        var refreshes = 0
+        var failRefresh = false
+        val engine = object : MockEngine(MockEngineConfig().apply {
+            reuseHandlers = true
+            addHandler {
+                requests++
+                respondPage(pageResponse("org/local"))
+            }
+        }) { override val dispatcher: CoroutineDispatcher = dispatcher }
+        val client = HttpClient(engine)
+        try {
+            val settings = FakeSettingsRepository()
+            settings.updateSettings { it.copy(riskTolerance = RiskTolerance.CONSERVATIVE) }
+            val calibration = MutableCalibrationSource()
+            val profiles = mutableListOf<RecommendationProfile>()
+            val vm = viewModel(
+                client, dispatcher, settingsRepository = settings, calibrationSource = calibration,
+                recommendationService = recommendationService(
+                    dispatcher, onAssess = { assessments++ },
+                    onRefresh = {
+                        refreshes++
+                        if (failRefresh) error("Resource reading unavailable")
+                    },
+                    onPersonalize = { profiles += it },
+                ),
+            )
+            assertNull(vm.browsePriority.value)
+            vm.refreshBrowseFit()
+            vm.ensureDiscoverLoaded()
+            advanceUntilIdle()
+            assertEquals(OptimizationPriority.BALANCED, profiles.single().optimizationPriority)
+            vm.setBrowsePriority(OptimizationPriority.SPEED_EFFICIENCY)
+            advanceUntilIdle()
+            val effective = RecommendationProfile(RiskTolerance.CONSERVATIVE, OptimizationPriority.SPEED_EFFICIENCY)
+            assertEquals(effective, profiles.last())
+            assertEquals(OptimizationPriority.BALANCED, settings.getSettings().first().optimizationPriority)
+
+            settings.updateSettings { it.copy(optimizationPriority = OptimizationPriority.QUALITY_CONTEXT) }
+            advanceUntilIdle()
+            assertEquals(2, profiles.size, "A masked settings edit should not trigger a duplicate rerank")
+            calibration.revisions.value++
+            advanceUntilIdle()
+            assertEquals(effective, profiles.last())
+            assertEquals(3, profiles.size)
+            repeat(3) { vm.refreshBrowseFit() }
+            advanceUntilIdle()
+            assertEquals(1, refreshes)
+            assertEquals(effective, profiles.last())
+            vm.setBrowsePriority(null)
+            advanceUntilIdle()
+            assertEquals(OptimizationPriority.QUALITY_CONTEXT, profiles.last().optimizationPriority)
+            failRefresh = true
+            vm.refreshBrowseFit()
+            advanceUntilIdle()
+            assertTrue(vm.recommendedModels.value.isEmpty())
+            assertEquals("org/local", vm.results.value.models.single().id)
+            // This fixture's resource reading is from epoch millisecond 1,000 and is stale on re-entry.
+            failRefresh = false
+            vm.ensureDiscoverLoaded()
+            advanceUntilIdle()
+            assertEquals(3, refreshes)
+            assertEquals("org/local", vm.recommendedModels.value.single().repositoryId)
+            assertEquals(1, assessments)
+            assertEquals(1, requests)
         } finally {
             client.close()
             Dispatchers.resetMain()
@@ -3251,6 +3331,7 @@ private fun recommendationService(
     recommendationCategory: RecommendationCategory = RecommendationCategory.RECOMMENDED,
     recommendationStorageFit: FitBand? = null,
     onPersonalize: (RecommendationProfile) -> Unit = {},
+    onRefresh: () -> Unit = {},
     variantSet: ((String) -> RepositoryVariantSet)? = null,
 ) = ModelRecommendationService(
     metadataSource = ModelMetadataSource { repositoryId, _ ->
@@ -3291,7 +3372,7 @@ private fun recommendationService(
     },
     snapshotSource = object : RecommendationSnapshotSource {
         override suspend fun captureInitial(): DeviceSnapshot = recommendationSnapshot()
-        override suspend fun refreshResources(previous: DeviceSnapshot): DeviceSnapshot = previous
+        override suspend fun refreshResources(previous: DeviceSnapshot): DeviceSnapshot = previous.also { onRefresh() }
     },
     variantEvaluator = object : RecommendationVariantEvaluator {
         override suspend fun assess(
