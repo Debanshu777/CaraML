@@ -28,6 +28,8 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- The Android controller measures two Models and Downloads round trips through the live UI. See the [Android benchmark guide](android/README.md).
+
 - [Navigation, scrolling and search](../docs/benchmarks.md#navigation-scrolling-and-search) reports app deadline misses separately from UI thread frame time for the Pixel 9.
 
 - The [starter and keyboard measurements](../docs/benchmarks.md#starter-and-keyboard-traces) use a native Android Perfetto configuration for the isolated benchmark app.

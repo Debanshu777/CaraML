@@ -55,6 +55,7 @@ import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.presentation.components.ChatInputBar
 import com.debanshu777.caraml.features.chat.presentation.components.ChatMessageList
 import com.debanshu777.caraml.features.chat.presentation.components.GenerationActivity
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlin.math.abs
@@ -342,6 +343,34 @@ class ChatAuroraUiTest {
                     ),
             ).assertCountEquals(1)
         }
+
+    @Test
+    fun openingALongTranscriptDoesNotReadEveryMessageToPrepareAnimations() = runComposeUiTest {
+        val rows = List(2_000) { index ->
+            ChatMessage(id = "row-$index", role = MessageRole.User, text = "Message $index")
+        }.toPersistentList()
+        val visited = mutableSetOf<Int>()
+        val messages = object : ImmutableList<ChatMessage> by rows {
+            override fun iterator(): Iterator<ChatMessage> = indices.asSequence().map(::get).iterator()
+            override fun get(index: Int): ChatMessage {
+                visited += index
+                return rows[index]
+            }
+        }
+        setContent {
+            MaterialTheme {
+                Box(Modifier.requiredSize(320.dp, 180.dp)) {
+                    ChatMessageList(messages = messages, listState = rememberLazyListState())
+                }
+            }
+        }
+        onNodeWithText("Message 0").assertIsDisplayed()
+        runOnIdle {
+            assertTrue(visited.size < rows.size, "Opening the first viewport scanned the entire transcript")
+        }
+        onNode(hasScrollToIndexAction()).performScrollToIndex(rows.lastIndex)
+        onNodeWithText("Message ${rows.lastIndex}").assertIsDisplayed()
+    }
 
     @Test
     fun insertedMessageDoesNotReplayEntryMotionAfterLazyDisposal() = runComposeUiTest {

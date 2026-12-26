@@ -63,7 +63,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
-- The app waits for generation to finish before releasing an idle model in the background. Returning rechecks the installed model and restores recent text context on the next send.
+- Chat retains independent drafts and transcripts and releases idle models after backgrounding. Models and Downloads use the full-height window measurement shared by the app shell.
 
 - Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
 - Closing the menu by touch leaves the search keyboard dismissed. Keyboard navigation restores focus on the same destination.
