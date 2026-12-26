@@ -33,6 +33,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.drawer.LocalDrawerVisible
+import com.debanshu777.caraml.core.drawer.LocalConversationNavigation
 import com.debanshu777.caraml.core.drawer.LocalGenerationModeController
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.matchesGenerationMode
@@ -66,6 +67,13 @@ internal fun returnHomeAfterModelSelection(backStack: NavBackStack<NavKey>) {
         backStack.clear()
         backStack.add(AppScreen.Home)
     }
+}
+
+/** A page opened from the sidebar returns to its caller. Re-selecting it never grows the stack. */
+internal fun openConversationPage(backStack: NavBackStack<NavKey>, page: AppScreen) {
+    val index = backStack.indexOf(page)
+    if (index < 0) backStack.add(page)
+    else while (backStack.lastIndex > index) backStack.removeLastOrNull()
 }
 
 internal fun openDownloads(backStack: NavBackStack<NavKey>) {
@@ -290,6 +298,12 @@ fun NavigationHost(
                             backStack.add(AppScreen.Details(modelId, mode))
                         },
                     )
+                }
+                entry(AppScreen.ChatHistory) {
+                    checkNotNull(LocalConversationNavigation.current).HistoryPage()
+                }
+                entry<AppScreen.KnowledgeGraph> { route ->
+                    checkNotNull(LocalConversationNavigation.current).GraphPage(route.focusId)
                 }
                 entry(AppScreen.OnboardingSetup) {
                     OnboardingSetupScreen(

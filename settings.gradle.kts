@@ -23,7 +23,7 @@ plugins {
 // The portable SDK gate must not configure native producers or application projects.
 // This is also usable in a checkout without initialized inference submodules.
 val sdkOnly = providers.gradleProperty("sdkOnly").map(String::toBoolean).getOrElse(false)
-include(":core-api", ":core", ":storage", ":model-discovery", ":native-runtime")
+include(":core-api", ":core", ":storage", ":model-discovery", ":native-runtime", ":room-graph")
 if (!sdkOnly) {
     include(":app:composeApp", ":app:androidApp", ":app:desktopApp")
     include(":benchmarks:android")

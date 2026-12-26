@@ -14,6 +14,12 @@ sealed interface AppScreen : NavKey {
     data object Search : AppScreen
 
     @Serializable
+    data object ChatHistory : AppScreen
+
+    @Serializable
+    data class KnowledgeGraph(val focusId: String? = null) : AppScreen
+
+    @Serializable
     data object Downloads : AppScreen
 
     @Serializable

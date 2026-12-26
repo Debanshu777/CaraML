@@ -27,7 +27,7 @@ Follow the theme’s 8, 12, 18 and 24 dp radii from small details through larger
 ## Components
 
 - **Navigation** uses the same frosted app bar on every page. Let content scroll behind the bar and keep the first item clear at rest. Align the navigation action, title and controls, allowing a second row at large text sizes. Show the active destination with a quiet fill and stronger ink.
-- **History** belongs in the sidebar. Keep the conversation title prominent and identify its mode with a small mark. Keep New chat available when Chats is collapsed. Anchor Search and Settings at the bottom.
+- **Recent chats** expand in the sidebar. Search opens the full Chat history page. Keep the conversation title prominent and identify its mode with a small mark. Keep New chat available when Chats is collapsed. Anchor Search and Settings at the bottom.
 - **Setup and chat** use the most open canvas. Give a welcome, an empty thread or a waiting state one focal illustration. Use a labeled Incognito switch in the app bar. Hide the setup shortcut once both speech models verify and keep speech management available in Settings.
 - **Starter ideas** use small illustrated scenes in the palette of the horizon. A recurring subject can become a story, a picture or a moving scene. Each tap creates an editable draft. Withdraw the replacement shortcut as soon as the person edits it.
 - **Writing** takes precedence over decoration. Hold the light at its current position while the editor has focus. Resume from that position when focus leaves. Keep the cursor, text selection and keyboard unobstructed.
@@ -35,6 +35,7 @@ Follow the theme’s 8, 12, 18 and 24 dp radii from small details through larger
 - **Downloads and device** put current work and capacity in context. Draw progress only from known values. Keep paused, missing, failed and unknown states distinct.
 - **Settings** group controls by consequence. Keep a label next to its control and expose the current choice without relying on color.
 - **Shortcuts** should lead to a real action at the point of need. Link storage readings to the files they describe. Keep selection discoverable without a long press. Offer a way back from every local filter, including when all results disappear.
+- **Chat history** and **Knowledge graph** use the shared frosted page header, ambient background and Back action. Preserve the search and scroll position when the graph covers history. Draw the graph with the app’s body type, theme accent for topics and a single media legend. Keep labels upright on both halves. Pair the canvas with an equivalent list, explicit zoom controls and a full-title preview before opening a conversation.
 - **Search and editing** keep the header stationary as the keyboard moves. Inset the scrolling content once. Let the drawer move the preview as a single layer and keep its original colors.
 - **Motion** follows the shared motion policy. Respond immediately to a press, settle on release and reverse direction when navigating back. Use the 240 ms status timing for short changes. With reduced motion, stop ambient drift and spatial movement and use a brief opacity change or an immediate update.
 

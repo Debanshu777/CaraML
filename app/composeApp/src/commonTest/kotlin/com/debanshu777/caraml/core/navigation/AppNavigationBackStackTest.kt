@@ -7,6 +7,22 @@ import kotlin.test.assertEquals
 
 class AppNavigationBackStackTest {
     @Test
+    fun graphAndHistoryReturnToTheirCallerWithoutDuplicatePages() {
+        val stack = NavBackStack<NavKey>(AppScreen.Settings)
+        openConversationPage(stack, AppScreen.ChatHistory)
+        openConversationPage(stack, AppScreen.KnowledgeGraph("selected"))
+        assertEquals(listOf(AppScreen.Settings, AppScreen.ChatHistory, AppScreen.KnowledgeGraph("selected")), stack.toList())
+        popNavigationEntry(stack)
+        assertEquals(AppScreen.ChatHistory, stack.last())
+        openConversationPage(stack, AppScreen.KnowledgeGraph())
+        openConversationPage(stack, AppScreen.ChatHistory)
+        openConversationPage(stack, AppScreen.ChatHistory)
+        assertEquals(listOf(AppScreen.Settings, AppScreen.ChatHistory), stack.toList())
+        popNavigationEntry(stack)
+        assertEquals(listOf(AppScreen.Settings), stack.toList())
+    }
+
+    @Test
     fun selectingInstalledModelFromRootSearchLeavesHomeAsNonEmptyRoot() {
         val backStack = NavBackStack<NavKey>(AppScreen.Search)
 

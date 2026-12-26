@@ -36,6 +36,8 @@ private val generationModeSaver = Saver<GenerationModeController, String>(
     restore = { name -> GenerationModeController(GenerationMode.entries.firstOrNull { it.name == name } ?: GenerationMode.Text) },
 )
 
+internal val LocalConversationNavigation = compositionLocalOf<ConversationNavigation?> { null }
+
 private val primaryNavigationItems = listOf(
     DrawerItem(id = "chat", title = "Chat", icon = AppIcons.Chat),
     DrawerItem(id = "images", title = "Images", icon = AppIcons.Image),
@@ -68,6 +70,7 @@ fun AppDrawerShell(
 
     CompositionLocalProvider(
         LocalDrawerController provides drawerController,
+        LocalConversationNavigation provides conversations,
         LocalGenerationModeController provides modeController,
         LocalFocusModeController provides focusModeController,
     ) {
@@ -75,6 +78,7 @@ fun AppDrawerShell(
         val selectedItemId = when (currentScreen) {
             AppScreen.Home -> generationDestinations.entries.first { it.value == modeController.mode }.key
             AppScreen.Search -> "models"
+            AppScreen.ChatHistory -> "history"
             AppScreen.Downloads -> "models"
             AppScreen.Device -> "settings"
             is AppScreen.Details -> "models"

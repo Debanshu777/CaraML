@@ -63,6 +63,8 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
+- **Search chats** opens the Chat history page. Open **Knowledge graph** from history or beside **Chats** in the sidebar. Back returns to the page you came from. The [graph guide](../docs/demo.md#knowledge-graph) covers editable summaries, cited answers and private chats. The Android debug launcher includes an [opt-in example generator](../docs/development.md#generate-real-graph-examples-on-android) for testing local recall with Qwen and CPU or Vulkan SD-Turbo generation.
+
 - Sidebar history reopens saved conversations in Chat, Images or Videos. Use the footer for search and Settings. Settings includes **Your device** and **Voice & dictation**. The frosted Chat bar includes Incognito and hides the setup shortcut once both speech models are ready. A model can load with safer settings automatically.
 
 - Chat history supports keyboard editing and retrying a failed save. Context restoration retries a shorter excerpt when a model rejects the original. Queued model visits respect a successful history clear.

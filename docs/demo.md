@@ -159,13 +159,40 @@ Retained-details regression checks simulate removal between visits to the same m
 
 ## Saved and temporary chats
 
-Expand **Chats** in the sidebar to see pinned and recent conversations. Select a title to reopen it in Chat, Images or Videos. The magnifying glass in the footer opens **Search chats**. Search titles, messages and tags or clear the field to see every saved conversation. The gear opens **Settings**.
+Expand **Chats** in the sidebar to see pinned and recent conversations. Select a title to reopen it in Chat, Images or Videos. Select **Search chats** (the magnifying glass in the footer) to open the **Chat history** page. Search titles, messages, summaries and tags or clear the field to see every saved conversation. The gear opens **Settings**.
 
 New text chats save locally when a reply finishes or stops. You can reopen saved text without an installed model. Completed image and video conversations retain their local media files. Earlier versions only recorded text history, so the update cannot reconstruct past media sessions that were never saved.
 
-Turn on **Incognito** in the app bar to start a fresh temporary conversation in the current mode. The **Incognito chat** shortcut in the search sheet starts a temporary text chat. Incognito turns stay out of the library. Switching the toggle starts a blank conversation and leaves previously saved messages in history. If you have a draft or messages, the toggle asks before switching. Leaving Incognito discards that temporary conversation.
+Turn on **Incognito** in the app bar to start a fresh temporary conversation in the current mode. The **Incognito chat** shortcut on the history page starts a temporary text chat. Incognito turns stay out of the library. Switching the toggle starts a blank conversation and leaves previously saved messages in history. If you have a draft or messages, the toggle asks before switching. Leaving Incognito discards that temporary conversation.
 
-Use a chat’s menu to pin it, edit its title and tags, or delete it. In the editor, the keyboard’s **Next** moves to tags and **Done** saves. On short screens, scroll past the search field to reach results. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
+Use a chat’s menu to pin it, edit its title, tags and summary, or delete it. In the editor, the keyboard’s **Next** moves to tags and **Done** saves. On short screens, scroll the results while the search field stays in place. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
+
+### Knowledge graph
+
+Open **Knowledge graph** beside **Chats** in the sidebar or from **Chat history**. It opens on its own page. Use the back arrow or system Back to return to the previous page. If you came from history, your search and scroll position are preserved. The overview includes up to 96 saved chats, pinned first and then newest first. Each chat appears once under its most widely shared tag in this view. Tag order breaks ties. Chats without tags use their media type. Topics use the theme accent. Mint marks text chats, amber marks images and lilac marks videos.
+
+- Tap a topic to isolate it. Pinch or double-tap to zoom, drag to pan and use **Fit** to reset. **Show list** in the top bar provides the same chats with horizontal labels and accessible controls.
+- Tap a title to see its summary and tags. **Open chat** returns to the original mode. **Connections** focuses on that chat. You can also choose **View connections** from any search result, even an older chat outside the overview.
+- A focused graph shows up to 16 direct relationships through branches and shared tags and up to five more chats under **Similar**. Suggestions require at least two meaningful words in common across titles, summaries and tags. A match can be approximate. Follow-ups that used saved information connect to their source chats on an outer branch.
+
+#### Try a follow-up in a different chat
+
+1. In a regular text chat, say “Our Kestrel reading club chose The Secret Garden for April. Suggest one question for the group.” Wait for the reply to finish.
+2. Start a new saved chat and ask “Which book did our Kestrel reading club choose for April?” When enough words match, CaraML supplies a short quote from the original chat to the local model.
+3. Check the answer against **Source chat** beneath the reply. This link identifies the supplied context. It does not guarantee the model answered correctly. The graph also shows the follow-up beside the earlier chat.
+
+For direct quantity or time questions, CaraML checks digits before displaying the answer. If the reply supplies an unsupported number or omits the number, the app shows a labeled quote from the saved chat instead. This check does not verify every statement or calculation.
+
+The lookup uses previous user messages, edited titles and edited summaries. Incognito neither supplies nor receives this context. Images and videos appear on the graph but do not use cross-chat recall. Deleting a source removes its links. Text already written in other chats remains there.
+
+CaraML creates short local excerpts and keyword tags as chats progress. Choose **Edit chat** to change them. Edits survive later turns. The graph stays on the device and excludes Incognito chats.
+
+These [Compose captures](development.md#knowledge-graph-checks) use sample conversations. The wide view shows 54 chats. The phone views show the same graph controls before and after selecting a chat.
+
+![Light graph with curved branches from 11 topics to 54 sample conversations](assets/screenshots/graph-wide.png){ width="820" }
+
+![Dark phone view with text, image and video chats](assets/screenshots/graph-phone.png){ width="320" }
+![Selected Wildflowers chat showing its summary, topic and actions](assets/screenshots/graph-selected.png){ width="320" }
 
 For captures use public sample prompts and a dedicated test profile. Older screenshots below predate the history control.
 

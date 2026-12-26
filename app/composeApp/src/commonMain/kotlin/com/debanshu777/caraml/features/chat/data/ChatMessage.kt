@@ -25,6 +25,8 @@ data class ChatMessage(
     val videoFrames: List<ByteArray>? = null,
     val metadata: Map<String, String>? = null,
     val delivery: MessageDelivery? = null,
+    /** A local text chat used for this answer. The retrieved excerpt is never part of the transcript. */
+    val sourceChatId: String? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -41,6 +43,7 @@ data class ChatMessage(
         if (videoFrames?.size != other.videoFrames?.size) return false
         if (metadata != other.metadata) return false
         if (delivery != other.delivery) return false
+        if (sourceChatId != other.sourceChatId) return false
         return true
     }
 
@@ -56,6 +59,7 @@ data class ChatMessage(
         result = 31 * result + (videoFrames?.size ?: 0)
         result = 31 * result + (metadata?.hashCode() ?: 0)
         result = 31 * result + (delivery?.hashCode() ?: 0)
+        result = 31 * result + (sourceChatId?.hashCode() ?: 0)
         return result
     }
 }

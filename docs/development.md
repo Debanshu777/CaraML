@@ -26,7 +26,7 @@ The Pixel smoke test used a public “Name three planets” prompt on SmolLM2 13
 
 The editor regression selects text in an image prompt, switches modes, sends a text prompt and checks the original selection on return. The departing field can report a collapsed cursor when it loses focus. Only the active editor can update a draft or its selection.
 
-Exercise `ChatHistoryDatabaseTest` when changing storage. Its version-one fixture verifies that an upgrade retains saved text, tags and pins. `ConversationHistoryTest` and `GeneratedMediaStoreTest` cover saved media, missing files and session cleanup. Exercise drawer navigation and `ConversationLibraryUiTest` with mixed results so selecting a media row returns to the correct mode. Confirm that **Settings → Your device** opens the information page and Back returns to Settings.
+Exercise `ChatHistoryDatabaseTest` when changing storage. Its version-one fixture verifies that an upgrade retains saved text, tags and pins. `ConversationHistoryTest` and `GeneratedMediaStoreTest` cover saved media, missing files and session cleanup. Exercise drawer navigation and `ConversationLibraryScreenTest` with mixed results so selecting a media row returns to the correct mode. Confirm that **Settings → Your device** opens the information page and Back returns to Settings.
 
 The shared `FrostedPageScaffold` draws the app bar over scrollable content. Keep the top inset inside each scroller so the first item clears the controls at rest and can move behind them. `FrostedPageScaffoldUiTest` checks glass sampling and touch handling. `ConversationScreenUiTest` checks that messages can scroll behind the fixed header and that changing Incognito mode never copies a draft. `ConversationHistoryTest` covers which turns reach local history. `ChatBrandInteractionUiTest` and `SettingsWorkbenchUiTest` cover speech setup access after both downloads verify.
 
@@ -242,6 +242,34 @@ Cleanup consolidates identical persisted-snapshot validators, removes unused `Lo
 Verification on 16 November 2026 after the startup, retained-details, and front-matter fixes passed `verifyProject` with 1,679 JVM tests (1,494 in the app), including 13 added regression tests and expanded existing coverage. Android debug assembly, shared iOS arm64/simulator compilation, and the macOS installed-image smoke for `artifact_fs`, llama, and diffusion passed. Strict MkDocs, generated-site checks, and `git diff --check` passed. Gradle reused unchanged outputs where applicable. These checks do not establish physical-device inference performance or Windows/Linux packaging compatibility.
 
 Earlier verification also passed the ONNX Apple simulator suite and a separate `DownloadManagerJvmTest` run with `-PcaramlDesktopBackend=cpu -PcaramlNativeEngines=llama --info`, confirming `macos/profiles/llama-cpu` in the test JVM. Those two checks were not repeated for the startup/details/front-matter follow-up.
+
+## Knowledge graph checks
+
+Run the Room library, migration and graph UI regressions with the following command.
+
+```bash
+./gradlew :room-graph:jvmTest verifySdkBoundaries :app:composeApp:jvmTest --tests '*ChatViewModelRetryTest*' --tests '*KnowledgeGraph*' --tests '*ChatKnowledgeTest*' --tests '*ChatHistory*Test*' --tests '*Conversation*Test*' --tests '*SidebarHistoryUiTest*' --tests '*AppNavigationBackStackTest*' --tests '*NavigationTransitionPolicyTest*' --tests '*AdaptiveNavigationUiTest*' -PcaramlVisualEvidenceDir=build/graph-review
+```
+
+The optional directory property resolves from the root project and forces a fresh app test capture. Inspect the wide light and portrait dark Compose renders in `build/graph-review`. The fixtures contain synthetic chats. Open the graph from a filtered, scrolled history page. Verify that both system Back and the header arrow restore the same query and first visible row. Check tap selection, the accessible list, fit after zooming, navigation back to a saved media conversation and the Incognito discard prompt. Migration tests keep existing text, media references, pins and lineage through schema 4. Recall tests cover named projects, unrelated prompts, injected instructions, source deletion, Incognito isolation, context limits, numeric conflicts and weak similarity matches. The standalone module is also included in `-PsdkOnly=true verifySdk`.
+
+### Generate real graph examples on Android
+
+The debug-only `GraphExamples` instrumentation adds up to 50 real local conversations to the regular debug app. It restarts that app, so finish or save your work first. Use a development device. The ten topics each include three text prompts, a separate fact-checked follow-up and an image. No answers or images are prewritten. The fixture uses fixed prompts and titles, the production native runners, the local recall query and the app’s Room and media stores. It does not install models in the product catalog.
+
+Build and install the debug app, then stage compatible local Qwen2.5 0.5B Instruct Q8 and SD-Turbo GGUF files under the following private cache names. Use a single connected device and substitute your own model paths.
+
+```bash
+adb shell -T run-as com.debanshu777.caraml dd of=cache/graph-review-qwen.gguf bs=1048576 < /path/to/qwen2.5-0.5b-instruct-q8_0.gguf
+adb shell -T run-as com.debanshu777.caraml dd of=cache/graph-review-sd-turbo.gguf bs=1048576 < /path/to/sd-turbo.gguf
+adb shell am instrument -w -e action text com.debanshu777.caraml/.benchmark.GraphExamples
+adb shell am instrument -w -e action images com.debanshu777.caraml/.benchmark.GraphExamples
+adb shell am instrument -w -e action verify com.debanshu777.caraml/.benchmark.GraphExamples
+```
+
+For a Vulkan-capable phone, replace `-e action images` with `-e action images-vulkan` to run the diffusion model and decoder on the GPU. Both paths perform a native preflight. They generate 384 × 384 images with two Euler steps, a simple schedule and seed 42.
+
+Each saved prompt has a stable ID. Rerunning generation skips existing rows and retries missing ones. Verification checks stored answers, image files, source IDs and graph edges. The expected facts are used for validation only. Results depend on model behavior. The separate **Source chat** UI and prompt fallback tests exercise the normal interactive path. After generation, the two staged cache weights can be removed independently of the examples. To remove unmodified examples, use `adb shell am instrument -w -e action remove com.debanshu777.caraml/.benchmark.GraphExamples`. This leaves unrelated chats and samples that were pinned, renamed, retagged, edited or continued in place.
 
 ## Composer and reply control regressions
 

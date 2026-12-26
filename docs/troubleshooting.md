@@ -89,9 +89,17 @@ An older iOS build could finish downloading an onboarding file and then mark it 
 
 ## A text chat is missing from history
 
-Open the sidebar and choose **Search chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
+Open the sidebar and choose **Search chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, summary, tags or visible messages. For non-ASCII text, use the same capitalization.
 
 Check the Chat header for **Incognito**. Incognito chats, drafts and unfinished turns are excluded. The update preserves existing saved text history. Older builds did not save image or video conversations, so those sessions cannot be restored from the database. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+
+## A saved conversation is missing from the graph
+
+The [graph overview](demo.md#knowledge-graph) shows up to 96 pinned and recent conversations. Find older entries in **Search chats** and choose **View connections**. Upgrading a large library can delay the first result while CaraML builds local metadata. If two chats have no obvious link, add a common tag with **Edit chat**. The graph indexes the first 16 distinct tags per chat.
+
+## A follow-up did not use a saved fact
+
+Ask in a regular text chat and include the same project or subject name and a few distinctive words from the original. A short paraphrase, an unanswered question without a factual statement, limited context space or a slow lookup can leave the message without a source. Try adding a precise summary to the original chat. Incognito skips the lookup. Use **Source chat** to verify any fact before relying on it.
 
 ## Browsing or downloads fail while chat still works
 

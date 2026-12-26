@@ -251,6 +251,8 @@ fun ChatInputBar(
             // the field on rotation would disconnect focus and the native input session.
             Layout(content = {
                 BasicTextField(
+                    // A history switch replaces this editor as soon as the saved transcript arrives.
+                    readOnly = !sendEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("chat-composer")

@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -103,7 +104,8 @@ fun MessageBubble(
     modifier: Modifier = Modifier,
     liveTokenCount: Int? = null,
     onBranch: ((String) -> Unit)? = null,
-    branchEnabled: Boolean = true,
+    canSwitchChats: Boolean = true,
+    onOpenSource: ((String) -> Unit)? = null,
 ) {
     val isUser = message.role == MessageRole.User
     val alignment = if (isUser) Alignment.End else Alignment.Start
@@ -142,7 +144,7 @@ fun MessageBubble(
                         ChatIconAction(
                             label = "Edit in a new chat",
                             icon = AppIcons.Create,
-                            enabled = branchEnabled,
+                            enabled = canSwitchChats,
                             onClick = { onBranch(message.id) },
                             modifier = Modifier.testTag("chat-branch-${message.id}").semantics {
                                 stateDescription = message.text.take(80)
@@ -229,6 +231,17 @@ fun MessageBubble(
             }
         }
 
+        val sourceId = message.sourceChatId
+        if (message.role == MessageRole.Assistant && !sourceId.isNullOrBlank() && onOpenSource != null) {
+            TextButton(
+                onClick = { onOpenSource(sourceId) },
+                enabled = canSwitchChats && !isStreaming,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("chat-source-${message.id}"),
+            ) {
+                Icon(AppIcons.Chat, contentDescription = null, modifier = Modifier.size(ChatIconSize))
+                Text("Source chat", modifier = Modifier.padding(start = 6.dp), style = AppTheme.typography.labelBase)
+            }
+        }
         val canReadAloud = message.role == MessageRole.Assistant && output.isNotBlank() && !isStreaming &&
             (message.delivery == null || message.delivery == MessageDelivery.Complete) && onReadAloud != null
         val canCopy = message.role == MessageRole.Assistant && output.isNotBlank() && !isStreaming

@@ -15,6 +15,7 @@ import com.debanshu777.caraml.core.data.inference.DiffusionMemoryException
 import com.debanshu777.caraml.core.data.inference.InferenceRepository
 import com.debanshu777.caraml.core.data.inference.ModelLoadResult
 import com.debanshu777.caraml.core.data.inference.PromptContextFullException
+import com.debanshu777.caraml.core.data.inference.isPromptLengthSupported
 import com.debanshu777.caraml.core.media.GeneratedMediaStore
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.platform.AppLogger
@@ -25,6 +26,7 @@ import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.core.recommendation.RiskAcknowledgement
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
+import com.debanshu777.caraml.features.chat.data.history.ChatRecall
 import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
@@ -919,7 +921,7 @@ class ChatViewModel(
     }
 
     internal fun deleteConversation(id: String) {
-        if (canChangeChat()) conversations.delete(id)
+        if (canChangeChat()) conversations.delete(id) { _messages.update { it.withoutSource(id) } }
     }
 
     internal fun branchConversation(messageId: String) {
@@ -927,17 +929,15 @@ class ChatViewModel(
     }
 
     fun sendMessage(text: String) {
-        if (conversations.busy.value) return
-        val content = text.trim()
-        if (content.isEmpty()) return
+        if (conversations.busy.value || text.isBlank()) return
         val core = _internal.value
         if (core !is InternalChatState.ReadyCore || core.isGenerating) return
         if (!_internal.compareAndSet(core, core.copy(isGenerating = true))) return
         conversations.submitted()
 
         when (val mode = _generationMode.value) {
-            GenerationMode.Text -> sendTextMessage(content)
-            GenerationMode.Image, GenerationMode.Video -> sendMediaMessage(content, mode)
+            GenerationMode.Text -> sendTextMessage(text)
+            GenerationMode.Image, GenerationMode.Video -> sendMediaMessage(text.trim(), mode)
         }
     }
 
@@ -962,13 +962,41 @@ class ChatViewModel(
                     return@launch
                 }
                 restoreTextContext = false
-                val result = generateResponse(userMessage.text) { thinking, output, stats ->
-                    updateStreamingState(assistantMessage.id, thinking, output, stats)
+                val recalled = recallPrompt(content)
+                currentCoroutineContext().ensureActive()
+                var source = recalled?.source
+                var numbers = source?.takeIf { it.isNumberLookup(content) }
+                var pendingAnswer = ""
+                suspend fun generate(prompt: String) = generateResponse(prompt) { thinking, output, stats ->
+                    if (numbers == null) {
+                        updateStreamingState(assistantMessage.id, thinking, output, stats)
+                    } else {
+                        // Never flash an unchecked number or expose it to read-aloud during decoding.
+                        pendingAnswer = output
+                        updateStreamingState(assistantMessage.id, "", "", stats)
+                    }
                 }
-                finalizeMessage(assistantMessage.id, result)
+                // A resident runner retains its full input. Rebuild from visible exchanges before
+                // the next turn, even if this one stops or is cancelled during generation.
+                restoreTextContext = recalled != null
+                val result = try {
+                    generate(recalled?.prompt ?: content)
+                } catch (full: PromptContextFullException) {
+                    // Native chat templates have the final say on space. Retry plain text only
+                    // after a prefill rejection, never after a partially generated answer.
+                    if (recalled == null || manageContext.restore(currentMessages) != ContextResetResult.Success) throw full
+                    currentCoroutineContext().ensureActive()
+                    restoreTextContext = false
+                    source = null
+                    numbers = null
+                    generate(content)
+                }
+                val checked = if (pendingAnswer.isNotBlank() && result.stopReason != StopReason.ERROR &&
+                    result.stopReason != StopReason.CANCELLED
+                ) numbers?.checkNumbers(pendingAnswer) else null
+                finalizeMessage(assistantMessage.id, result, source?.id, checked)
                 if (result.stopReason == StopReason.CONTEXT_FULL) {
-                    val m = _messages.value
-                    handleContextReset(m)
+                    if (handleContextReset(_messages.value) == ContextResetResult.Success) restoreTextContext = false
                 }
             } catch (_: CancellationException) {
             } catch (error: PromptContextFullException) {
@@ -986,6 +1014,20 @@ class ChatViewModel(
                 _streamingState.value = StreamingState()
             }
         }
+    }
+
+    private data class RecalledPrompt(val prompt: String, val source: ChatRecall)
+
+    private suspend fun recallPrompt(question: String): RecalledPrompt? {
+        if (conversations.active.value.temporary || !isPromptLengthSupported(question)) return null
+        // There is no shared tokenizer across runners. Budget one token per UTF-8 byte and
+        // leave space for the chat template and the beginning of the response.
+        val available = inferenceRepository.getContextLimit() - inferenceRepository.getContextUsed() - 256
+        if (question.length >= available) return null
+        val source = conversations.recall(question) ?: return null
+        val prompt = source.prompt(question)
+        if (prompt == question || !isPromptLengthSupported(prompt) || prompt.encodeToByteArray().size > available) return null
+        return RecalledPrompt(prompt, source)
     }
 
     private fun sendMediaMessage(content: String, mode: GenerationMode) {
@@ -1057,20 +1099,28 @@ class ChatViewModel(
         return true
     }
 
-    private fun finalizeMessage(assistantMessageId: String, result: GenerationResult) {
+    private fun finalizeMessage(
+        assistantMessageId: String,
+        result: GenerationResult,
+        sourceChatId: String?,
+        checkedAnswer: String?,
+    ) {
         val state = _streamingState.value
         if (state.streamingMessageId != assistantMessageId) return
+        val finalText = checkedAnswer ?: state.streamingText
         val delivery = when (result.stopReason) {
             StopReason.CANCELLED -> MessageDelivery.Stopped
             StopReason.ERROR -> MessageDelivery.Error
             StopReason.MAX_TOKENS -> MessageDelivery.TokenLimit
             StopReason.CONTEXT_FULL -> MessageDelivery.ContextLimit
-            else -> if (state.streamingText.isBlank()) MessageDelivery.NoAnswer else MessageDelivery.Complete
+            else -> if (finalText.isBlank()) MessageDelivery.NoAnswer else MessageDelivery.Complete
         }
-        val finalText = state.streamingText
         val finalThinking = state.streamingThinkingText.takeIf { it.isNotBlank() }
         finishReply(assistantMessageId) {
-            it.copy(text = finalText, thinking = finalThinking, inferenceMetrics = result.metrics, delivery = delivery)
+            it.copy(
+                text = finalText, thinking = finalThinking, inferenceMetrics = result.metrics, delivery = delivery,
+                sourceChatId = sourceChatId.takeIf { finalText.isNotBlank() && delivery != MessageDelivery.Error },
+            )
         }
         _streamingState.value = StreamingState()
     }

@@ -227,6 +227,8 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
+- Chat history and the [knowledge graph](../../docs/demo.md#knowledge-graph) use Navigation 3 destinations with a shared frosted header. Opening the graph preserves the filtered history list. The graph draws a bounded radial overview and loads related chats on demand. The Room 2 → 3 upgrade adds local metadata, relationships and word vectors through [room-graph](../../room-graph/README.md). Version 4 links replies to earlier text chats. Regular text generation can use one short saved fact. Incognito and media generation skip retrieval. See [graph verification](../../docs/development.md#knowledge-graph-checks) for migration and UI tests.
+
 - Shared frosted headers keep controls fixed over scrolling content. Sidebar history restores each conversation in its original mode. The Room 1 → 2 migration retains existing text chats. The Chat switch starts a fresh Incognito session. Settings owns device details and speech setup. Model loading allows one checked fallback for the selected model.
 
 - Switching modes preserves the draft selection. History editing supports Next and Done, failed saves offer a retry, and short-context restores have a bounded fallback. Late model visits and invalidated fit estimates stay out of the UI.

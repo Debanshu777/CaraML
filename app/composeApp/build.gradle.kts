@@ -178,6 +178,7 @@ kotlin {
             implementation(libs.androidx.paging.common)
             implementation(libs.icons.extended)
             implementation(libs.androidx.room.runtime)
+            implementation(project(":room-graph"))
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.navigation3.compose.ui)
             implementation(libs.navigation3.viewmodel)
@@ -229,6 +230,11 @@ tasks.matching { it.name == "jvmTest" }.configureEach {
     dependsOn(desktopArtifactFs)
     (this as Test).apply {
         inputs.files(desktopArtifactFs)
+        providers.gradleProperty("caramlVisualEvidenceDir").orNull?.let { path ->
+            val directory = rootProject.file(path)
+            environment("CARAML_VISUAL_EVIDENCE_DIR", directory.absolutePath)
+            outputs.upToDateWhen { false } // An explicit capture also recreates any missing PNGs.
+        }
         doFirst { systemProperty("caraml.native.lib.dir", desktopArtifactFs.singleFile.parentFile.absolutePath) }
         testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }

@@ -7,6 +7,7 @@ import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.history.CHAT_HISTORY_FILE
 import com.debanshu777.caraml.features.chat.data.history.openChatHistoryDatabase
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.sdk.graph.NodeId
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.collections.immutable.persistentListOf
@@ -63,6 +64,8 @@ class ConversationMediaHistoryTest {
             assertNull(history.error.value)
             assertEquals(GenerationMode.Image, database.history().thread(child.id)?.mode)
             assertEquals("Add mountains", database.history().thread(child.id)?.title)
+            assertTrue(history.connections(child.id).first().linked.isEmpty())
+            assertNull(database.graph().read(NodeId("conversation", parent)))
             store.clear()
             assertContentEquals(byteArrayOf(7), store.read(assertNotNull(visible[1].imagePath)))
         } finally {
@@ -112,6 +115,9 @@ class ConversationMediaHistoryTest {
             history.busy.first { !it }
             assertNull(history.error.value)
             assertNull(first.history().thread(incognitoId))
+            assertNull(first.graph().read(NodeId("conversation", incognitoId)))
+            assertNull(first.graph().read(NodeId("tag", "private")))
+            assertTrue(first.history().search("Private waves").first().isEmpty())
             assertNull(cache.savedPaths(incognitoId, "private-clip", 3))
             assertEquals(1, first.history().messages(imageId).last().mediaCount)
             assertEquals(3, first.history().messages(videoId).last().mediaCount)

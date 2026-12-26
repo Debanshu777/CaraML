@@ -3,8 +3,12 @@ package com.debanshu777.caraml.features.chat.presentation
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
+import com.debanshu777.caraml.features.chat.data.history.ChatConnections
 import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
+import com.debanshu777.caraml.features.chat.data.history.ChatRecall
+import com.debanshu777.caraml.features.chat.data.history.ChatReference
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.data.history.LinkedChat
 import com.debanshu777.caraml.features.chat.data.history.StoredMessage
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import kotlinx.collections.immutable.persistentListOf
@@ -31,6 +35,79 @@ class ConversationHistoryTest {
     )
 
     @Test
+    fun lookupExcludesThisChatAndBypassesPrivateOrMediaSessions() = runTest {
+        val source = ChatRecall("source", "Rover project", "Our rover project codename is Juniper.")
+        val excluded = mutableListOf<String>()
+        val dao = object : ChatHistoryDao by RecordingHistory() {
+            override suspend fun recall(query: String, excludeId: String): ChatRecall? {
+                excluded += excludeId
+                return if (query == "self") source.copy(id = excludeId) else source
+            }
+        }
+        var accesses = 0
+        val history = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { accesses++; dao }) {}
+        val chatId = history.active.value.id
+        assertEquals(source, history.recall("Our rover project"))
+        assertNull(history.recall("self"))
+        history.new(temporary = true)
+        assertNull(history.recall("Our rover project"))
+        history.switchMode(GenerationMode.Image, persistentListOf())
+        assertNull(history.recall("Our rover project"))
+        history.switchMode(GenerationMode.Video, persistentListOf())
+        assertNull(history.recall("Our rover project"))
+        assertEquals(listOf(chatId, chatId), excluded)
+        assertEquals(2, accesses)
+    }
+
+    @Test
+    fun successfulReplySourcesSurviveSaveRetryReopeningAndBranching() = runTest {
+        val dao = RecordingHistory()
+        val answer = turn("Rover").last().copy(sourceChatId = "source")
+        var visible = turn("Rover").set(1, answer).addAll(turn("Edit"))
+        val history = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { dao }) { visible = it }
+        val original = history.active.value.id
+        dao.fail = true
+        history.record(visible)
+        runCurrent()
+        dao.fail = false
+        assertNotNull(history.error.value?.retry).invoke()
+        runCurrent()
+        assertEquals("source", dao.messages(original)[1].sourceChatId)
+        history.new()
+        history.open(original)
+        runCurrent()
+        assertEquals("source", visible[1].sourceChatId)
+        history.branch(visible, visible[2].id)
+        runCurrent()
+        assertEquals("source", visible.last().sourceChatId)
+        history.record(visible.addAll(turn("Changed")))
+        runCurrent()
+        assertEquals("source", dao.messages(history.active.value.id)[1].sourceChatId)
+        history.switchMode(GenerationMode.Image, visible)
+        history.delete("source")
+        runCurrent()
+        history.switchMode(GenerationMode.Text, visible)
+        assertNull(visible[1].sourceChatId)
+    }
+
+    @Test
+    fun graphReferencesAreReadOnlyWhenCollectedAndSkipEmptyIds() = runTest {
+        val expected = listOf(ChatReference("follow-up", "source"))
+        var reads = 0
+        val dao = object : ChatHistoryDao by RecordingHistory() {
+            override fun references(ids: List<String>) = flowOf(expected).also {
+                assertEquals(listOf("follow-up", "source"), ids)
+            }
+        }
+        val history = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { reads++; dao }) {}
+        val graph = history.references(listOf("follow-up", "source"))
+        assertTrue(history.references(emptyList()).first().isEmpty())
+        assertEquals(0, reads)
+        assertEquals(expected, graph.first())
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun sidebarResultsStayIndependentOfLibrarySearch() = runTest {
         val image = ChatThread("image", "Artwork", 2, mode = GenerationMode.Image)
         val text = ChatThread("text", "Notes", 1)
@@ -42,6 +119,26 @@ class ConversationHistoryTest {
         assertEquals(listOf(text), history.threads.first { it.isNotEmpty() })
         assertEquals(listOf(image, text), history.recent.first { it.isNotEmpty() })
         assertEquals("Notes", history.query.value)
+    }
+
+    @Test
+    fun summaryEditsFollowQueuedSavesAndConnectionsUseTheSelectedChat() = runTest {
+        val related = ChatThread("video", "Waves", 3, mode = GenerationMode.Video)
+        val expected = ChatConnections(listOf(LinkedChat("parent", "Lake", "Original chat")), listOf(related))
+        val dao = object : ChatHistoryDao by RecordingHistory() {
+            var selected: String? = null
+            override fun connections(id: String) = flowOf(expected).also { selected = id }
+        }
+        val history = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { dao }) {}
+        val id = history.active.value.id
+        history.record(turn("Lake"))
+        history.setSummary(id, "  A still morning  ")
+        history.new()
+        runCurrent()
+        assertEquals("A still morning", dao.thread(id)?.summary)
+        assertEquals(expected, history.connections(id).first())
+        assertEquals(id, dao.selected)
+        assertNull(history.error.value)
     }
 
     @Test
@@ -240,6 +337,10 @@ internal class RecordingHistory : ChatHistoryDao {
     override suspend fun thread(id: String) = threads[id]
     override suspend fun messages(id: String) = rows[id].orEmpty()
     override fun search(query: String) = flowOf(threads.values.toList())
+    override fun connections(id: String) = flowOf(ChatConnections(emptyList(), emptyList()))
+    override suspend fun setSummary(id: String, summary: String) {
+        threads[id]?.let { threads[id] = it.copy(summary = summary, summaryManual = true) }
+    }
     override suspend fun rename(id: String, title: String) = Unit
     override suspend fun setPinned(id: String, pinned: Boolean) = Unit
     override suspend fun setTags(id: String, tags: String) = Unit

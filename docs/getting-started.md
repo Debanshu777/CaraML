@@ -122,6 +122,8 @@ The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requ
 
 Model file size is not the same as working memory. If loading is refused, start with a smaller model or context; the [troubleshooting guide](troubleshooting.md) explains common failures.
 
+Once you have saved a chat, open the [knowledge graph](demo.md#knowledge-graph) beside **Chats**. Graph indexing uses the bundled Room module and requires no additional model or service.
+
 ## 5. Generate an image
 
 1. In **Models**, open **Filters**, select **Image**, and apply the filter.

@@ -30,6 +30,7 @@ object AppIcons {
     val Favorite: ImageVector = outline("CaraML.Favorite", "M12 21 3.5 12.5a5.5 5.5 0 0 1 8.5-7 5.5 5.5 0 0 1 8.5 7Z")
     val Filters: ImageVector = outline("CaraML.Filters", "M3 6h7m4 0h7M3 18h11m4 0h3", "M10 3v6m4 6v6")
     val Forward: ImageVector = outline("CaraML.Forward", "M3 12h14m-7-7 7 7-7 7", autoMirror = true)
+    val Graph: ImageVector = outline("CaraML.Graph", "M14.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM7.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM21.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z", "M12 7.5V12m-5.2 4.2L12 12l5.2 4.2")
     val Help: ImageVector = outline("CaraML.Help", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "M9 8a3 3 0 0 1 6 1c0 2-3 2-3 4m0 4v.1")
     val Hourglass: ImageVector = outline("CaraML.Hourglass", "M6 3h12m-12 18h12M7 3v4l10 10v4M17 3v4L7 17v4")
     val Image: ImageVector = outline("CaraML.Image", "M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "m3 16 5-5 4 4 3-3 6 6", "M17 7v.1")

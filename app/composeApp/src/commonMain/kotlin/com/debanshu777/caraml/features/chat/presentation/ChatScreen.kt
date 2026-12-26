@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -196,6 +197,7 @@ fun ChatScreen(
         readOnlyMessages = readOnlyMessages,
         onNewChat = viewModel::newConversation,
         onBranch = viewModel::branchConversation,
+        onOpenSource = { viewModel.openConversation(it, GenerationMode.Text) },
     )
 }
 
@@ -267,6 +269,7 @@ fun ChatScreenContent(
     readOnlyMessages: ImmutableList<ChatMessage> = persistentListOf(),
     onNewChat: ((Boolean) -> Unit)? = null,
     onBranch: ((String) -> Unit)? = null,
+    onOpenSource: ((String) -> Unit)? = null,
 ) {
     val motion = LocalAuroraMotionPolicy.current
     val focusModeController = LocalFocusModeController.current
@@ -496,7 +499,7 @@ fun ChatScreenContent(
                         selectionEnd = it.end
                     }
                 },
-                onDictate = dictateAction,
+                onDictate = dictateAction.takeUnless { historyBusy },
                 onCancelDictation = { speechService?.cancelRecording() },
                 dictationLabel = dictationLabel,
                 dictationStatus = dictationStatus,
@@ -511,7 +514,31 @@ fun ChatScreenContent(
             )
         }
     }
-    val historyEnabled = !historyBusy && ready?.isGenerating != true
+    val historyEnabled = !historyBusy && ready?.isGenerating != true &&
+        speechState != SpeechState.Recording && speechState != SpeechState.Transcribing
+    var showDraftNotice by remember(conversationKey) { mutableStateOf(false) }
+    val openSource: ((String) -> Unit)? = if (isText && activeConversation?.temporary != true && onOpenSource != null) {
+        { id ->
+            // Opening another chat in the same mode replaces its editor, including pending dictation.
+            if (draft.isNotEmpty() || pendingTranscript != null) {
+                showDraftNotice = true
+            } else {
+                focusManager.clearFocus()
+                onOpenSource(id)
+            }
+        }
+    } else null
+    if (showDraftNotice) {
+        AlertDialog(
+            onDismissRequest = { showDraftNotice = false },
+            title = { Text("Finish your draft first") },
+            text = {
+                Text(if (pendingTranscript != null) "Insert your dictation and finish your draft before opening the source chat."
+                    else "Send or clear your draft before opening the source chat.")
+            },
+            confirmButton = { TextButton(onClick = { showDraftNotice = false }) { Text("Back to chat") } },
+        )
+    }
     val showPrivacySwitch = activeConversation != null && onNewChat != null
     FrostedPageScaffold(
         kind = AppContentKind.Chat,
@@ -573,8 +600,7 @@ fun ChatScreenContent(
                 if (activeConversation != null && onNewChat != null) key(conversationKey) {
                     IncognitoToggle(
                         incognito = activeConversation.temporary,
-                        enabled = historyEnabled && speechState != SpeechState.Recording &&
-                            speechState != SpeechState.Transcribing,
+                        enabled = historyEnabled,
                         hasMessages = hasConversation || readOnlyMessages.isNotEmpty(),
                         hasDraft = draft.isNotEmpty() || pendingTranscript != null,
                         modifier = if (compact && hasConversation) Modifier.widthIn(max = 132.dp) else Modifier,
@@ -671,7 +697,8 @@ fun ChatScreenContent(
                     messages = messages,
                     listState = listState,
                     onBranch = onBranch.takeIf { ready != null },
-                    branchEnabled = historyEnabled,
+                    onOpenSource = openSource,
+                    canSwitchChats = historyEnabled,
                     streamingState = streamingState,
                     loadMedia = loadMedia,
                     onReadAloud = speakReply,

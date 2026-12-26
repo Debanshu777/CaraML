@@ -7,18 +7,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.debanshu777.caraml.core.navigation.AppScreen
+import com.debanshu777.caraml.core.navigation.openConversationPage
+import com.debanshu777.caraml.core.navigation.popNavigationEntry
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.presentation.ChatUiState
 import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
-import com.debanshu777.caraml.features.chat.presentation.components.ConversationLibrarySheet
+import com.debanshu777.caraml.features.chat.presentation.components.ConversationLibraryScreen
+import com.debanshu777.caraml.features.chat.presentation.components.graph.KnowledgeGraphScreen
 import com.debanshu777.caraml.features.chat.presentation.generationDestinationTitle
 
-/** The drawer and search sheet share one selection path. Only a selected row loads messages. */
+/** The drawer, history and graph share one selection path. Only a selected row loads messages. */
 internal class ConversationNavigation(
     private val chat: ChatViewModel,
     private val drawer: DrawerController,
@@ -26,7 +30,6 @@ internal class ConversationNavigation(
     private val backStack: NavBackStack<NavKey>,
 ) {
     private val history = chat.conversations
-    private var showSearch by mutableStateOf(false)
     private var pending by mutableStateOf<Destination?>(null)
 
     private data class Destination(
@@ -37,12 +40,12 @@ internal class ConversationNavigation(
 
     fun showLibrary() {
         drawer.close()
-        showSearch = true
+        openConversationPage(backStack, AppScreen.ChatHistory)
     }
 
-    private fun dismissLibrary() {
-        showSearch = false
-        history.search("")
+    private fun showGraph(id: String?) {
+        drawer.close()
+        openConversationPage(backStack, AppScreen.KnowledgeGraph(id))
     }
 
     private fun open(thread: ChatThread) = select(Destination(thread.mode, thread.id))
@@ -59,7 +62,7 @@ internal class ConversationNavigation(
     private fun navigate(destination: Destination) {
         pending = null
         if (history.busy.value || (chat.uiState.value as? ChatUiState.Ready)?.isGenerating == true) return
-        dismissLibrary()
+        history.search("")
         if (destination.id == null) {
             chat.setGenerationMode(destination.mode)
             chat.newConversation(destination.temporary)
@@ -86,11 +89,61 @@ internal class ConversationNavigation(
             onOpen = ::open,
             onNewChat = { select(Destination(modes.mode)) },
             onShowAll = ::showLibrary,
+            onGraph = { showGraph(null) },
+        )
+    }
+
+    @Composable
+    fun HistoryPage() {
+        val active by history.active.collectAsStateWithLifecycle()
+        val threads by history.threads.collectAsStateWithLifecycle()
+        val query by history.query.collectAsStateWithLifecycle()
+        val busy by history.busy.collectAsStateWithLifecycle()
+        val state by chat.uiState.collectAsStateWithLifecycle()
+        ConversationLibraryScreen(
+            threads = threads,
+            activeId = active.id,
+            temporary = active.temporary,
+            query = query,
+            onQuery = history::search,
+            onNew = { select(Destination(GenerationMode.Text, temporary = it)) },
+            onOpen = ::open,
+            onRename = history::rename,
+            onTags = history::setTags,
+            onSummary = history::setSummary,
+            onGraph = ::showGraph,
+            onPin = history::setPinned,
+            onDelete = chat::deleteConversation,
+            onBack = { popNavigationEntry(backStack) },
+            canSwitch = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
+        )
+    }
+
+    @Composable
+    fun GraphPage(focusId: String?) {
+        val threads by history.recent.collectAsStateWithLifecycle()
+        val busy by history.busy.collectAsStateWithLifecycle()
+        val state by chat.uiState.collectAsStateWithLifecycle()
+        KnowledgeGraphScreen(
+            threads = threads,
+            initialFocusId = focusId,
+            connections = history::connections,
+            references = history::references,
+            canSwitch = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
+            onOpen = ::open,
+            onBack = { popNavigationEntry(backStack) },
         )
     }
 
     @Composable
     fun Dialogs() {
+        // Keep filtered results available when returning to history from the graph.
+        val inHistory = AppScreen.ChatHistory in backStack
+        val covered = inHistory && backStack.lastOrNull() != AppScreen.ChatHistory
+        LaunchedEffect(inHistory, covered) {
+            if (!inHistory) history.search("")
+            else if (covered) history.threads.collect {}
+        }
         val historyError by history.error.collectAsStateWithLifecycle()
         historyError?.let { failure ->
             AlertDialog(
@@ -105,28 +158,6 @@ internal class ConversationNavigation(
                 dismissButton = {
                     if (failure.retry != null) TextButton(onClick = history::clearError) { Text("Dismiss") }
                 },
-            )
-        }
-        if (showSearch) {
-            val active by history.active.collectAsStateWithLifecycle()
-            val threads by history.threads.collectAsStateWithLifecycle()
-            val query by history.query.collectAsStateWithLifecycle()
-            val busy by history.busy.collectAsStateWithLifecycle()
-            val state by chat.uiState.collectAsStateWithLifecycle()
-            ConversationLibrarySheet(
-                threads = threads,
-                activeId = active.id,
-                temporary = active.temporary,
-                query = query,
-                onQuery = history::search,
-                onNew = { select(Destination(GenerationMode.Text, temporary = it)) },
-                onOpen = ::open,
-                onRename = history::rename,
-                onTags = history::setTags,
-                onPin = history::setPinned,
-                onDelete = chat::deleteConversation,
-                onDismiss = ::dismissLibrary,
-                canSwitch = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
             )
         }
         pending?.let { destination ->

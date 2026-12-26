@@ -4,7 +4,10 @@ import com.debanshu777.caraml.core.media.GeneratedMediaStore
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
+import com.debanshu777.caraml.features.chat.data.history.ChatConnections
 import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
+import com.debanshu777.caraml.features.chat.data.history.ChatRecall
+import com.debanshu777.caraml.features.chat.data.history.ChatReference
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
 import com.debanshu777.caraml.features.chat.data.history.StoredMessage
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
@@ -16,10 +19,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -28,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -41,6 +47,11 @@ data class ActiveConversation(
 )
 
 internal data class HistoryError(val message: String, val retry: (() -> Unit)? = null)
+
+internal fun PersistentList<ChatMessage>.withoutSource(id: String): PersistentList<ChatMessage> {
+    if (none { it.sourceChatId == id }) return this
+    return map { if (it.sourceChatId == id) it.copy(sourceChatId = null) else it }.toPersistentList()
+}
 
 /** Owns saved chats and the paused sessions. The ViewModel owns generation and the visible transcript. */
 internal class ConversationHistory(
@@ -85,6 +96,40 @@ internal class ConversationHistory(
     }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
 
     fun search(value: String) { searchText.value = value }
+
+    /** A lookup is optional. Wait behind prior saves, but never hold up a reply on a slow history store. */
+    suspend fun recall(question: String): ChatRecall? {
+        val chat = current.value
+        if (chat.temporary || chat.mode != GenerationMode.Text || provider == null) return null
+        return try {
+            withTimeoutOrNull(1_000) {
+                writes.withLock {
+                    if (current.value.id != chat.id) return@withLock null
+                    withContext(worker) { provider().recall(question, excludeId = chat.id) }
+                }
+            }?.takeIf { it.id != chat.id && current.value.id == chat.id }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun connections(id: String): Flow<ChatConnections> = flow {
+        emitAll(checkNotNull(provider).invoke().connections(id))
+    }.flowOn(worker).catch {
+        problem.value = HistoryError("Couldn’t load linked chats. Try again.")
+        emit(ChatConnections(emptyList(), emptyList()))
+    }
+
+    fun references(ids: List<String>): Flow<List<ChatReference>> = flow<List<ChatReference>> {
+        if (ids.isEmpty()) emit(emptyList())
+        else emitAll(checkNotNull(provider).invoke().references(ids))
+    }.flowOn(worker).catch {
+        problem.value = HistoryError("Couldn’t load chat references. Try again.")
+        emit(emptyList())
+    }
+
     fun clearError() { problem.value = null }
 
     /** Switching tabs pauses a chat. Replacing a chat in that tab discards its private session. */
@@ -131,6 +176,7 @@ internal class ConversationHistory(
             delivery = delivery?.let { MessageDelivery.valueOf(it) },
             imagePath = if (mode == GenerationMode.Image) paths?.singleOrNull() else null,
             videoFramePaths = paths?.takeIf { mode == GenerationMode.Video },
+            sourceChatId = sourceChatId.takeIf { mode == GenerationMode.Text && role == MessageRole.Assistant.name },
         )
     }
 
@@ -149,7 +195,10 @@ internal class ConversationHistory(
         change(switch = true) {
             val prefix = withContext(worker) {
                 messages.take(index).map { message ->
-                    val copy = ChatMessage(role = message.role, text = message.text, delivery = message.delivery)
+                    val copy = ChatMessage(
+                        role = message.role, text = message.text, delivery = message.delivery,
+                        sourceChatId = message.sourceFor(source),
+                    )
                     val paths = message.mediaPaths(source.mode) ?: return@map copy
                     val files = checkNotNull(mediaStore).branchPaths(copy.id, paths)
                     if (source.mode == GenerationMode.Image) copy.copy(imagePath = files.single())
@@ -164,6 +213,10 @@ internal class ConversationHistory(
         GenerationMode.Text -> null
         GenerationMode.Image -> imagePath?.let { listOf(it) }
         GenerationMode.Video -> videoFramePaths
+    }
+
+    private fun ChatMessage.sourceFor(chat: ActiveConversation) = sourceChatId.takeIf {
+        !chat.temporary && chat.mode == GenerationMode.Text && role == MessageRole.Assistant
     }
 
     private fun activate(next: Session) {
@@ -205,12 +258,13 @@ internal class ConversationHistory(
                     StoredMessage(
                         conversation.id, index, message.id, message.role.name, message.text,
                         message.delivery?.name, mediaCount = sources?.size,
+                        sourceChatId = message.sourceFor(conversation),
                     )
                 }
                 val prompt = if (conversation.parentId != null) messages[messages.size - 2] else messages.first()
                 val thread = ChatThread(
                     id = conversation.id,
-                    title = prompt.text.lineSequence().first().take(80),
+                    title = prompt.text.trimStart().lineSequence().first().take(80).trimEnd(),
                     updatedAt = time,
                     parentId = conversation.parentId,
                     branchMessageId = conversation.branchMessageId,
@@ -230,12 +284,14 @@ internal class ConversationHistory(
 
     fun setPinned(id: String, pinned: Boolean) = edit { setPinned(id, pinned) }
 
+    fun setSummary(id: String, summary: String) = edit { setSummary(id, summary.trim()) }
+
     fun setTags(id: String, tags: String) = edit {
         val clean = tags.split(',').map(String::trim).filter(String::isNotEmpty).distinctBy(String::lowercase)
         setTags(id, clean.joinToString(", "))
     }
 
-    fun delete(id: String) = change(switch = true) {
+    fun delete(id: String, onDeleted: () -> Unit = {}) = change(switch = true) {
         val mode = withContext(worker) {
             val dao = checkNotNull(provider).invoke()
             val mode = dao.thread(id)?.mode
@@ -243,7 +299,9 @@ internal class ConversationHistory(
             mode
         }
         paused.entries.removeAll { it.value.conversation.id == id }
+        paused[GenerationMode.Text]?.let { it.pausedMessages = it.pausedMessages.withoutSource(id) }
         if (current.value.id == id) new()
+        onDeleted()
         if (mode == GenerationMode.Image || mode == GenerationMode.Video) mediaStore?.deleteHistory(id)
     }
 

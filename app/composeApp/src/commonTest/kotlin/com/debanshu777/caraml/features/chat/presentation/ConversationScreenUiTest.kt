@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -53,6 +54,48 @@ import kotlin.test.assertTrue
 
 class ConversationScreenUiTest {
     private val prompt = ChatMessage("prompt", MessageRole.User, "A moonlit lake")
+
+    @Test
+    fun sourceChatOpensOnlyTheCitedReplyAndProtectsTheDraft() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val messages = persistentListOf(
+            prompt,
+            ChatMessage("uncited", MessageRole.Assistant, "What time of day?"),
+            ChatMessage("follow-up", MessageRole.User, "What did we choose last time?"),
+            ChatMessage("cited", MessageRole.Assistant, "Dusk.", sourceChatId = "earlier"),
+        )
+        var generating by mutableStateOf(true)
+        var busy by mutableStateOf(false)
+        var active by mutableStateOf(ActiveConversation("current"))
+        setContent {
+            Screen {
+                ChatScreenContent(
+                    uiState = ChatUiState.Ready(messages = messages, isGenerating = generating),
+                    activeConversation = active,
+                    historyBusy = busy,
+                    onOpenSource = { opened += it },
+                    onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                )
+            }
+        }
+        onAllNodesWithText("Source chat").assertCountEquals(1)
+        val source = onNodeWithText("Source chat")
+        source.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertIsNotEnabled()
+        runOnIdle { generating = false; busy = true }
+        source.assertIsNotEnabled()
+        runOnIdle { busy = false }
+        onNode(hasSetTextAction()).performTextInput("My unsent question")
+        source.performClick()
+        onNodeWithText("Back to chat").performClick()
+        onNode(hasSetTextAction()).assertTextContains("My unsent question").performTextReplacement("")
+        runOnIdle { assertTrue(opened.isEmpty()) }
+        source.assertIsEnabled().performClick()
+        runOnIdle {
+            assertEquals(listOf("earlier"), opened)
+            active = ActiveConversation("private", temporary = true)
+        }
+        source.assertDoesNotExist()
+    }
 
     @Test
     fun incognitoIsOptInAndLeavingItNeverCopiesPrivateText() = runComposeUiTest {

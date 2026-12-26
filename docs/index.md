@@ -47,7 +47,7 @@ Inference runs locally after model download. Browsing and downloading require a 
 
 [Device guidance](models.md#device-guidance-and-privacy) explains why a language model may fit and where an estimate lacks compatibility evidence. **Settings → Privacy & inference** lets you reset recent model views and performance measurements separately.
 
-[Saved and temporary chats](demo.md#saved-and-temporary-chats) include local text, image and video conversations. Expand **Chats** in the sidebar or use **Search chats** to find a title, message or tag. New chats save locally by default. Turn on **Incognito** in the Chat app bar for a temporary text chat. If saving fails in a regular chat, keep it open and choose **Retry save**.
+[Saved and temporary chats](demo.md#saved-and-temporary-chats) include local text, image and video conversations. Expand **Chats** in the sidebar or use **Search chats** to open the **Chat history** page and find a title, message, tag or summary. Open the [knowledge graph](demo.md#knowledge-graph) from history or beside **Chats** to explore related conversations. Back takes you to the previous page. When a reply uses an earlier saved fact, **Source chat** opens the original. New chats save locally by default. Turn on **Incognito** in the Chat app bar for a temporary text chat. If saving fails in a regular chat, keep it open and choose **Retry save**.
 
 - Chat, Images and Videos each keep their own draft and conversation while the app is running.
 

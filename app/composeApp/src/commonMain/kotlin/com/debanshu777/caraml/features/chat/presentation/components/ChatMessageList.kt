@@ -70,7 +70,8 @@ fun ChatMessageList(
     readAloudPaused: Boolean = false,
     readAloudPreparing: Boolean = false,
     onBranch: ((String) -> Unit)? = null,
-    branchEnabled: Boolean = true,
+    canSwitchChats: Boolean = true,
+    onOpenSource: ((String) -> Unit)? = null,
 ) {
     val streamingMessageId by remember(streamingState) { derivedStateOf { streamingState().streamingMessageId } }
     // Turns append to the transcript. Older rows are already settled, even if
@@ -123,7 +124,8 @@ fun ChatMessageList(
                         readAloudPaused = readAloudPaused,
                         readAloudPreparing = readAloudPreparing,
                         onBranch = onBranch,
-                        branchEnabled = branchEnabled,
+                        canSwitchChats = canSwitchChats,
+                        onOpenSource = onOpenSource,
                     )
                 }
                 if (shouldAnimateEntry) {
@@ -172,7 +174,8 @@ private fun ChatMessageListItem(
     readAloudPaused: Boolean,
     readAloudPreparing: Boolean,
     onBranch: ((String) -> Unit)?,
-    branchEnabled: Boolean,
+    canSwitchChats: Boolean,
+    onOpenSource: ((String) -> Unit)?,
 ) {
     if (stream?.isCompacting == true) return
     // One composition identity from sampling through saved output, so the final
@@ -198,6 +201,7 @@ private fun ChatMessageListItem(
         readAloudPaused = readAloudPaused && activeReadAloudMessageId == message.id,
         readAloudPreparing = readAloudPreparing && activeReadAloudMessageId == message.id,
         onBranch = onBranch,
-        branchEnabled = branchEnabled,
+        canSwitchChats = canSwitchChats,
+        onOpenSource = onOpenSource,
     )
 }

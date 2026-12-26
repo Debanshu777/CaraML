@@ -2,11 +2,19 @@
 
 package com.debanshu777.caraml.features.chat.presentation.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,9 +24,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
@@ -27,7 +38,43 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ConversationLibraryUiTest {
+class ConversationLibraryScreenTest {
+    @Test
+    fun compactHistoryKeepsSearchAndBackVisibleAndRestoresTheSelectedRowAfterGraph() = runComposeUiTest {
+        val rows = List(32) { ChatThread("chat-$it", "Conversation $it", it.toLong(), summary = "Notes from session $it") }
+        var graph by mutableStateOf(false)
+        var closed = false
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) {
+                CaraMLTheme(ThemePreferences(reduceMotion = true)) {
+                    val pages = rememberSaveableStateHolder()
+                    Box(Modifier.requiredSize(320.dp, 640.dp)) {
+                        if (graph) {
+                            TextButton(onClick = { graph = false }) { Text("Return to history") }
+                        } else pages.SaveableStateProvider("history") {
+                            ConversationLibraryScreen(
+                                threads = rows, activeId = null, temporary = false, query = "", onQuery = {},
+                                onNew = {}, onOpen = {}, onRename = { _, _ -> }, onTags = { _, _ -> },
+                                onPin = { _, _ -> }, onDelete = {}, onBack = { closed = true },
+                                onGraph = { graph = true },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithText("Chat history").assertIsDisplayed()
+        onNodeWithText("Knowledge graph").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("chat-history-list").performScrollToKey("chat-16")
+        onNodeWithTag("chat-history-search").assertIsDisplayed()
+        onNodeWithContentDescription("Manage Conversation 16").performClick()
+        onNodeWithText("View connections").performClick()
+        onNodeWithText("Return to history").performClick()
+        onNodeWithText("Notes from session 16").assertIsDisplayed()
+        onNodeWithContentDescription("Back").assertIsDisplayed().performClick()
+        runOnIdle { assertTrue(closed) }
+    }
+
     @Test
     fun savedAndTemporaryActionsAreDistinctAndSearchCanBeCleared() = runComposeUiTest {
         val actions = mutableListOf<String>()
@@ -44,6 +91,20 @@ class ConversationLibraryUiTest {
     }
 
     @Test
+    fun graphCanOpenOnTheWholeLibraryOrOneEditedChat() = runComposeUiTest {
+        val actions = mutableListOf<String>()
+        setContent { Library(actions) }
+        onNodeWithContentDescription("Knowledge graph").performClick()
+        onNodeWithContentDescription("Manage Kitchen garden").performClick()
+        onNodeWithText("Edit chat").performClick()
+        onNodeWithTag("chat-history-summary").performTextReplacement("  Spring herbs ")
+        onNodeWithText("Save").performClick()
+        onNodeWithContentDescription("Manage Kitchen garden").performClick()
+        onNodeWithText("View connections").performClick()
+        runOnIdle { assertEquals(listOf("graph:null", "summary:one:Spring herbs", "graph:one"), actions) }
+    }
+
+    @Test
     fun pinAndTagEditsTargetTheChosenChatAndLeaveItsPromptTitleAlone() = runComposeUiTest {
         val actions = mutableListOf<String>()
         setContent { Library(actions) }
@@ -51,7 +112,7 @@ class ConversationLibraryUiTest {
         onNodeWithContentDescription("Manage Kitchen garden").performClick()
         onNodeWithText("Pin").performClick()
         onNodeWithContentDescription("Manage Kitchen garden").performClick()
-        onNodeWithText("Edit title and tags").performClick()
+        onNodeWithText("Edit chat").performClick()
         onNodeWithTag("chat-history-tags").performTextReplacement("herbs, mint")
         onNodeWithText("Save").performClick()
         runOnIdle { assertEquals(listOf("pin:one:true", "tags:one:herbs, mint"), actions) }
@@ -63,7 +124,7 @@ class ConversationLibraryUiTest {
         setContent { Library(actions) }
         onNodeWithTag("chat-history-list").performScrollToKey("one")
         onNodeWithContentDescription("Manage Kitchen garden").performClick()
-        onNodeWithText("Edit title and tags").performClick()
+        onNodeWithText("Edit chat").performClick()
         onNodeWithTag("chat-history-title").performClick().performTextReplacement(" Mint ")
         onNodeWithTag("chat-history-title").performImeAction()
         onNodeWithTag("chat-history-tags").assertIsFocused().performTextReplacement(" herbs ")
@@ -77,7 +138,7 @@ class ConversationLibraryUiTest {
         val actions = mutableListOf<String>()
         setContent { Library(actions) }
         onNodeWithContentDescription("Manage Kitchen garden").performClick()
-        onNodeWithText("Edit title and tags").performClick()
+        onNodeWithText("Edit chat").performClick()
         onNodeWithTag("chat-history-title").performTextReplacement("  ")
         onNodeWithText("Save").assertIsNotEnabled()
         onNodeWithTag("chat-history-title").performTextReplacement("  Balcony herbs  ")
@@ -109,10 +170,10 @@ class ConversationLibraryUiTest {
         )
         setContent {
             CaraMLTheme(ThemePreferences(reduceMotion = true)) {
-                ConversationLibrarySheet(
+                ConversationLibraryScreen(
                     threads = rows, activeId = null, temporary = false, query = "coast", onQuery = {},
                     onNew = {}, onOpen = { opened += it }, onRename = { _, _ -> }, onTags = { _, _ -> },
-                    onPin = { _, _ -> }, onDelete = {}, onDismiss = {},
+                    onPin = { _, _ -> }, onDelete = {}, onBack = {},
                 )
             }
         }
@@ -128,7 +189,7 @@ class ConversationLibraryUiTest {
         val thread = remember { ChatThread("one", "Kitchen garden", 1, tags = "plants") }
         var query by remember { mutableStateOf("") }
         CaraMLTheme(ThemePreferences(reduceMotion = true)) {
-            ConversationLibrarySheet(
+            ConversationLibraryScreen(
                 threads = if (query.isEmpty()) listOf(thread) else emptyList(),
                 activeId = thread.id,
                 temporary = temporary,
@@ -138,9 +199,11 @@ class ConversationLibraryUiTest {
                 onOpen = { actions += "open:${it.id}" },
                 onRename = { id, title -> actions += "rename:$id:$title" },
                 onTags = { id, tags -> actions += "tags:$id:$tags" },
+                onSummary = { id, summary -> actions += "summary:$id:$summary" },
+                onGraph = { actions += "graph:$it" },
                 onPin = { id, pinned -> actions += "pin:$id:$pinned" },
                 onDelete = { actions += "delete:$it" },
-                onDismiss = { actions += "dismiss" },
+                onBack = { actions += "back" },
             )
         }
     }

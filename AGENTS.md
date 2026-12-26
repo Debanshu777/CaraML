@@ -11,6 +11,7 @@ Shared guidance for AI coding agents working in this repository.
 ```bash
 # Android
 ./gradlew :app:androidApp:assembleDebug
+# Opt-in Android graph examples and cleanup use the debug-only GraphExamples instrumentation in docs/development.md.
 # Android onboarding setup and physical-device verification
 ./gradlew :app:androidApp:assembleBenchmark
 python3 benchmarks/run.py android onboarding --serial SERIAL
@@ -51,6 +52,7 @@ python3 benchmarks/run.py android inference --help
 - **`:model-discovery`** - Provider-neutral discovery and Hugging Face API; legacy platform downloads live in `:app:composeApp`
 - **`:plugin-llama`**, **`:plugin-onnx`**, **`:plugin-diffusion`** - Engine adapters and their platform bridges
 - **`:plugin-speech`** - Android sherpa-onnx adapters for Whisper dictation and Kitten read-aloud. The iOS C bridge lives in `:app:composeApp`. Shared speech code limits each inference call and verifies model installations.
+- **`:room-graph`** - Reusable Room nodes, edges and optional vectors under `sdk.graph`. The app owns the chat schema, migrations, metadata and graph UI.
 - **`:core-api`**, **`:core`**, **`:storage`**, **`:native-runtime`** - SDK contracts, lifecycle, storage and native ownership
 - **`:nativeEngine`** - CMake build orchestration for native C/C++ libs; produces static libs for iOS + shared libs for JVM
 
@@ -83,7 +85,7 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 
 ### Core Infrastructure (composeApp)
 - **DI**: Koin (`core/di/AppModule.kt` + platform-specific `AppModule.{platform}.kt`)
-- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`)
+- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`). Chat history and the knowledge graph use full-page destinations. Keep selection and Incognito confirmation shared with the drawer.
 - **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Chat, Images and Videos share a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs with non-destructive migrations. Saved media in `chat-media` belongs to its conversation and must survive temporary cache cleanup.
 - **Preferences**: DataStore (`core/settings/`)
 - **Inference**: `InferenceRepository` interface with `LlamaInferenceRepository`, `OnnxInferenceRepository`, and `DiffusionInferenceRepository` implementations (`core/data/inference/`)

@@ -241,7 +241,7 @@ class GeneratedMediaStore(
 
     // Only accepted, non-temporary turns reach this point. Copy directly between files so
     // branching and saving a video never require decoding or buffering all of its frames.
-    internal suspend fun retain(
+    suspend fun retain(
         threadId: String,
         media: Map<String, List<String>>,
         commit: suspend () -> Unit,
@@ -299,7 +299,7 @@ class GeneratedMediaStore(
             }
         }
 
-    internal suspend fun deleteHistory(threadId: String) = withContext(Dispatchers.Default) {
+    suspend fun deleteHistory(threadId: String) = withContext(Dispatchers.Default) {
         if (!SAFE_FILE_STEM.matches(threadId)) return@withContext
         GeneratedMediaProcessCoordinator.gate.withLock {
             val directory = historyDirectory / threadId

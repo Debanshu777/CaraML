@@ -52,6 +52,7 @@ internal fun SidebarHistory(
     onNewChat: () -> Unit,
     onShowAll: () -> Unit,
     modifier: Modifier = Modifier,
+    onGraph: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(true) }
     Column(modifier = modifier.fillMaxWidth()) {
@@ -82,6 +83,7 @@ internal fun SidebarHistory(
                 )
                 Text("Chats", style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurfaceVariant)
             }
+            if (onGraph != null) SidebarIconAction("Knowledge graph", AppIcons.Graph, onGraph)
             SidebarIconAction("New chat", AppIcons.Create, onNewChat, enabled = enabled)
         }
         if (!expanded) return@Column

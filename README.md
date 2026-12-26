@@ -25,7 +25,7 @@
 
 ## What you can do offline
 
-Expand **Chats** in the sidebar to reopen a text, image or video conversation. Use **Search chats** to [find, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats). Chat text is stored locally as plain text by default. Turn on **Incognito** in the Chat app bar for a temporary text conversation.
+Expand **Chats** in the sidebar to reopen a text, image or video conversation. Use the **Knowledge graph** icon beside **Chats** to [explore related conversations](docs/demo.md#knowledge-graph). Use **Search chats** to open **Chat history** and [find, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats). Chat text is stored locally as plain text by default. Turn on **Incognito** in the Chat app bar for a temporary text conversation.
 
 Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
 
@@ -168,6 +168,8 @@ Source-available under [**PolyForm Noncommercial 1.0.0**](LICENSE). Noncommercia
 Dependencies and model weights keep their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Recent Changes
+
+- Chat history and the [knowledge graph](docs/demo.md#knowledge-graph) open as full pages. Back from the graph restores your search and place in history. A relevant follow-up in a saved text chat can use a fact from an earlier chat. Select **Source chat** to check the original. Incognito skips this lookup. The [Room graph module](room-graph/README.md) can also be used separately.
 
 - The sidebar brings text, image and video history together. Existing chats keep their IDs, tags and pins. Find device and speech controls in Settings. Chat shares the frosted Models header, offers an Incognito switch and can try safer settings automatically.
 
