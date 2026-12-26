@@ -199,6 +199,8 @@ Run: `./gradlew :app:composeApp:jvmTest`
 
 ## Device-Aware Recommendation Rollout
 
+The Models suggestion is advisory. A temporary priority changes language browsing only. It keeps the saved risk tolerance and leaves detail checks, downloads, load admission and the rollout mode intact. Refreshing Device recomputes the assessed and provisional variants from cached descriptors. Settings can clear recent visits and their recovery copy, or reset stored performance observations. Neither action deletes models or the separate text history database.
+
 The release build remains in `LEGACY` mode. V2 assessment is available for shadow verification, but it is not yet the sole displayed category source because the required measured Android/iOS/Desktop device matrix and pinned benchmark-runner result have not been recorded. Do not remove the legacy calculator or rollout bridge until those gates are reviewed.
 
 Profiles change plan selection without changing objective compatibility evidence. Risk tolerance reserves 25% (`CONSERVATIVE`), 15% (`BALANCED`, the default), or 5% (`EXPERIMENTAL`) of reliable memory. Optimization priority favors speed/efficiency, a balanced mix, or quality/context. Categories mean: `RECOMMENDED` has comfortable supported headroom; `USABLE` is expected to fit with less margin or a compromise; `RISKY` needs explicit acknowledgement; `NOT_SUITABLE` has no acceptable resource plan; `INCOMPATIBLE` is a hard engine/format mismatch; and `NEEDS_INFORMATION` means bounded trustworthy evidence is missing.
@@ -225,7 +227,7 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
-- `ConversationHistory` queues terminal text turns in a dedicated Room database. The chat library observes metadata only while open. Temporary chats bypass the store.
+- Model suggestions reuse the active recommendation session. Device refresh updates assessed and provisional fit, while Settings handles model history and calibration resets independently.
 
 - Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
 - Search, Downloads and Settings inset the scrollable content when the keyboard opens. Drawer motion reads progress in the layer and restores focus for keyboard navigation on the same destination. Catalog rows use standard Compose prefetch and reuse the app window width. See the [interaction checks](../../docs/development.md#screen-review).

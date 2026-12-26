@@ -120,6 +120,7 @@ class ModelRecommendationServiceTest {
 
     @Test
     fun provisionalBrowseFitOrdersLikelyBeforeTooLargeWithoutClaimingCompatibility() = runTest {
+        var available = true
         val service = ModelRecommendationService(
             metadataSource = ModelMetadataSource { repositoryId, _ -> readyVariant(repositoryId) },
             snapshotSource = FakeSnapshotSource(snapshot(1_000L)),
@@ -128,7 +129,7 @@ class ModelRecommendationServiceTest {
                 browseEstimate = { descriptor ->
                     BrowseFitEstimate(
                         compatibility = Compatibility.Unknown(listOf(AssessmentReason.GGUF_VERSION_UNKNOWN)),
-                        memoryFit = if (descriptor.repositoryId == "org/likely") BrowseResourceFit.LIKELY_FIT
+                        memoryFit = if (available && descriptor.repositoryId == "org/likely") BrowseResourceFit.LIKELY_FIT
                             else BrowseResourceFit.TOO_LARGE,
                         storageFit = BrowseResourceFit.LIKELY_FIT,
                         memory = null,
@@ -151,6 +152,10 @@ class ModelRecommendationServiceTest {
 
         assertEquals(listOf("org/likely", "org/too-large"), session.state.value.map { it.repositoryId })
         assertTrue(session.state.value.all { it.descriptorState == DescriptorState.NEEDS_INFORMATION })
+
+        available = false
+        service.rerank(session, RecommendationProfile(), refreshResources = true)
+        assertTrue(session.state.value.all { it.browseFit?.memoryFit == BrowseResourceFit.TOO_LARGE })
     }
 
     @Test
@@ -535,6 +540,12 @@ class ModelRecommendationServiceTest {
         assertEquals(assessmentsAfterInitial, evaluator.assessmentCount)
         assertEquals(3, evaluator.rebuildCount)
         assertEquals(1, snapshots.refreshCount)
+
+        service.rerank(session, RecommendationProfile(), refreshResources = true)
+        assertEquals(6, evaluator.rebuildCount)
+        assertEquals(2, snapshots.refreshCount)
+        assertEquals(metadataAfterInitial, metadata.requestCount)
+        assertEquals(assessmentsAfterInitial, evaluator.assessmentCount)
     }
 
     @Test

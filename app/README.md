@@ -63,7 +63,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
-- Shared Chat now offers searchable local history, temporary conversations and editable branches on Android, iOS and desktop.
+- Models explains device fit and offers browsing priorities. Device refreshes memory estimates, and Settings can clear model views or local performance measurements separately.
 
 - Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
 - Closing the menu by touch leaves the search keyboard dismissed. Keyboard navigation restores focus on the same destination.

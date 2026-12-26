@@ -24,9 +24,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal enum class PrivacyAction { RecentViews, Performance }
+internal enum class PrivacyStatus { Working, Complete, Failed }
+internal data class PrivacyChange(val action: PrivacyAction, val status: PrivacyStatus)
+
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val quickCalibrationRunner: QuickCalibrationRunner? = null,
+    private val resetCalibration: (suspend () -> Boolean)? = null,
 ) : ViewModel() {
 
     private val queuedProfile = MutableStateFlow<RecommendationProfile?>(null)
@@ -40,6 +45,9 @@ class SettingsViewModel(
     private val _quickCalibration = MutableStateFlow(QuickCalibrationUiState())
     val quickCalibration: StateFlow<QuickCalibrationUiState> = _quickCalibration.asStateFlow()
     private var calibrationJob: Job? = null
+    private val _privacyChange = MutableStateFlow<PrivacyChange?>(null)
+    internal val privacyChange = _privacyChange.asStateFlow()
+    internal val canResetCalibration get() = resetCalibration != null
 
     val settings = repository.getSettings()
         .onEach { persisted ->
@@ -147,9 +155,32 @@ class SettingsViewModel(
         }
     }
 
+    internal fun confirmPrivacyAction(action: PrivacyAction) {
+        if (_privacyChange.value?.status == PrivacyStatus.Working) return
+        if (action == PrivacyAction.Performance && _quickCalibration.value.running) return
+        _privacyChange.value = PrivacyChange(action, PrivacyStatus.Working)
+        viewModelScope.launch {
+            val saved = try {
+                when (action) {
+                    PrivacyAction.RecentViews -> repository.clearRecentlyViewedModels()
+                    PrivacyAction.Performance -> resetCalibration?.invoke() == true
+                }
+            } catch (cancelled: CancellationException) {
+                _privacyChange.value = null
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (saved && action == PrivacyAction.Performance) _quickCalibration.value = QuickCalibrationUiState()
+            _privacyChange.value = PrivacyChange(action, if (saved) PrivacyStatus.Complete else PrivacyStatus.Failed)
+        }
+    }
+
     fun runQuickCalibration(allowUnknownPower: Boolean = false) {
         val calibration = quickCalibrationRunner ?: return
-        if (_quickCalibration.value.running) return
+        if (_quickCalibration.value.running ||
+            _privacyChange.value == PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Working)
+        ) return
         _quickCalibration.value = QuickCalibrationUiState(running = true)
         calibrationJob = viewModelScope.launch {
             try {

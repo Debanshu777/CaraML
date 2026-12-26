@@ -14,4 +14,5 @@ interface SettingsRepository {
     suspend fun completeRecommendationCalibrationOffer() = Unit
     fun getRecentlyViewedModels(): Flow<List<RecentlyViewedModel>> = emptyFlow()
     suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel) = Unit
+    suspend fun clearRecentlyViewedModels(): Boolean = false
 }

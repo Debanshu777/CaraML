@@ -38,6 +38,9 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.debanshu777.caraml.core.drawer.LocalDrawerController
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
 import com.debanshu777.caraml.core.platform.BackendStatus
+import com.debanshu777.caraml.core.platform.PowerPolicyState
+import com.debanshu777.caraml.core.platform.ResourceSnapshot
+import com.debanshu777.caraml.core.platform.ThermalState
 import com.debanshu777.caraml.core.recommendation.RecommendationProfile
 import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
 import com.debanshu777.caraml.core.theme.AppTheme
@@ -50,6 +53,18 @@ import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.layout.LocalContentEndInset
 import com.debanshu777.caraml.features.modelhub.presentation.search.StorageInfoUiState
 import com.debanshu777.caraml.features.settings.presentation.label
+
+internal fun deviceGuidance(resources: ResourceSnapshot?): String = when {
+    resources?.thermalState == ThermalState.CRITICAL || resources?.thermalState == ThermalState.SERIOUS ->
+        "Your device is hot. Pause generation and let it cool before you try again."
+    resources?.lowMemory == true || resources?.additionalAllocatableHostBytes == 0L ->
+        "Memory is low. Close other apps, then refresh to check model fit again. A smaller model may help."
+    resources?.powerPolicyState == PowerPolicyState.POWER_SAVER ->
+        "Power saving is on. Responses may take longer. Try a smaller model for shorter waits."
+    resources?.additionalAllocatableHostBytes == null ->
+        "Available memory is unknown. Start with a smaller model and check the estimate before downloading."
+    else -> "Storage holds your files. Memory runs the model and its conversation. Refresh to check loaded models again."
+}
 
 /** Platform readings remain optional: an unavailable measurement is never presented as zero. */
 @Composable
@@ -140,7 +155,7 @@ internal fun ModelHubDeviceInfo(
                         backends.takeIf(String::isNotEmpty),
                     ).joinToString(" · ").ifEmpty { "Unavailable" }, style = AppTheme.typography.preferenceTitle)
                 }
-                Text("Storage holds your files. Memory runs a model. If a model is a tight fit, close other apps and refresh.",
+                Text(deviceGuidance(resources),
                     style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
             }
             if (profile != null && onOpenProfile != null) {

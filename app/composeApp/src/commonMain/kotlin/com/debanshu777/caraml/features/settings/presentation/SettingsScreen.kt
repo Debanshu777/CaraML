@@ -86,6 +86,8 @@ fun SettingsScreen(
     val profileSaving by viewModel.isRecommendationProfileSaving.collectAsStateWithLifecycle()
     val profileError by viewModel.recommendationProfileError.collectAsStateWithLifecycle()
     val quickCalibration by viewModel.quickCalibration.collectAsStateWithLifecycle()
+    val privacyChange by viewModel.privacyChange.collectAsStateWithLifecycle()
+    val resetting = privacyChange == PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Working)
     var calibrationDialogVisible by remember { mutableStateOf(false) }
     val profileUiState = profileUiState(
         settings = settings,
@@ -190,6 +192,7 @@ fun SettingsScreen(
                         }
                         CalibrationSetting(
                             onRunCalibration = { calibrationDialogVisible = true },
+                            enabled = !resetting,
                             modifier = Modifier.padding(vertical = spacing.spacing16),
                         )
                         SettingsRowDivider(tag = "settings-divider-recommendations")
@@ -223,6 +226,12 @@ fun SettingsScreen(
                         onToggle = viewModel::updateUseGpu,
                     )
                 }
+                PrivacySettingsSection(
+                    change = privacyChange,
+                    canResetCalibration = viewModel.canResetCalibration && !quickCalibration.running,
+                    onConfirm = viewModel::confirmPrivacyAction,
+                    modifier = Modifier.anchor(SettingsSection.Privacy),
+                )
             }
         }
     }
@@ -241,7 +250,7 @@ fun SettingsScreen(
     }
 }
 
-private enum class SettingsSection { General, Recommendations, Generation, Runtime }
+private enum class SettingsSection { General, Recommendations, Generation, Runtime, Privacy }
 
 @Composable
 private fun SettingsSections(showRecommendations: Boolean, onChoose: (SettingsSection) -> Unit) {
@@ -259,7 +268,7 @@ private fun SettingsSections(showRecommendations: Boolean, onChoose: (SettingsSe
             SettingsSection.entries.forEach { section ->
                 if (section != SettingsSection.Recommendations || showRecommendations) {
                     DropdownMenuItem(
-                        text = { Text(section.name) },
+                        text = { Text(if (section == SettingsSection.Privacy) "Privacy & inference" else section.name) },
                         modifier = Modifier.testTag("settings-jump-${section.name}"),
                         onClick = { expanded = false; onChoose(section) },
                     )
@@ -310,6 +319,7 @@ internal fun SettingsRowDivider(
 @Composable
 private fun CalibrationSetting(
     onRunCalibration: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val spacing = AppTheme.spacing
@@ -335,6 +345,7 @@ private fun CalibrationSetting(
             )
             BrandButton(
                 onClick = onRunCalibration,
+                enabled = enabled,
                 modifier = Modifier.heightIn(min = AppTheme.spacing.spacing48),
             ) {
                 Text("Run calibration")

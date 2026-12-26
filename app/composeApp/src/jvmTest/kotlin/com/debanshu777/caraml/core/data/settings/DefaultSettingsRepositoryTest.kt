@@ -11,6 +11,9 @@ import com.debanshu777.caraml.core.recommendation.RecommendationProfile
 import com.debanshu777.caraml.core.recommendation.RiskTolerance
 import com.debanshu777.caraml.core.settings.AppSettings
 import com.debanshu777.caraml.core.settings.KvQuantPreset
+import com.debanshu777.caraml.features.settings.presentation.PrivacyAction
+import com.debanshu777.caraml.features.settings.presentation.PrivacyChange
+import com.debanshu777.caraml.features.settings.presentation.PrivacyStatus
 import com.debanshu777.caraml.features.settings.presentation.SettingsViewModel
 import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +32,7 @@ import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DefaultSettingsRepositoryTest {
@@ -85,6 +89,65 @@ class DefaultSettingsRepositoryTest {
             assertEquals(listOf("org/new", "org/old"), fixture.repository.getRecentlyViewedModels().first().map { it.modelId })
         } finally {
             releaseMigration.complete(Unit)
+        }
+    }
+
+    @Test
+    fun clearingBothKeysInOneEditWinsAgainstAnInFlightLegacyMigration() = runTest {
+        val fixture = fixture()
+        val key = stringPreferencesKey("modelhub_recently_viewed_models")
+        val recovery = stringPreferencesKey("modelhub_recently_viewed_models_recovery")
+        fixture.store.edit {
+            it[key] = """[{"mode":"DiffusionImage","detail":{"id":"org/old"}}]"""
+            it[recovery] = "old recovery data"
+            it[stringPreferencesKey("system_prompt")] = "Keep this"
+        }
+        fixture.store.updateCount = 0
+        val intercept = object : DataStore<Preferences> {
+            override val data = fixture.store.data
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                // The reader has decoded the original snapshot but hasn't persisted its migration yet.
+                assertTrue(fixture.repository.clearRecentlyViewedModels())
+                assertEquals(1, fixture.store.updateCount)
+                return fixture.store.updateData(transform)
+            }
+        }
+        assertTrue(DefaultSettingsRepository(intercept).getRecentlyViewedModels().first().isEmpty())
+        val preferences = fixture.store.data.first()
+        assertNull(preferences[key])
+        assertNull(preferences[recovery])
+        assertEquals("Keep this", fixture.repository.getSettings().first().systemPrompt)
+        val next = RecentlyViewedModel(RecentModelKind.Text, "org/next")
+        fixture.repository.recordRecentlyViewedModel(next)
+        assertEquals(listOf(next), fixture.repository.getRecentlyViewedModels().first())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun privacyActionsReportFailuresAllowRetryAndDoNotClearEachOther() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val fixture = fixture()
+            val visit = RecentlyViewedModel(RecentModelKind.Text, "org/model")
+            fixture.repository.recordRecentlyViewedModel(visit)
+            var attempts = 0
+            val viewModel = SettingsViewModel(fixture.repository, resetCalibration = { ++attempts > 1 })
+            viewModel.confirmPrivacyAction(PrivacyAction.Performance)
+            viewModel.confirmPrivacyAction(PrivacyAction.RecentViews)
+            assertEquals(PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Working), viewModel.privacyChange.value)
+            advanceUntilIdle()
+            assertEquals(PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Failed), viewModel.privacyChange.value)
+            viewModel.confirmPrivacyAction(PrivacyAction.Performance)
+            advanceUntilIdle()
+            assertEquals(PrivacyChange(PrivacyAction.Performance, PrivacyStatus.Complete), viewModel.privacyChange.value)
+            assertEquals(listOf(visit), fixture.repository.getRecentlyViewedModels().first())
+            viewModel.confirmPrivacyAction(PrivacyAction.RecentViews)
+            val result = viewModel.privacyChange.first { it?.status != PrivacyStatus.Working }
+            assertEquals(PrivacyChange(PrivacyAction.RecentViews, PrivacyStatus.Complete), result)
+            assertTrue(fixture.repository.getRecentlyViewedModels().first().isEmpty())
+            assertEquals(2, attempts)
+        } finally {
+            Dispatchers.resetMain()
         }
     }
 
