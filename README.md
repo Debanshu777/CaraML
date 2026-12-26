@@ -165,6 +165,8 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- Chat, Images and Videos keep separate drafts and transcripts. An idle model can unload in the background and reload when you return.
+
 - Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
 - Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).
 

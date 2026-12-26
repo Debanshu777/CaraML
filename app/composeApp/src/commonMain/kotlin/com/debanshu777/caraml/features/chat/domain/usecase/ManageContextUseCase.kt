@@ -3,6 +3,7 @@ package com.debanshu777.caraml.features.chat.domain.usecase
 import com.debanshu777.caraml.core.data.inference.InferenceRepository
 import com.debanshu777.caraml.core.platform.AppLogger
 import com.debanshu777.caraml.features.chat.data.ChatMessage
+import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,25 @@ class ManageContextUseCase(
     private var resetPending = false
 
     fun needsReset(): Boolean = resetPending || inferenceRepository.isContextAboveThreshold()
+
+    /** A freshly loaded runner has no conversation. Restore only completed text exchanges. */
+    suspend fun restore(messages: List<ChatMessage>): ContextResetResult {
+        resetPending = true
+        val recent = messages.asReversed().asSequence().windowed(2)
+            .filter { (answer, question) ->
+                question.role == MessageRole.User && answer.role == MessageRole.Assistant &&
+                    answer.delivery != MessageDelivery.Error && answer.text.isNotBlank() &&
+                    answer.imagePath == null && answer.videoFramePaths == null
+            }
+            .take(config.fallbackSummaryMessageCount / 2)
+            .toList().asReversed()
+            .joinToString("\n") { (answer, question) ->
+                "User: ${question.text.take(768)}\nAssistant: ${answer.text.take(1280)}"
+            }
+        val restored = inferenceRepository.resetContextWithSummary("", recent)
+        resetPending = !restored
+        return if (restored) ContextResetResult.Success else ContextResetResult.Failure
+    }
 
     suspend fun resetContext(messages: List<ChatMessage>): ContextResetResult {
         AppLogger.i(TAG) {

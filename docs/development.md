@@ -18,6 +18,8 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+The chat lifecycle tests cover a short background visit, release after the grace period, pressure during generation, pending admission, and switching between creation modes. Verify that returning to Chat restores the previous text exchange without inserting a media prompt.
+
 After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.
 
 On macOS and Linux the native verification suite checks Vulkan prompt detection with real GGML tensors and tests the private shader cache against corrupt and truncated files, collisions, stale builds, permissions and concurrent access. These host checks need no GPU. The [Pixel study](benchmarks.md#vulkan-graph-replay-and-shader-reuse) checks actual Vulkan behavior. Use `--candidate-shader-cache empty` on first use and `--candidate-shader-cache populated` for process restarts. The driver still rejects thermal changes and unequal output.

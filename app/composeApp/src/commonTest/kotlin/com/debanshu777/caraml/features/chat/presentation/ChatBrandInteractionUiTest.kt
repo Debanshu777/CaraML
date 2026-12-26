@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
@@ -118,7 +119,7 @@ class ChatBrandInteractionUiTest {
     }
 
     @Test
-    fun starterIdeaEditsDraftAndModeChangeKeepsItUntilExplicitSend() = runComposeUiTest {
+    fun modeSwitchRestoresEachDraftSelectionAndStarterUntilExplicitSend() = runComposeUiTest {
         var mode by mutableStateOf(GenerationMode.Text)
         val sent = mutableListOf<String>()
         setContent {
@@ -145,10 +146,25 @@ class ChatBrandInteractionUiTest {
         onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         runOnIdle { mode = GenerationMode.Image }
         onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        val editor = onNode(hasSetTextAction())
+        assertEquals("", editor.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        onAllNodesWithText("Change idea").assertCountEquals(0)
+        editor.performTextInput("Draw the moon")
+        editor.performSemanticsAction(SemanticsActions.SetSelection) { it(5, 8, false) }
+        runOnIdle { mode = GenerationMode.Video }
+        assertEquals("", editor.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        editor.performTextInput("Orbit Mars")
+        runOnIdle { mode = GenerationMode.Text }
         onNode(hasSetTextAction()).assertTextContains(prompt)
+        onNodeWithTag("change-starter").assertIsDisplayed()
         onNodeWithContentDescription("Send message").performScrollTo().performClick()
         runOnIdle { assertEquals(listOf(prompt), sent) }
         assertEquals("", onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        runOnIdle { mode = GenerationMode.Image }
+        editor.assertTextContains("Draw the moon")
+        assertEquals(TextRange(5, 8), editor.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        runOnIdle { mode = GenerationMode.Video }
+        editor.assertTextContains("Orbit Mars")
     }
 
     @Test

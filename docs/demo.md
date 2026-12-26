@@ -56,6 +56,8 @@ The image-generation capture uses the Android Debug app built from [commit f0b1f
 
 ## Current app screens
 
+To verify workspace isolation, edit a starter in Chat, switch to Images and write a different prompt. Returning to Chat should restore the first draft and cursor.
+
 These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. In Device, **Manage downloads** opens the files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
 
 ![Local AI setup and optional speech downloads](assets/screenshots/app-setup.png){ width="240" }

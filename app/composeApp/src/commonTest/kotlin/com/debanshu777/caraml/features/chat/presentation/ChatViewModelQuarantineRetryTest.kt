@@ -63,8 +63,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
@@ -78,6 +80,76 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelQuarantineRetryTest {
+    @Test
+    fun backgroundGraceKeepsModelWarmThenReadmitsOnce() = runTest {
+        val scenario = scenario { }
+        withScenario(scenario) {
+            advanceUntilIdle()
+            val chat = scenario.viewModel
+            chat.retryPendingLoad()
+            advanceUntilIdle()
+            scenario.assertReadyFor(scenario.modelA, MODEL_A_CONTEXT)
+            val unloads = scenario.inference.unloadCalls
+            val loads = scenario.inference.loadRequests.size
+
+            chat.onAppBackgrounded()
+            advanceTimeBy(59_999)
+            chat.onAppForegrounded()
+            advanceUntilIdle()
+            assertEquals(unloads, scenario.inference.unloadCalls)
+            assertEquals(loads, scenario.inference.loadRequests.size)
+
+            chat.onAppBackgrounded()
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(unloads + 1, scenario.inference.unloadCalls)
+            assertIs<ChatUiState.ModelLoading>(chat.uiState.value)
+            chat.onAppForegrounded()
+            advanceUntilIdle()
+            scenario.assertReadyFor(scenario.modelA, MODEL_A_CONTEXT)
+            assertEquals(loads + 1, scenario.inference.loadRequests.size)
+            assertEquals(unloads + 1, scenario.inference.unloadCalls)
+        }
+    }
+
+    @Test
+    fun lowMemoryDefersReleaseUntilTheActiveTurnFinishes() = runTest {
+        val scenario = scenario(lowMemory = { true }) { }
+        withScenario(scenario) {
+            advanceUntilIdle()
+            val chat = scenario.viewModel
+            chat.retryPendingLoad()
+            advanceUntilIdle()
+            val unloads = scenario.inference.unloadCalls
+            scenario.inference.resetGate = CompletableDeferred()
+            chat.sendMessage("A turn waiting for context preparation")
+            runCurrent()
+            chat.onAppBackgrounded()
+            runCurrent()
+            assertTrue(assertIs<ChatUiState.Ready>(chat.uiState.value).isGenerating)
+            assertEquals(unloads, scenario.inference.unloadCalls)
+            chat.cancelGeneration()
+            runCurrent()
+            assertEquals(unloads + 1, scenario.inference.unloadCalls)
+        }
+    }
+
+    @Test
+    fun backgroundingDoesNotConsumePendingAdmission() = runTest {
+        val scenario = scenario(lowMemory = { true }) { }
+        withScenario(scenario) {
+            advanceUntilIdle()
+            val action = scenario.assertRetryActionFor(scenario.modelA.id)
+            val unloads = scenario.inference.unloadCalls
+            scenario.viewModel.onAppBackgrounded()
+            advanceUntilIdle()
+            scenario.viewModel.onAppForegrounded()
+            advanceUntilIdle()
+            assertEquals(unloads, scenario.inference.unloadCalls)
+            assertSame(action, scenario.assertRetryActionFor(scenario.modelA.id))
+        }
+    }
+
     @Test
     fun stalePendingActionCallbacksCannotAffectReplacementLoad() = runTest {
         val cases = listOf(
@@ -1002,6 +1074,7 @@ class ChatViewModelQuarantineRetryTest {
     }
 
     private fun TestScope.scenario(
+        lowMemory: suspend () -> Boolean? = { null },
         releaseDiffusionModel: suspend () -> Unit = {},
         onUnload: suspend (Int) -> Unit = {},
         loadOverride: suspend (LoadRequest) -> ModelLoadResult? = { null },
@@ -1090,6 +1163,7 @@ class ChatViewModelQuarantineRetryTest {
                 ),
                 installedModelLoadRequestResolver = resolver,
                 modelLoadDispatcher = dispatcher,
+                lowMemory = lowMemory,
                 releaseDiffusionModel = releaseDiffusionModel,
                 loadDiffusionModel = { request ->
                     diffusionLoadRequests += request
@@ -1258,9 +1332,13 @@ private class QuarantineRetryInferenceRepository(
     override fun getContextUsed(): Int = 0
     override fun getContextLimit(): Int = 4_096
     override fun getStopReason(): Int = 0
-    override fun isContextAboveThreshold(): Boolean = false
+    var resetGate: CompletableDeferred<Unit>? = null
+    override fun isContextAboveThreshold(): Boolean = resetGate != null
     override fun summarizeConversation(transcript: String): Flow<String> = emptyFlow()
-    override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean = true
+    override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
+        resetGate?.await()
+        return true
+    }
     override suspend fun resetContext() = Unit
     override fun getRuntimeConfigString(): String = ""
     override fun currentGenerationObservation(): InferenceObservationPlan? = null

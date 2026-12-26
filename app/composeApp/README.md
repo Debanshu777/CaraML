@@ -225,10 +225,12 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
+- Creation modes own separate transcripts, model choices and editor state. The app lifecycle controls idle model release. See [state ownership](../../docs/architecture.md#state-and-ownership).
+
 - Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
 - Search, Downloads and Settings inset the scrollable content when the keyboard opens. Drawer motion reads progress in the layer and restores focus for keyboard navigation on the same destination. Catalog rows use standard Compose prefetch and reuse the app window width. See the [interaction checks](../../docs/development.md#screen-review).
 
-- The welcome editor pauses the background on focus and scrolls into view above the keyboard. Pages own keyboard insets so the starter can wrap in portrait. The first edit or mode change removes **Change idea**.
+- The welcome editor pauses the background on focus and scrolls above the keyboard. Editing removes **Change idea**. Returning to an untouched starter restores the shortcut.
 - Shared pages use one ambient canvas, round navigation actions and fine dividers. Chat and setup share `BrandHorizon`. Model cards use chat’s Markdown styles and convert embedded HTML badges to readable links when a label or host is available. Downloads keeps a single selection state and observes transfer progress separately from catalog filtering. See the [screen checks](../../docs/development.md#screen-review).
 - iOS app tests link the same merged engine archive and audio frameworks as the app. Shared test dispatchers use the multiplatform coroutine `Runnable`.
 - Updated the calibration namespace for the new llama.cpp and stable-diffusion.cpp pair. The minimum versions recorded for existing onboarding files still describe the earliest compatible engines.

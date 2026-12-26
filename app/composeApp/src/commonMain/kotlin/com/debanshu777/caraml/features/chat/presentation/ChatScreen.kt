@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -180,6 +181,21 @@ fun ChatScreen(
     )
 }
 
+// Keep all three slots alive. Keying a single rememberSaveable by mode would
+// discard the previous value on each switch. The first message is not a stable
+// draft key because it appears only after Send and disappears during loading.
+@Composable
+private fun <T> rememberDraftValue(mode: GenerationMode, initial: T): MutableState<T> {
+    val text = rememberSaveable { mutableStateOf(initial) }
+    val image = rememberSaveable { mutableStateOf(initial) }
+    val video = rememberSaveable { mutableStateOf(initial) }
+    return when (mode) {
+        GenerationMode.Text -> text
+        GenerationMode.Image -> image
+        GenerationMode.Video -> video
+    }
+}
+
 @Composable
 fun ChatScreenContent(
     uiState: ChatUiState,
@@ -229,18 +245,18 @@ fun ChatScreenContent(
     val keyboardOpen by remember(imeInsets, density) {
         derivedStateOf { imeInsets.getBottom(density) > 0 }
     }
-    var draft by rememberSaveable { mutableStateOf("") }
-    var starterDraft by rememberSaveable(generationMode) { mutableStateOf<String?>(null) }
-    var ideaPage by rememberSaveable(generationMode) { mutableIntStateOf(0) }
+    var draft by rememberDraftValue(generationMode, "")
+    var starterDraft by rememberDraftValue<String?>(generationMode, null)
+    var ideaPage by rememberDraftValue(generationMode, 0)
     val focusManager = LocalFocusManager.current
     val resumeSetup = showOnboardingSetupResume && generationMode == GenerationMode.Text
-    var selectionStart by rememberSaveable { mutableIntStateOf(0) }
-    var selectionEnd by rememberSaveable { mutableIntStateOf(0) }
+    var selectionStart by rememberDraftValue(generationMode, 0)
+    var selectionEnd by rememberDraftValue(generationMode, 0)
     var pendingTranscript by rememberSaveable(conversationKey) { mutableStateOf<String?>(null) }
-    var microphonePermissionDenied by remember { mutableStateOf(false) }
-    var capturedDraft by remember { mutableStateOf("") }
-    var capturedSelection by remember { mutableStateOf(TextRange.Zero) }
-    val workspaceScope = rememberCoroutineScope()
+    var microphonePermissionDenied by remember(conversationKey) { mutableStateOf(false) }
+    var capturedDraft by remember(conversationKey) { mutableStateOf("") }
+    var capturedSelection by remember(conversationKey) { mutableStateOf(TextRange.Zero) }
+    val workspaceScope = key(conversationKey) { rememberCoroutineScope() }
     val dictateAction: (() -> Unit)? = if (dictationReady && speechService?.isAvailable == true && generationMode == GenerationMode.Text) {
         {
             workspaceScope.launch {
