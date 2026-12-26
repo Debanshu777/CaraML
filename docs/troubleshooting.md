@@ -91,11 +91,15 @@ An older iOS build could finish downloading an onboarding file and then mark it 
 
 Open **Chat** and choose **Chat history**. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
 
-Temporary chats, drafts and unfinished turns are excluded. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and retry with the next turn. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+Temporary chats, drafts and unfinished turns are excluded. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
 
 ## Browsing or downloads fail while chat still works
 
 Local inference and Hub access are separate. Check connectivity, gated-model access, token validity, and the repository's current revision. A fully downloaded supported model can run without Hub access.
+
+## The CPU repack verification fails
+
+Run `./gradlew :nativeEngine:testCpuRepackEquivalence` to isolate this check. It builds a small CMake project under `nativeEngine/build/cpu-repack/release` and uses CTest to run all 6,532 comparisons. Check that the pinned submodule is present and that `cmake` and `ctest` are on PATH or set `CMAKE_PATH` and `CTEST_PATH`. If a managed device blocks an executable, follow the device’s approval process. The test requires no model download.
 
 ## Android C++ study stops before reporting timings
 

@@ -10,6 +10,7 @@ import com.debanshu777.caraml.sdk.discovery.huggingface.model.ListModelsResponse
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class SuggestedModelTest {
     @Test
@@ -37,6 +38,16 @@ class SuggestedModelTest {
             safe.copy(sortKey = null),
             safe.copy(descriptorState = DescriptorState.CHECKING),
         )))
+    }
+
+    @Test
+    fun noMatchExplainsTheRelevantConstraintWithoutPickingATightFit() {
+        val tight = provisional("org/tight", memory = BrowseResourceFit.TIGHT_FIT)
+        val disk = provisional("org/disk", storage = BrowseResourceFit.TOO_LARGE)
+        assertNull(suggestedModel(listOf(tight, disk)))
+        assertTrue("refresh Device" in noSuggestionReason(listOf(tight, disk)))
+        assertTrue("Downloads" in noSuggestionReason(listOf(disk)))
+        assertTrue("Checking" in noSuggestionReason(listOf(tight.copy(descriptorState = DescriptorState.CHECKING))))
     }
 
     @Test

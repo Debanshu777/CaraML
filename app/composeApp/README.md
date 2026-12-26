@@ -227,7 +227,7 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
-- Model suggestions reuse the active recommendation session. Device refresh updates assessed and provisional fit, while Settings handles model history and calibration resets independently.
+- Switching modes preserves the draft selection. History editing supports Next and Done, failed saves offer a retry, and short-context restores have a bounded fallback. Late model visits and invalidated fit estimates stay out of the UI.
 
 - Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
 - Search, Downloads and Settings inset the scrollable content when the keyboard opens. Drawer motion reads progress in the layer and restores focus for keyboard navigation on the same destination. Catalog rows use standard Compose prefetch and reuse the app window width. See the [interaction checks](../../docs/development.md#screen-review).

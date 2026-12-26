@@ -4,6 +4,7 @@ import com.debanshu777.caraml.features.modelhub.presentation.details.ModelCardUi
 
 import com.debanshu777.caraml.core.data.settings.SettingsRepository
 import com.debanshu777.caraml.core.data.settings.RecentlyViewedModel
+import com.debanshu777.caraml.core.data.settings.RecentViewsVersion
 import com.debanshu777.caraml.core.download.DownloadArtifactRequest
 import com.debanshu777.caraml.core.download.DownloadArtifactSnapshot
 import com.debanshu777.caraml.core.download.DownloadArtifactState
@@ -142,6 +143,33 @@ import kotlin.test.assertNotSame
 @OptIn(ExperimentalCoroutinesApi::class)
 class ModelViewModelRecommendationTest {
     @Test
+    fun modelVisitBelongsToTheHistoryVersionAtOpeningEvenWhenMetadataArrivesAfterClear() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val client = retainedInstallationClient(dispatcher)
+        val recorded = mutableListOf<RecentViewsVersion?>()
+        val settings = object : SettingsRepository by FakeSettingsRepository() {
+            override var recentViewsVersion = RecentViewsVersion()
+            override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel, version: RecentViewsVersion?) {
+                recorded += version
+            }
+        }
+        try {
+            val vm = viewModel(client, dispatcher, settingsRepository = settings)
+            val original = settings.recentViewsVersion
+            vm.loadDetail("org/before")
+            settings.recentViewsVersion = RecentViewsVersion()
+            awaitDetailCompletion(vm)
+            vm.loadDetail("org/after")
+            awaitDetailCompletion(vm)
+            assertEquals(listOf<RecentViewsVersion?>(original, settings.recentViewsVersion), recorded)
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun blockedFirstHistoryWritePreservesVisitOrderWithoutBlockingSecondDetail() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -150,7 +178,7 @@ class ModelViewModelRecommendationTest {
         val started = mutableListOf<String>()
         val committed = mutableListOf<String>()
         val settings = object : SettingsRepository by FakeSettingsRepository() {
-            override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel) {
+            override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel, version: RecentViewsVersion?) {
                 started += model.modelId
                 if (model.modelId == "org/first") {
                     firstWriteStarted.complete(Unit)
@@ -199,7 +227,7 @@ class ModelViewModelRecommendationTest {
         val historyStarted = CompletableDeferred<RecentlyViewedModel>()
         val releaseHistory = CompletableDeferred<Unit>()
         val settings = object : SettingsRepository by FakeSettingsRepository() {
-            override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel) {
+            override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel, version: RecentViewsVersion?) {
                 historyStarted.complete(model)
                 releaseHistory.await()
             }
@@ -2892,6 +2920,10 @@ class ModelViewModelRecommendationTest {
             advanceUntilIdle()
             assertTrue(vm.recommendedModels.value.isEmpty())
             assertEquals("org/local", vm.results.value.models.single().id)
+            vm.setBrowsePriority(OptimizationPriority.BALANCED)
+            calibration.revisions.value++
+            advanceUntilIdle()
+            assertTrue(vm.recommendedModels.value.isEmpty(), "Cached scores must stay hidden until a device read succeeds")
             // This fixture's resource reading is from epoch millisecond 1,000 and is stale on re-entry.
             failRefresh = false
             vm.ensureDiscoverLoaded()

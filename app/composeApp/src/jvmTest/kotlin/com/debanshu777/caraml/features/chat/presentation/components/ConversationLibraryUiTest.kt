@@ -8,12 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.debanshu777.caraml.core.theme.CaraMLTheme
@@ -51,6 +54,21 @@ class ConversationLibraryUiTest {
         onNodeWithTag("chat-history-tags").performTextReplacement("herbs, mint")
         onNodeWithText("Save").performClick()
         runOnIdle { assertEquals(listOf("pin:one:true", "tags:one:herbs, mint"), actions) }
+    }
+
+    @Test
+    fun titleNextMovesToTagsAndDoneSavesTheSameChat() = runComposeUiTest {
+        val actions = mutableListOf<String>()
+        setContent { Library(actions) }
+        onNodeWithTag("chat-history-list").performScrollToKey("one")
+        onNodeWithContentDescription("Manage Kitchen garden").performClick()
+        onNodeWithText("Edit title and tags").performClick()
+        onNodeWithTag("chat-history-title").performClick().performTextReplacement(" Mint ")
+        onNodeWithTag("chat-history-title").performImeAction()
+        onNodeWithTag("chat-history-tags").assertIsFocused().performTextReplacement(" herbs ")
+        onNodeWithTag("chat-history-tags").performImeAction()
+        onNodeWithTag("chat-history-title").assertDoesNotExist()
+        runOnIdle { assertEquals(listOf("rename:one:Mint", "tags:one:herbs"), actions) }
     }
 
     @Test

@@ -31,6 +31,11 @@ data class ModelHubResultsState(
     val recommendations: List<RecommendedModelUiState> = emptyList(),
     val modelOrdering: ModelOrdering = ModelOrdering.Server(ModelSort.TRENDING),
 ) {
+    // Discover starts its first request in a screen effect. Avoid composing an empty-state
+    // action and tearing it down a frame later while that request is being scheduled.
+    internal val waitingForFirstQuery: Boolean
+        get() = key == null && models.isEmpty() && initialError == null && inputError == null
+
     val hasMore: Boolean get() = nextCursor != null && !sessionLimitReached
     val paginationStopped: Boolean get() = nextCursor == null && moreError != null && models.isNotEmpty()
     val canLoadMore: Boolean get() = hasMore && !initialLoading && !moreLoading

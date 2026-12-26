@@ -151,6 +151,7 @@ class ChatBrandInteractionUiTest {
         onAllNodesWithText("Change idea").assertCountEquals(0)
         editor.performTextInput("Draw the moon")
         editor.performSemanticsAction(SemanticsActions.SetSelection) { it(5, 8, false) }
+        assertEquals(TextRange(5, 8), editor.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
         runOnIdle { mode = GenerationMode.Video }
         assertEquals("", editor.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         editor.performTextInput("Orbit Mars")

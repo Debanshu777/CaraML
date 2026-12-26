@@ -223,12 +223,19 @@ fun ChatScreen(
             onDismiss = { showHistory = false },
         )
     }
-    historyError?.let { message ->
+    historyError?.let { failure ->
         AlertDialog(
             onDismissRequest = history::clearError,
             title = { Text("Chat history") },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = history::clearError) { Text("Dismiss") } },
+            text = { Text(failure.message) },
+            confirmButton = {
+                TextButton(onClick = failure.retry ?: history::clearError) {
+                    Text(if (failure.retry != null) "Retry save" else "Dismiss")
+                }
+            },
+            dismissButton = {
+                if (failure.retry != null) TextButton(onClick = history::clearError) { Text("Dismiss") }
+            },
         )
     }
 }
@@ -494,7 +501,8 @@ fun ChatScreenContent(
                 onCancelGeneration = onCancelGeneration,
                 contextIndicator = contextIndicator,
                 draftText = draft,
-                onDraftTextChange = {
+                onDraftTextChange = update@{
+                    if (activeConversationKey != conversationKey) return@update
                     if (it != draft) starterDraft = null
                     draft = it
                     if (it.isEmpty()) {
@@ -504,7 +512,13 @@ fun ChatScreenContent(
                     }
                 },
                 draftSelection = TextRange(selectionStart, selectionEnd),
-                onDraftSelectionChange = { selectionStart = it.start; selectionEnd = it.end },
+                onDraftSelectionChange = {
+                    // A field losing focus during disposal may collapse its selection.
+                    if (activeConversationKey == conversationKey) {
+                        selectionStart = it.start
+                        selectionEnd = it.end
+                    }
+                },
                 onDictate = dictateAction,
                 onCancelDictation = { speechService?.cancelRecording() },
                 dictationLabel = dictationLabel,

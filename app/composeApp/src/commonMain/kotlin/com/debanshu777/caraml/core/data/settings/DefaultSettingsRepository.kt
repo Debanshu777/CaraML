@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 
 class DefaultSettingsRepository(
     private val dataStore: DataStore<Preferences>,
@@ -38,6 +41,10 @@ class DefaultSettingsRepository(
     private val recentlyViewedModelsKey = stringPreferencesKey("modelhub_recently_viewed_models")
     private val recoveredHistoryKey = stringPreferencesKey("modelhub_recently_viewed_models_recovery")
     private val historyCodec = RecentModelHistoryCodec()
+    private val historyWrites = Mutex()
+    @Volatile
+    override var recentViewsVersion = RecentViewsVersion()
+        private set
 
     override fun getSettings(): Flow<AppSettings> = dataStore.data.map(::readSettings)
 
@@ -65,29 +72,34 @@ class DefaultSettingsRepository(
         .flowOn(historyDispatcher)
         .distinctUntilChanged()
 
-    override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel) {
+    override suspend fun recordRecentlyViewedModel(model: RecentlyViewedModel, version: RecentViewsVersion?) {
         if (model.modelId.isBlank()) return
         withContext(historyDispatcher) {
-            dataStore.edit { prefs ->
-                val encoded = prefs[recentlyViewedModelsKey]
-                val existing = encoded?.let(historyCodec::decode)
-                // A new visit repairs history while preserving the first unreadable value for recovery.
-                if (encoded != null && existing == null && prefs[recoveredHistoryKey] == null) {
-                    prefs[recoveredHistoryKey] = encoded
+            historyWrites.withLock {
+                if (version !== recentViewsVersion) return@withLock
+                dataStore.edit { prefs ->
+                    val encoded = prefs[recentlyViewedModelsKey]
+                    val existing = encoded?.let(historyCodec::decode)
+                    // A new visit repairs history while preserving the first unreadable value for recovery.
+                    if (encoded != null && existing == null && prefs[recoveredHistoryKey] == null) {
+                        prefs[recoveredHistoryKey] = encoded
+                    }
+                    prefs[recentlyViewedModelsKey] = historyCodec.encode(
+                        prependRecentlyViewed(existing?.models.orEmpty(), model),
+                    )
                 }
-                prefs[recentlyViewedModelsKey] = historyCodec.encode(
-                    prependRecentlyViewed(existing?.models.orEmpty(), model),
-                )
             }
         }
     }
 
-    override suspend fun clearRecentlyViewedModels(): Boolean {
+    override suspend fun clearRecentlyViewedModels(): Boolean = historyWrites.withLock {
         dataStore.edit { prefs ->
             prefs.remove(recentlyViewedModelsKey)
             prefs.remove(recoveredHistoryKey)
         }
-        return true
+        // No queued visit can run between a successful commit and invalidation.
+        recentViewsVersion = RecentViewsVersion()
+        true
     }
 
     private fun readSettings(prefs: Preferences): AppSettings =
