@@ -89,9 +89,9 @@ Hugging Face separates [model-card metadata from its prose](https://huggingface.
 
 The Models suggestion compares language models in the loaded results. Choose **Quick replies**, **Balanced** or **More context** to change how assessed results rank while browsing. **Use saved** restores your profile. The choice leaves your safety margin and saved settings alone.
 
-A recommendation needs a compatible plan with room for memory and storage. **Why this model?** explains the assessment. If compatibility is unknown, **Possible fit** identifies a specific variant whose memory and storage estimates look promising. It favors the smaller download in this case. When there is insufficient evidence, CaraML leaves the choice open. **View model** opens details. You still choose the file and confirm the download, and CaraML checks device resources again before loading.
+A recommendation needs a compatible plan with room for memory and storage. **Why this model?** explains the assessment. If compatibility is unknown, **Possible fit** identifies a specific variant whose memory and storage estimates look promising. It favors the smaller download in this case. When no reliable pick is available, CaraML can suggest how to address tight memory, oversized models or a storage shortfall. **View model** opens details. You still choose the file and confirm the download, and CaraML checks device resources again before loading.
 
-**Device** explains low memory, heat, power saving or unavailable readings. Refresh to resample resources and check cached candidates again. These estimates depend on current device conditions.
+**Device** explains low memory, heat, power saving or unavailable readings. Refresh to resample resources and check cached candidates again. If the reading fails, suggestions stay hidden until another check succeeds. These estimates depend on current device conditions.
 
 In **Settings → Privacy & inference**, **Clear views** removes recent model visits and the recovery copy. **Reset data** removes local performance observations. New runs can add measurements again. Both actions ask first and leave safety blocks, preferences, installed files and [text chats](demo.md#saved-and-temporary-chats) intact. Model browsing and downloads contact Hugging Face. Inference runs on this device.
 

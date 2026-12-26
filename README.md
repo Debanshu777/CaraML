@@ -114,6 +114,8 @@ Supported ONNX text bundles currently use CPU in the app. See [model compatibili
 
 ## For developers
 
+The standalone `:nativeEngine:testCpuRepackEquivalence` check builds and runs under [nativeEngine/build/cpu-repack](nativeEngine/README.md#gradle-tasks) with CMake and CTest.
+
 Start with the [architecture guide](docs/architecture.md), [contributing guide](CONTRIBUTING.md), or [troubleshooting](docs/troubleshooting.md). The SDK is experimental; standalone Maven artifacts and binary app releases are not published yet.
 
 ```bash
@@ -167,7 +169,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- Models can suggest a loaded catalog result for your device. [Check the evidence and privacy controls](docs/models.md#device-guidance-and-privacy) before choosing a file.
+- [Local chat history](docs/demo.md#saved-and-temporary-chats) now offers **Retry save**. [Device guidance](docs/models.md#device-guidance-and-privacy) hides suggestions after failed readings, and clearing recent model views also covers queued visits.
 
 - Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
 - Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).

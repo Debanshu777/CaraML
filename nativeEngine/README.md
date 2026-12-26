@@ -122,10 +122,7 @@ macOS or Linux run does not verify the MSVC compatibility path.
 
 Android native build is triggered automatically by AGP `externalNativeBuild` during `:app:androidApp:assemble*`.
 
-`testCpuRepackEquivalence` needs Python 3, Git and a GCC/Clang-compatible host C++
-compiler, resolved only when the task executes. `CXX_PATH` (or an absolute `CXX`)
-selects the compiler; `PYTHON3_PATH` and `GIT_PATH` can override those tools. It
-uses temporary source copies and performs no model download or full engine build.
+The standalone `testCpuRepackEquivalence` task needs Python 3, Git, CMake with CTest and a GCC/Clang-compatible C++ compiler. Gradle honors `CXX_PATH` or an absolute `CXX`, `PYTHON3_PATH` and `GIT_PATH`. The checked-in generator honors `CMAKE_PATH` and `CTEST_PATH`. Its patch copy, generated translation unit and test executable live in `nativeEngine/build/cpu-repack/release` or `sanitize`. Both configurations keep assertions enabled and require the complete comparison count. The test never edits the pinned source or downloads models.
 For sanitizer coverage, run
 `python3 nativeEngine/src/nativeTest/scripts/cpu_repack_equivalence_test.py --sanitize`.
 
@@ -172,6 +169,7 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
+- The CPU repack check now builds a standalone CMake target under `build/cpu-repack` and runs through CTest. Normal and sanitizer builds have separate outputs.
 - [Patches 0014 and 0015](../libraries/patches/README.md#android-vulkan-replay-and-shader-cache) keep Mali-G715 decode replay while skipping prompt capture and allow Android to reuse compiled SPIR-V. Desktop tests cover the graph predicate and POSIX cache.
 - Android keeps Q6_K tensors in a lossless layout instead of expanding and rounding them to Q8 on load. See the [engine comparison](../benchmarks/android/cpp-study/upstream.md).
 - Updated llama.cpp to `b13719` and stable-diffusion.cpp to `master-1307-0a45f1e`. Both use the same GGML implementation. Retained the [Android memory patches](../libraries/patches/README.md#android-model-and-kv-memory) and switched to upstream small-graph scheduling and target-side Shaderc.

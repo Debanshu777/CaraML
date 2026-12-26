@@ -75,6 +75,36 @@ The app now shares a measured height with full-window Models and Downloads pages
 
 All four traces passed the trace health checks, with four complete keyboard inset animations. The first visit still dropped two frames. Two late drawer frames spent 17.24 and 20.69 ms in Compose measurement and layout. The results vary across single runs and do not establish a navigation speedup. Chat entrance tracking is covered separately by a 2,000-message JVM test.
 
+### Chat library and device guidance
+
+The first integration check used the R8 benchmark package on a Pixel 9 with the same four interactions, 30 loaded results and one recent model. APK SHA-256 was `7238b3f472c2d8885beef162c11055cad50218a2edcf1065a208adeeddbf9485`. We also returned from Chat after a catalog search, with the quick replies priority selected, and repeated both navigation recordings.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 425 | 3 | 5 | 6.72 | 29.28 |
+| Models ↔ Downloads | 440 | 0 | 3 | 3.47 | 41.26 |
+| Scroll and reverse | 470 | 0 | 0 | 4.06 | 8.40 |
+| Search keyboard | 164 | 0 | 0 | 5.87 | 8.06 |
+| Return through drawer | 382 | 1 | 3 | 7.22 | 28.92 |
+| Repeat Models ↔ Downloads | 441 | 0 | 0 | 2.93 | 28.71 |
+
+All six recordings passed the error, data loss, buffer overwrite and low-memory kill checks. The keyboard reported four starts and four ends. Two missed first-visit frames spent 18.84 and 19.48 ms in Compose measurement and layout. On return, one late frame spent 22.16 ms there and another spent 24.91 ms in recomposition. These observations identify remaining navigation work. Individual traces cannot establish an overall improvement, especially across different catalog states.
+
+### Final Pixel 9 check
+
+On 27 December 2026 we installed the updated R8 benchmark APK over the first integration build. The original chat and its edited branch both appeared after relaunch. Models showed the low-memory guidance with the saved priority, 30 loaded results and one recent entry. APK SHA-256 was `751d3e1598ad268b7bb21d64cc9efd51a8e7724cc1d6daa9ea266930afbf2130`.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 414 | 3 | 3 | 7.67 | 27.20 |
+| Models ↔ Downloads | 440 | 0 | 2 | 3.72 | 44.57 |
+| Scroll and reverse | 458 | 0 | 0 | 4.33 | 10.71 |
+| Search keyboard | 164 | 0 | 0 | 6.17 | 8.48 |
+| Return through drawer | 399 | 1 | 1 | 5.63 | 28.89 |
+| Repeat Models ↔ Downloads | 441 | 0 | 1 | 3.25 | 35.49 |
+
+All six Perfetto recordings passed the trace health checks. The keyboard trace contained four paired start and end events. Two late frames on the first drawer visit spent 16.19 and 19.67 ms in Compose measurement and layout. The late frame on return spent 21.71 ms there. Navigation still drops frames on this device. The traces show where to investigate further, but do not establish a speedup across devices or catalog states.
+
 ### Reproduce the four interactions
 
 Use the [native Perfetto recording procedure](#how-to-capture-the-interaction) below. Substitute the gestures here for the starter tap. Give each scenario a separate eight-second recording and wait about one second before the first input. Keep screen captures outside the timed interval.

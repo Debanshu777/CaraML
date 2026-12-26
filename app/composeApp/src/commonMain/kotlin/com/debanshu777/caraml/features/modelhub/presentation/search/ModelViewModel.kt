@@ -465,6 +465,7 @@ class ModelViewModel(
     private var recommendationSession: RecommendationQuerySession? = null
     private var recommendationJob: Job? = null
     private var fitRefreshJob: Job? = null
+    private var fitRefreshFailed = false
     private var recommendationAppendJob: Job? = null
     private var listRequestJob: Job? = null
     private var detailRequestJob: Job? = null
@@ -691,7 +692,7 @@ class ModelViewModel(
             startPageQuery(null)
         } else if (recommendingForDetail && _results.value.models.isNotEmpty()) {
             startRecommendations(_results.value.models, defaultRecommendationWorkload(_browseMode.value))
-        } else if (recommendationSession?.snapshot?.resources
+        } else if (fitRefreshFailed || recommendationSession?.snapshot?.resources
                 ?.isFreshAt(Clock.System.now().toEpochMilliseconds()) == false
         ) {
             refreshBrowseFit()
@@ -710,6 +711,7 @@ class ModelViewModel(
             }
             // Keep catalog rows available, but withhold estimates after a failed resource read.
             if (recommendationSession === session) {
+                fitRefreshFailed = refreshed == null
                 _recommendedModels.value = refreshed.orEmpty()
             }
         }
@@ -979,6 +981,7 @@ class ModelViewModel(
         hubBrowseMode: ModelHubBrowseMode = ModelHubBrowseMode.LanguageModels,
     ) {
         if (modelId.isBlank()) return
+        val visitVersion = settingsRepository.recentViewsVersion
         detailRequestKey = modelId to hubBrowseMode
         detailRequestJob?.cancel()
         installationRefreshJob?.cancel()
@@ -1020,7 +1023,7 @@ class ModelViewModel(
                             // Preserve successful-visit order without blocking file discovery.
                             previousWrite?.join()
                             try {
-                                settingsRepository.recordRecentlyViewedModel(visit)
+                                settingsRepository.recordRecentlyViewedModel(visit, visitVersion)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
@@ -1835,9 +1838,15 @@ class ModelViewModel(
         val queryId = "${mode.name}:$source"
         val session = recommendationService.startQuery(queryId, models, workload)
         recommendationSession = session
+        fitRefreshFailed = false
         _recommendedModels.value = session.state.value
         recommendationJob = viewModelScope.launch {
-            launch { session.state.collect { _recommendedModels.value = it } }
+            launch {
+                session.state.collect { rows ->
+                    // A profile or calibration change cannot make a failed device reading valid.
+                    if (!fitRefreshFailed) _recommendedModels.value = rows
+                }
+            }
             launch {
                 calibrationSource.revisionUpdates().distinctUntilChanged().drop(1).collectLatest {
                     recommendationService.reassessCached(session, recommendationProfile)

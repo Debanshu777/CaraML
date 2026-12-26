@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -85,26 +87,29 @@ internal fun ConversationLibrarySheet(
                 Text("Chats", Modifier.weight(1f).semantics { heading() }, style = AppTheme.typography.headingBase)
                 ChatIconAction("Close chats", AppIcons.Close, onDismiss)
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                modifier = Modifier.fillMaxWidth().testTag("chat-history-search"),
-                shape = AppTheme.shapes.large,
-                label = { Text("Search chats") },
-                placeholder = { Text("Titles, messages or tags", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(AppIcons.Search, null, Modifier.size(ChatIconSize)) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) ChatIconAction("Clear chat search", AppIcons.Close, { onQuery("") })
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            )
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag("chat-history-list"),
+                contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Keep the search field scrollable so a short keyboard viewport can still reach results.
+                item(key = "history-search") {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("chat-history-search"),
+                        shape = AppTheme.shapes.large,
+                        label = { Text("Search chats") },
+                        placeholder = { Text("Titles, messages or tags", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(AppIcons.Search, null, Modifier.size(ChatIconSize)) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) ChatIconAction("Clear chat search", AppIcons.Close, { onQuery("") })
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    )
+                }
                 if (query.isBlank()) {
                     item {
                         FlowRow(
@@ -230,6 +235,14 @@ private fun EditConversationDialog(
 ) {
     var title by remember(thread.id) { mutableStateOf(thread.title) }
     var tags by remember(thread.id) { mutableStateOf(thread.tags) }
+    val tagsFocus = remember { FocusRequester() }
+    val save = {
+        if (title.isNotBlank()) {
+            if (title.trim() != thread.title) onRename(thread.id, title.trim())
+            if (tags.trim() != thread.tags) onTags(thread.id, tags.trim())
+            onDismiss()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = AppTheme.shapes.extraLarge,
@@ -237,22 +250,24 @@ private fun EditConversationDialog(
         title = { Text("Edit chat") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("chat-history-title"))
-                OutlinedTextField(tags, { tags = it }, label = { Text("Tags") },
+                OutlinedTextField(
+                    title, { title = it }, label = { Text("Title") }, singleLine = true,
+                    isError = title.isBlank(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { tagsFocus.requestFocus() }),
+                    modifier = Modifier.fillMaxWidth().testTag("chat-history-title"),
+                )
+                OutlinedTextField(
+                    tags, { tags = it }, label = { Text("Tags") }, singleLine = true,
                     supportingText = { Text("Separate tags with commas.") },
-                    modifier = Modifier.fillMaxWidth().testTag("chat-history-tags"))
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(tagsFocus).testTag("chat-history-tags"),
+                )
             }
         },
         confirmButton = {
-            BrandButton(
-                enabled = title.isNotBlank(),
-                onClick = {
-                    if (title.trim() != thread.title) onRename(thread.id, title.trim())
-                    if (tags.trim() != thread.tags) onTags(thread.id, tags.trim())
-                    onDismiss()
-                },
-            ) { Text("Save") }
+            BrandButton(enabled = title.isNotBlank(), onClick = save) { Text("Save") }
         },
         dismissButton = {
             BrandButton(onClick = onDismiss, style = BrandButtonStyle.Secondary) { Text("Cancel") }

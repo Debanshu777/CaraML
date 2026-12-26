@@ -144,7 +144,9 @@ fun MessageBubble(
                             icon = AppIcons.Create,
                             enabled = branchEnabled,
                             onClick = { onBranch(message.id) },
-                            modifier = Modifier.testTag("chat-branch-${message.id}"),
+                            modifier = Modifier.testTag("chat-branch-${message.id}").semantics {
+                                stateDescription = message.text.take(80)
+                            },
                         )
                     }
                     PromptNote(message.text, textColor, Modifier.padding(start = if (onBranch == null) 32.dp else 4.dp))
