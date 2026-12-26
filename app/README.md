@@ -55,7 +55,7 @@ The SVG icon generator is `app/composeApp/tools/generate_app_icons.py` and works
 from any working directory. Application IDs and persisted identities are
 unchanged. Package conventions are documented in [the root README](../README.md#package-conventions).
 
-The Android launcher pairs edge-to-edge rendering with `android:windowSoftInputMode="adjustResize"`; the shared scaffold owns IME padding. Keep this explicit so native window panning cannot move chat controls behind the status bar. `MainActivity` handles orientation/screen-size configuration changes directly; Compose reflows without replacing the activity. Existing-conversation editing retains its input session; initial empty-chat rotation can still lose focus/IME when the navigation shell changes. Draft saveable state still covers other recreation and process death.
+The Android launcher pairs edge-to-edge rendering with `android:windowSoftInputMode="adjustResize"`; the shared scaffold owns IME padding. Keep this explicit so native window panning cannot move chat controls behind the status bar. `MainActivity` handles orientation/screen-size configuration changes directly; Compose reflows without replacing the activity. Existing-conversation editing retains its input session; initial empty-chat rotation can still lose focus/IME when the navigation shell changes. Saved-state restoration covers ordinary draft recreation. Temporary text drafts and pending dictation stay in memory and are not restored after process death.
 
 The shared chat toolbar keeps model selection, speech and Send or Stop together. Enlarged text and recording use a model icon with its full name in the picker and accessibility label. The main icons are 22dp with 48dp targets. Source Serif 4 distinguishes replies from the DM Sans prompt. While writing, tap the chart in the toolbar for live statistics. After completion, the chart sits beside Copy and optional playback. The count appears alongside it when space permits.
 
@@ -63,7 +63,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
-- Chat retains independent drafts and transcripts and releases idle models after backgrounding. Models and Downloads use the full-height window measurement shared by the app shell.
+- Shared Chat now offers searchable local history, temporary conversations and editable branches on Android, iOS and desktop.
 
 - Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
 - Closing the menu by touch leaves the search keyboard dismissed. Keyboard navigation restores focus on the same destination.

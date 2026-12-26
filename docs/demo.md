@@ -155,6 +155,14 @@ Obsolete Model Hub toolbar/context/summary components were removed from producti
 
 Retained-details regression checks simulate removal between visits to the same model: installation actions refresh while the retained README and remote request counts stay unchanged. Legacy layout fixtures now pass header/context/snackbar content explicitly. These are automated maintenance checks; no new device captures are included.
 
+## Saved and temporary chats
+
+Open the history control in **Chat**. Search by title, message or tag, open a result, or start a **Temporary chat**. The library saves regular text turns on this device once the reply finishes or stops. A temporary chat disappears when you replace it. You can read saved text without an installed model.
+
+Use a chat’s menu to pin it, edit its title and tags, or delete it. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
+
+For captures use public sample prompts and a dedicated test profile. Older screenshots below predate the history control.
+
 ## Composer and reply controls
 
 Chat uses a compact model/microphone/Send toolbar. At normal text size the model is a quiet text action, while enlarged text and recording use a model icon with the full name in its accessibility label and picker. Every icon has a 48dp target, tooltip and visible keyboard focus. Recording keeps Stop and Discard; transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Copy reply copies the full answer. You can write the next draft while Stop is visible. Sending waits for the current generation to finish.
@@ -165,7 +173,7 @@ Each workspace has six starter ideas. **Shuffle** switches between two sets of t
 
 For a new image, the moving sky is a placeholder. When the model reports a denoised projection, the preview sharpens with the reported steps. Only a saved image appears as the final result. Turn off Soft glass to skip preview blur. On Android, blur requires Android 12 or newer. Reduced motion keeps the illustration still and removes the animated reveal. Neither setting disables progress labels.
 
-Conversation headers omit the privacy subtitle. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background and opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
+The text chat header indicates local or temporary storage. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background and opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
 
 ### Current chat screens
 

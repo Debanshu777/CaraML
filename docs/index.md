@@ -45,6 +45,8 @@ Inference runs locally after model download. Browsing and downloading require a 
 
 ## What works today
 
+[Saved and temporary chats](demo.md#saved-and-temporary-chats) let you search on-device text history by title, message or tag, or branch from a prompt. Start a temporary chat to keep its turns out of the library.
+
 - Chat, Images and Videos each keep their own draft and conversation while the app is running.
 
 - **Finding a model** starts in [Models](models.md#find-and-manage-models). Hide oversized results, copy the exact repository ID from details, and manage saved files from the storage reading in Device. In Settings, **Sections** jumps to a group of controls.
