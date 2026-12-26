@@ -39,6 +39,10 @@ git submodule status
 
 Keep the pinned upstream commits. CaraML applies patches to a build-owned copy; editing the checked-in submodules is not the normal patch workflow.
 
+## The first Vulkan prompt is slower
+
+Android compiles shader variants on demand. A new backend build, a different shader recipe or cache eviction can trigger compilation again. Compilation is local and does not require a model download. Compare [first use and process restarts](benchmarks.md#vulkan-graph-replay-and-shader-reuse) separately. The app keeps running if the private code cache is unavailable.
+
 ## Vulkan headers or shader compiler are missing
 
 Install the pinned NDK and Vulkan/SPIR-V headers from the [setup guide](getting-started.md). If the native build cannot download Shaderc sources, pass `-PcaramlShadercSourceDir=/absolute/path/to/shaderc`. Use Shaderc v2026.4 with its matching third-party sources and glslang 16.6.0 or later. A host `glslc` executable cannot replace the target compiler. For a CPU build, use:

@@ -151,6 +151,10 @@ def summarize(record):
     engines = record.get("expected_engines")
     if engines is not None:
         validate_engine_pair(names, engines)
+    cache = record.get("candidate_shader_cache")
+    if cache is not None and (cache not in ("empty", "populated") or not record["gpu_requested"]
+                              or not any(p.startswith("candidate:") for p in names)):
+        raise ValueError("Shader cache checks require a Vulkan candidate")
     configurations = {}
     by_name = {p: [] for p in names}
     signatures = set()
@@ -162,6 +166,11 @@ def summarize(record):
             raise ValueError("Unexpected trial order")
         validate_trial(row, PRODUCTION, test, record["gpu_requested"], record["ctx"], record["model"])
         validate_capture(row, name, test, record["diagnostic"])
+        if cache is not None and name.startswith("candidate:"):
+            before = number(row["load"], "shader_files", integer=True)
+            number(row["end"], "shader_files", integer=True, minimum=1)
+            if (before == 0) != (cache == "empty"):
+                raise ValueError("Unexpected candidate shader cache state")
         if record["gpu_requested"] and record["model_sha256"] == STARTER_SHA256 and row["load"]["layers"] != 17:
             raise ValueError("Expected all 17 starter layers on Vulkan")
         probe = row["load"]["probe"]
@@ -186,10 +195,12 @@ def summarize(record):
         return result
     def metrics(r):
         warmup, speed, follow = r["turns"]
-        # Old archives report only warm timings. Engine comparisons also
-        # need the first prompt, when the Vulkan compiler can populate its cache.
-        startup = {} if engines is None else {"init_ms": r["load"]["init_ms"],
-                                              "cold_first_ms": warmup["first_ms"]}
+        # Preserve the original summaries when replaying older archives.
+        startup = {}
+        if engines is not None or record.get("measure_startup"):
+            startup = {"init_ms": r["load"]["init_ms"], "cold_first_ms": warmup["first_ms"]}
+        if record.get("measure_startup"):
+            startup["init_to_first_ms"] = r["load"]["init_ms"] + r["load"]["load_ms"] + warmup["first_ms"]
         return {"load_ms": r["load"]["load_ms"], "loaded_pss_kib": r["load"]["pss_kib"],
                 **startup,
                 "followup_ms": follow["reply_ms"], "followup_first_ms": follow["first_ms"],
@@ -213,6 +224,8 @@ def main(argv):
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--expected-engines", nargs=2, metavar=("CONTROL", "CANDIDATE"),
                         help="Require these exact engine labels for matched presets across two APKs")
+    parser.add_argument("--candidate-shader-cache", choices=("empty", "populated"),
+                        help="Check the candidate's private Vulkan shader directory before each trial")
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--profiles", required=True, nargs="+",
@@ -225,6 +238,8 @@ def main(argv):
     parser.add_argument("--diagnostic", action="store_true")
     args = parser.parse_args(argv)
     names = args.profiles
+    if args.candidate_shader_cache and (not args.gpu or not any(p.startswith("candidate:") for p in names)):
+        parser.error("Shader cache checks require a Vulkan candidate")
     if args.expected_engines:
         validate_engine_pair(names, args.expected_engines)
     if (args.output.exists() or args.model.suffix != ".gguf"
@@ -262,6 +277,9 @@ def main(argv):
                   android=shell("getprop", "ro.build.version.release"), samples=[])
     if args.expected_engines:
         result["expected_engines"] = args.expected_engines
+    result["measure_startup"] = True
+    if args.candidate_shader_cache:
+        result["candidate_shader_cache"] = args.candidate_shader_cache
     args.output.parent.mkdir(parents=True, exist_ok=True)
     def save():
         args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")

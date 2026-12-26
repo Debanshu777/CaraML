@@ -7,6 +7,8 @@ producer remain at the repository root.
 
 Mobile setup starts with **LFM2.5 350M QAD Q4_0** (209.2 MiB). Dictation and read-aloud start unchecked. With both options the transfer is **343.8 MiB** and model files occupy about **376.1 MiB** after preparing the English voice. The app and temporary files require additional space.
 
+Android Vulkan builds can use up to 32 MiB of additional private code cache for compiled shaders. Android may evict it. The next use of a missing shader recompiles it locally. Clearing this directory does not remove models or chats.
+
 For scale, the [December 24 Android benchmark APK](../benchmarks/android/results/pixel9-onboarding-2026-12-24.json) was **147.4 MiB** with arm64 and x86_64 libraries. APK size depends on the build and CPU targets.
 
 [Download and storage breakdown](../docs/models.md#android-and-ios-onboarding-models) · [Pixel 9 response time, memory and sample answers](../docs/benchmarks.md#small-chat-models-on-pixel-9) · [Android benchmark procedure](../benchmarks/android/README.md#small-chat-models-on-pixel-9)
@@ -57,6 +59,7 @@ The shared chat UI uses one compact toolbar for model selection, speech and Send
 
 ## Recent Changes
 
+- The Android app supplies a private, evictable Vulkan shader directory to both native engines. Cache misses fall back to local compilation.
 - A new native engine identity separates load and performance history for the updated chat and image engines. Installed models and conversations remain available.
 - Added a [size and performance guide](#mobile-setup-and-performance) for choosing between the onboarding pack and a separate chat model.
 - [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) offers LFM2.5 chat with independently selectable speech downloads. Android asks about notifications once per process and continues if you decline.

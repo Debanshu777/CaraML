@@ -39,6 +39,7 @@ Inference runs locally after model download. Browsing and downloading require a 
 | Learn from the KMP implementation | [Architecture and module map](architecture.md) |
 | Explore the experimental SDK | [SDK boundaries and limits](architecture.md#sdk-boundaries-and-ownership) |
 | Fix a bug or improve the docs | [Contribution guide](development.md) |
+| Check Vulkan memory and startup | [Graph replay and shader reuse](benchmarks.md#vulkan-graph-replay-and-shader-reuse) |
 | Compare the updated native engines | [Pixel 9 upgrade check](benchmarks.md#native-engine-upgrade) |
 | Evaluate performance claims | [Reproducible benchmarks](benchmarks.md) |
 

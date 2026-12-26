@@ -161,7 +161,23 @@ add_test(NAME llama_chat_history_test COMMAND llama_chat_history_test)
 add_test(NAME llama_stream_finalization_test COMMAND llama_stream_finalization_test)
 add_test(NAME llama_fit_memory_test COMMAND llama_fit_memory_test)
 
+add_executable(llama_vulkan_prompt_policy_test
+    "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/vulkan_prompt_policy_test.cpp")
+target_link_libraries(llama_vulkan_prompt_policy_test PRIVATE ggml-base)
+target_include_directories(llama_vulkan_prompt_policy_test PRIVATE $<TARGET_PROPERTY:ggml-base,INCLUDE_DIRECTORIES>)
+target_compile_definitions(llama_vulkan_prompt_policy_test PRIVATE $<TARGET_PROPERTY:ggml-base,COMPILE_DEFINITIONS>)
+add_test(NAME llama_vulkan_prompt_policy_test COMMAND llama_vulkan_prompt_policy_test)
+
 if(CMAKE_SYSTEM_NAME MATCHES "^(Darwin|Linux)$")
+    # Test the same POSIX file cache Android uses without loading a Vulkan driver.
+    add_executable(llama_vulkan_shader_cache_test
+        "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/vulkan_shader_cache_test.cpp"
+        "${LLAMA_SRC}/vendor/hash/sha256/sha256.c")
+    target_include_directories(llama_vulkan_shader_cache_test PRIVATE
+        "${LLAMA_SRC}/ggml/src/ggml-vulkan" "${LLAMA_SRC}/vendor/hash")
+    target_compile_options(llama_vulkan_shader_cache_test PRIVATE -UNDEBUG)
+    add_test(NAME llama_vulkan_shader_cache_test COMMAND llama_vulkan_shader_cache_test)
+
     # The fixture instruments the patched backend in its own translation unit.
     # Use the same include paths and ABI definitions as the static GGML archive.
     add_executable(llama_demand_zero_kv_test

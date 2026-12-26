@@ -4,6 +4,27 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 # On-device AI benchmarks
 
+## Vulkan graph replay and shader reuse
+
+On Pixel 9, GGML kept a second recorded graph when the same prompt ran again. The Mali-G715 path now skips that capture and preserves the single-token decode graph. Android stores compiled shader variants in private, evictable storage. First use of a new variant still compiles it. A later launch can reuse the result and still has to create GPU pipelines.
+
+On 26 December 2026 we compared the updated engines at `3b864c4a` with these changes on a Pixel 9. All four fresh-process pairs used LFM2.5 350M QAD Q4_0, a 4,096-token capacity and 17 Vulkan layers. The candidate started with 36 cached shaders. Output and token events matched on every turn.
+
+| Median across four runs per build | Updated engines | With prompt and cache changes |
+| --- | ---: | ---: |
+| First prompt to first token | 3.27 s | 1.93 s |
+| Engine initialization, model load and first prompt to first token | 3.50 s | 2.18 s |
+| Peak process PSS during the 96-token reply | 910.2 MiB | 759.6 MiB |
+| Warm decode | 73.1 tokens/s | 74.1 tokens/s |
+| Complete 96-token reply | 1.55 s | 1.53 s |
+| Complete 24-token follow-up | 541 ms | 500 ms |
+
+**First use still pays for compilation.** In a separate pair with an empty shader directory, the first prompt took 3.13 s versus 3.28 s to reach the first token. With initialization and model load included, the times were 3.54 s and 3.50 s. These figures exclude UI startup. Across the four restarts, model load alone rose from 190 to 208 ms. The startup gain came from processing the first prompt. Warm reply time improved in two pairs. The short test shows similar decode speed and cannot establish a further throughput gain.
+
+[Reproduction steps and evidence](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/vulkan.md) include the cache state at the start of a process and distinguish diagnostic runs from paired timings. The long prompt, recall, cancel, recovery and reload checks matched. Both [SD-Turbo image checks](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/results/pixel9-vulkan-sd-turbo-2026-12-26.json) matched the previous PNG exactly. Thermal throttling excludes both image runs from speed comparisons.
+
+The [score trace](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/results/pixel9-response-divergence-2026-12-26.json) also explains the earlier engine comparison. The same 40 input tokens produced slightly different scores. Vulkan changed one word in 96 tokens, from “pollution” to “salt.” CPU changed punctuation at token 47 and the continuation changed. Both versions chose the highest adjusted score at every measured step. The trace does not identify a specific kernel or establish a quality change.
+
 ## Native engine upgrade
 
 **26 December 2026, Pixel 9.** The move to llama.cpp b13719 and stable-diffusion.cpp master-1307 changed the 96-token replies on CPU and Vulkan. The multi-turn checks still matched through cancellation, recovery and reload. The [full study](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/android/cpp-study/upstream.md) keeps the mismatches visible and excludes them from speed claims.

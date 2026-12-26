@@ -80,7 +80,7 @@ This prevents duplicate symbol errors from linking two independent GGML builds.
 - JNI headers from `JAVA_HOME`
 - Output: `llama_runner.so`, `diffusion_runner.so`
 - Llama builds default to Vulkan on arm64. Use `-PcaramlAndroidBackend=cpu` for an explicit CPU build; diffusion-only builds default to CPU.
-- The Vulkan profile packages arm64 GPU support alongside an x86_64 CPU fallback. Shaderc compiles the requested variants on the target. First use can cost more than subsequent runs in the same process.
+- The Vulkan profile packages arm64 GPU support alongside an x86_64 CPU fallback. Shaderc compiles the requested variants on the target. The Android launcher supplies a private shader cache. First use still incurs compilation. Later processes can reuse optimized SPIR-V for the same native build and recipe. GPU pipeline creation still runs.
 - The first Vulkan build downloads [four SHA-256-pinned source archives](../libraries/llama.cpp/ggml/src/ggml-vulkan/cmake/shaderc/sources.json). To reuse a local Shaderc v2026.4 source tree with matching glslang, SPIRV-Tools and SPIRV-Headers under `third_party`, pass `-PcaramlShadercSourceDir=/absolute/path/to/shaderc`. The former host compiler override is obsolete.
 
 ### iOS CMakeLists.txt
@@ -147,7 +147,9 @@ libraries/patches/
     ├── 0008-android-release-copied-weight-pages.patch
     ├── 0009-android-demand-zero-cpu-kv.patch
     ├── 0010-vulkan-sparse-embedding.patch
-    └── 0013-android-preserve-q6-k.patch
+    ├── 0013-android-preserve-q6-k.patch
+    ├── 0014-mali-skip-prompt-capture.patch
+    └── 0015-android-vulkan-shader-cache.patch
 ```
 
 `preparePatchedLlamaSource` recreates `nativeEngine/build/patched-native-sources/llama.cpp` from the pinned upstream tree, then applies each patch with `git apply`. Submodule worktrees stay immutable. The [patch guide](../libraries/patches/README.md#bumping-a-submodule) covers pin checks and verification after an update.
@@ -170,6 +172,7 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
+- [Patches 0014 and 0015](../libraries/patches/README.md#android-vulkan-replay-and-shader-cache) keep Mali-G715 decode replay while skipping prompt capture and allow Android to reuse compiled SPIR-V. Desktop tests cover the graph predicate and POSIX cache.
 - Android keeps Q6_K tensors in a lossless layout instead of expanding and rounding them to Q8 on load. See the [engine comparison](../benchmarks/android/cpp-study/upstream.md).
 - Updated llama.cpp to `b13719` and stable-diffusion.cpp to `master-1307-0a45f1e`. Both use the same GGML implementation. Retained the [Android memory patches](../libraries/patches/README.md#android-model-and-kv-memory) and switched to upstream small-graph scheduling and target-side Shaderc.
 

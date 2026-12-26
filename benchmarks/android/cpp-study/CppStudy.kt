@@ -90,6 +90,14 @@ class CppStudy : Instrumentation() {
 
             val probe = RunnerProbe(args.getString("preset", "stock"), gpu, ctx)
             val config = probe.config()
+            // Count private cache entries outside timing. Present files alone
+            // cannot prove a hit, since the backend checks their identity too.
+            val shaderDir = File(targetContext.codeCacheDir, "caraml-vulkan")
+            fun cacheEntries(): Int {
+                if (android.system.Os.getenv("CARAML_VK_SPIRV_CACHE") != shaderDir.absolutePath) return -1
+                return shaderDir.listFiles()?.count { it.name.endsWith(".spv") && it.length() > 0 } ?: -1
+            }
+            val entriesAtStart = cacheEntries()
             val diagnostic = args.getString("diagnostic") == "1"
             if (diagnostic) android.system.Os.setenv("CARAML_VK_DIAG", "1", true)
             fun snapshot(phase: String) {
@@ -111,6 +119,7 @@ class CppStudy : Instrumentation() {
             check(if (gpu == 0) actual == 0 else actual > 0)
             check(engine.getContextLimit() == ctx)
             report("load", JSONObject().put("probe", probe.describe(config)).put("variant", variant).put("model", model.name).put("layers", actual)
+                .put("shader_files", entriesAtStart)
                 .put("init_ms", (loadStart - initStart) / 1e6).put("load_ms", (loadEnd - loadStart) / 1e6)
                 .put("pss_kib", pss()).put("start_c", startTemp).put("thermal", power.currentThermalStatus)
                 .put("context", ctx).put("pid", android.os.Process.myPid()).put("engine", engine.engineVersion()))
@@ -221,6 +230,7 @@ class CppStudy : Instrumentation() {
                 snapshot("settled")
             }
             report("complete", JSONObject().put("end_c", temperature()).put("pss_kib", pss())
+                .put("shader_files", cacheEntries())
                 .put("thermal", power.currentThermalStatus))
             result = Activity.RESULT_OK
         } catch (e: Exception) {

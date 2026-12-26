@@ -28,6 +28,7 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- [Pixel 9 Vulkan trials](android/cpp-study/vulkan.md) separate first use, reuse and warm generation. [Token scores](android/cpp-study/vulkan.md#why-the-engine-upgrade-changed-the-reply) identify where the previous engine upgrade changed the output.
 - [Pixel engine comparisons](android/cpp-study/upstream.md) can pin a different engine label for each APK while requiring identical outputs. The [diffusion probe](diffusion/README.md) now uses checked options and reads image tensors from the result.
 - [Pixel inference profiles](android/cpp-study/inference.md) compare first-token delay, throughput and whole replies. Separate diagnostics track Vulkan allocations through shutdown.
 - The [Pixel 9 C++ comparison](android/cpp-study/README.md) records 26.2% lower median peak process memory for CPU chat and similar total reply time. Use `android cpp` to repeat the comparisons.

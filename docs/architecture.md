@@ -109,6 +109,12 @@ the selected native code, with GGML shared by both engines. The image bridge own
 
 The [Android GGUF runner](benchmarks.md#android-c-runner-comparison) manages two independent lifetimes. The read-only model mapping can outlive copies made for CPU packing or Vulkan upload. After a synchronous copy, the loader may discard complete interior file pages. For LFM2 with a separate Vulkan output buffer, it also waits until all uploads finish, checks the tied input address against the original GGUF and releases complete mapped pages. Sparse row lookups can fault those pages back in. Shared edge pages remain resident under the usual OS policy. Locked, lazy and verification loads skip these hints. See the [Pixel measurements](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory). The CPU attention cache uses a separate zero-initialized allocation, owned by its canonical GGML buffer. If mapping fails, the allocator clears aligned heap storage. Context reuse still depends on the matching token prefix. The runner keeps prompt tokens in place and starts decoding at the first uncached index. It preserves the end-of-generation template suffix and commits the final assistant text once. No tensor pointers cross the Kotlin interface.
 
+### Android Vulkan resource lifetimes
+
+Vulkan replay retains command buffers and descriptor sets for recurring graph shapes. On Mali-G715, a multi-column weight projection with a matching multi-token KV write skips capture. The single-token decode graph remains eligible. A shape change triggers a fresh decision. Other device IDs keep upstream scheduling and capture behavior.
+
+Separately, the Android launcher sets the private shader directory before either engine starts. GGML validates the native build, shader inputs and cached bytes before using SPIR-V from an earlier process. A miss uses normal compilation. Entries can outlive a session, while driver pipelines and replay resources belong to the live backend. The [Pixel study](benchmarks.md#vulkan-graph-replay-and-shader-reuse) measures both lifetimes.
+
 ## Current SDK Limits
 
 - **Storage and downloads:** the file store coordinates one instance, with no

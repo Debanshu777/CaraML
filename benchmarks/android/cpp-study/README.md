@@ -2,6 +2,7 @@
 
 ## Recent Changes
 
+- The [shader reuse comparison](vulkan.md) checks the candidate shader directory at process start. Timings now include the first prompt as well as the warm turn.
 - Use `--expected-engines CONTROL CANDIDATE` for version upgrades with matching presets. The two labels are mandatory in the recorded order when this option is used. Default comparisons still require one engine version.
 - The [follow-up inference study](inference.md) measures CPU scheduling, Vulkan kernels, prompt batching and memory after unload. It uses the `android inference` command. The original `android cpp` protocol follows.
 

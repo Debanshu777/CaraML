@@ -16,6 +16,8 @@ Shared guidance for AI coding agents working in this repository.
 python3 benchmarks/run.py android onboarding --serial SERIAL
 # Isolated native comparison. See benchmarks/android/cpp-study/README.md for APK and device setup.
 python3 benchmarks/run.py android cpp --help
+# For Vulkan startup, separate --candidate-shader-cache empty and populated trials.
+# See benchmarks/android/cpp-study/vulkan.md for the two-APK procedure.
 python3 benchmarks/run.py android inference --help
 
 # Desktop (JVM) - run directly

@@ -380,6 +380,8 @@ with `--model sdxl-turbo --quantized 1`; the original FP16 download is preserved
 
 ## Recent Changes
 
+- Both [Pixel shader cache checks](results/pixel9-vulkan-sd-turbo-2026-12-26.json) reproduced the final upgrade’s SD-Turbo PNG byte for byte. Thermal throttling ruled out timing comparisons. To check reuse, repeat the [upgrade command](#native-engine-upgrade) with a new tag and omit `--transfer`.
+
 - Added the [Pixel 9 engine comparison](#native-engine-upgrade) and isolated Android test package selection.
 
 - Updated the standalone GPU probe to use checked options and result-owned

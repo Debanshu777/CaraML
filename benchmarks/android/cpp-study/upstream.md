@@ -1,5 +1,7 @@
 # Pixel 9 native engine upgrade
 
+The [follow-up study](vulkan.md) isolates the extra replay resources and traces the first different tokens. The upgrade measurements below refer to the earlier builds.
+
 On 26 December 2026 we compared the optimized C++ runner at `0c82951f` with
 [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/releases/tag/b13719)
 and [stable-diffusion.cpp master-1307](https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1307-0a45f1e).
@@ -89,7 +91,7 @@ All content, reasoning and token event hashes matched.
 Replay reuses recorded GPU work. It accounted for about **152 MiB** of extra
 peak PSS in this test and increased decode throughput by about **24%**.
 This isolates one contributor. The separate diagnostic and timing runs
-cannot be added together. CaraML retains upstream defaults.
+cannot be added together. The upgrade used upstream defaults. The follow-up narrows capture on Mali-G715.
 
 [Disabling SPIR-V optimization](../results/pixel9-inference-upstream-vk-opt-2026-12-26.json)
 on the final APK shortened the median time to the first token of the first

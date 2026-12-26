@@ -65,6 +65,40 @@ class InferenceTest(unittest.TestCase):
         self.assertAlmostEqual(metric["pin"]["paired_percent"], 40)  # median of -20% and +100%
         self.assertEqual(metric["pin"]["lower"], 1)
 
+    def test_startup_is_measured_from_the_first_prompt_and_excluded_on_drift(self):
+        record = pair()
+        self.assertNotIn("cold_first_ms", inference.summarize(record)["metrics"])
+        record["measure_startup"] = True
+        for row in record["samples"]:
+            row["load"].update(init_ms=10, load_ms=20)
+        metrics = inference.summarize(record)["metrics"]
+        for name in record["profiles"]:
+            cold = [r["turns"][0]["first_ms"] for r in record["samples"] if r["profile"] == name]
+            self.assertAlmostEqual(metrics["cold_first_ms"]["medians"][name], sum(cold) / len(cold))
+            self.assertAlmostEqual(metrics["init_to_first_ms"]["medians"][name], 30 + sum(cold) / len(cold))
+        record["samples"][0]["turns"][0]["events_sha256"] = "0" * 64
+        self.assertEqual(inference.summarize(record), {"status": "parity_failed"})
+
+    def test_shader_cache_requires_the_expected_initial_state_and_published_files(self):
+        record = json.loads((SCREEN.parent / "pixel9-inference-upstream-vk-final-2026-12-26.json").read_text())
+        record["candidate_shader_cache"] = "empty"
+        rows = [r for r in record["samples"] if r["profile"].startswith("candidate:")]
+        with self.assertRaisesRegex(ValueError, "shader_files"):
+            inference.summarize(record)
+        for row in rows:
+            row["load"]["shader_files"] = 0
+            row["end"]["shader_files"] = 36
+        self.assertEqual(inference.summarize(record), {"status": "parity_failed"})
+        record["candidate_shader_cache"] = "populated"
+        with self.assertRaisesRegex(ValueError, "shader cache state"):
+            inference.summarize(record)
+        for row in rows:
+            row["load"]["shader_files"] = 36
+        self.assertEqual(inference.summarize(record), {"status": "parity_failed"})
+        rows[-1]["end"]["shader_files"] = 0
+        with self.assertRaisesRegex(ValueError, "shader_files"):
+            inference.summarize(record)
+
     def test_candidate_needs_its_own_apk_and_uses_unprefixed_preset(self):
         record = pair()
         record["profiles"][1] = "candidate:pin"

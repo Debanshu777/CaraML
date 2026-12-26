@@ -491,7 +491,11 @@ val llamaNativeTestTargets = buildList {
     add("llama_chat_history_test")
     add("llama_stream_finalization_test")
     add("llama_fit_memory_test")
-    if (desktopPlatform == "macos" || desktopPlatform == "linux") add("llama_demand_zero_kv_test")
+    add("llama_vulkan_prompt_policy_test")
+    if (desktopPlatform == "macos" || desktopPlatform == "linux") {
+        add("llama_demand_zero_kv_test")
+        add("llama_vulkan_shader_cache_test")
+    }
 }
 
 val compileLlamaRunnerHardeningTestDesktop by tasks.registering(Exec::class) {

@@ -5,6 +5,7 @@ Patches stay in the main repo so the pinned upstream submodule remains immutable
 
 ## Recent Changes
 
+- Android Vulkan can reuse verified shader binaries. Mali-G715 skips recording prompt graphs with multi-token KV writes and keeps decode replay.
 - Patch 0013 keeps Q6_K weights in their original quantization on Android. Other supported KleidiAI formats remain enabled.
 - Rebased the Android loader, CPU cache, Vulkan admission and probe patches on llama.cpp b13719. Upstream now handles Xe shader capabilities, small submissions and FP16 zero literals. See the [previous Pixel measurements](../../benchmarks/android/cpp-study/inference.md).
 
@@ -106,6 +107,13 @@ This extends the whole-page calculation in patch 0008. It checks the device regi
 ### `0013-android-preserve-q6-k.patch`
 
 [Upstream KleidiAI support](https://github.com/ggml-org/llama.cpp/pull/29219) expands Q6_K tensors to floats a row at a time, then rounds each weight to Q8 and packs a new matrix. Android declines that one combination for matrix multiplication. This preserves the original quantization and allows GGML to use the existing Q6_K repacker or the native layout. The [Pixel 9 check](../../benchmarks/android/cpp-study/upstream.md) used a 65,536 × 1,024 tied embedding. Q4_0 and Q8_0 remain eligible for KleidiAI.
+
+### Android Vulkan replay and shader cache
+
+- `0014-mali-skip-prompt-capture.patch` checks the graph only when GGML would first capture it. ARM device `0xb8a20000` skips capture when a multi-column weight projection and an I64 KV row write have the same token count. New shapes reset the decision. One-token decoding, unrelated batched work and other GPU IDs keep upstream behavior. The patch leaves scheduling, attention and shader math unchanged.
+- `0015-android-vulkan-shader-cache.patch` wraps Android's statically linked Shaderc path. CaraML sets `CARAML_VK_SPIRV_CACHE` to the private `caraml-vulkan` child of Android's code cache at application startup. Without that directory the backend compiles normally. The key includes the shared library's ELF build ID, shader recipe, optimization flag, fusion epilogue and slot count. It stores the SPIR-V payload with a digest covering the key and bytes. A missing build ID, unsuitable permissions, malformed entry, interrupted write or lock conflict results in a miss.
+- Each recipe checks up to four slots among 256 files capped at 128 KiB each. File locks are nonblocking. Reads and writes use the descriptor verified under the private directory. The cache stores compiled programs only. It contains no token IDs, prompts or model weights. Android may evict files or clear the directory during an update.
+- `verifyProject` exercises the actual predicate on synthetic GGML graphs and the actual file cache on macOS and Linux. See the [Pixel study](../../benchmarks/android/cpp-study/vulkan.md) for the separate device checks.
 
 ### Superseded Vulkan patches
 
