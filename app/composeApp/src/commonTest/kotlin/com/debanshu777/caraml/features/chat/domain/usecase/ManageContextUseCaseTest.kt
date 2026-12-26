@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ManageContextUseCaseTest {
@@ -34,6 +35,48 @@ class ManageContextUseCaseTest {
         useCase.restore(emptyList())
         assertEquals("", repository.exchange)
         assertEquals(2, repository.resetCalls)
+    }
+
+    @Test
+    fun oversizedRestoreRetriesOnlyTheLatestExchangeWithoutSplittingEmoji() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(false, true)))
+        val useCase = ManageContextUseCase(repository, ChatConfig(fallbackSummaryCharLimit = 5))
+        val result = useCase.restore(listOf(
+            ChatMessage(role = MessageRole.User, text = "older question"),
+            ChatMessage(role = MessageRole.Assistant, text = "older answer"),
+            ChatMessage(role = MessageRole.User, text = "last🌿 prompt"),
+            ChatMessage(role = MessageRole.Assistant, text = "reply to prompt", thinking = "private"),
+            ChatMessage(role = MessageRole.User, text = "failed"),
+            ChatMessage(role = MessageRole.Assistant, text = "oops", delivery = MessageDelivery.Error),
+        ))
+        assertEquals(ContextResetResult.Success, result)
+        assertFalse(useCase.needsReset())
+        assertEquals(2, repository.resetCalls)
+        assertEquals("User: last\nAssistant: reply", repository.exchange)
+    }
+
+    @Test
+    fun rejectedRestoreStaysPendingAndNeverRetriesWithAnEmptyConversation() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(false, false, true)))
+        val useCase = ManageContextUseCase(repository, ChatConfig(fallbackSummaryCharLimit = 3))
+        val result = useCase.restore(listOf(
+            ChatMessage(role = MessageRole.User, text = "question"),
+            ChatMessage(role = MessageRole.Assistant, text = "answer"),
+        ))
+        assertEquals(ContextResetResult.Failure, result)
+        assertTrue(useCase.needsReset())
+        assertEquals(2, repository.resetCalls)
+        assertEquals("User: que\nAssistant: ans", repository.exchange)
+    }
+
+    @Test
+    fun failedBlankResetCannotFallThroughToTheResidentConversation() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(false, true)))
+        val useCase = ManageContextUseCase(repository, ChatConfig())
+        assertEquals(ContextResetResult.Failure, useCase.restore(emptyList()))
+        assertTrue(useCase.needsReset())
+        assertEquals("", repository.exchange)
+        assertEquals(1, repository.resetCalls)
     }
 
     @Test

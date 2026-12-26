@@ -276,14 +276,14 @@ internal fun ModelHubTabLayout(
                 ),
             ) {
                 if (scrollHeader) {
-                    item(key = "model-page-header") {
+                    item(key = "model-page-header", contentType = "page-header") {
                         Column(Modifier.fillMaxWidth().padding(end = endInset, bottom = AppTheme.spacing.spacing24)) {
                             header?.invoke()
                         }
                     }
                 }
-                item(key = "model-context") { Column(Modifier.padding(end = endInset)) { context() } }
-                item(key = "model-summary") {
+                item(key = "model-context", contentType = "model-context") { Column(Modifier.padding(end = endInset)) { context() } }
+                item(key = "model-summary", contentType = "model-summary") {
                     Column(Modifier.padding(end = endInset)) {
                         toolbar()
                         summary()
@@ -462,11 +462,14 @@ internal fun SearchTabContent(
                 }
                 if (isLlmHub && models.isNotEmpty() && !results.initialLoading && results.initialError == null) {
                     val priority by viewModel.browsePriority.collectAsStateWithLifecycle()
-                    val pick = remember(models, results.recommendations) {
-                        suggestedModel(models.mapNotNull { results.recommendationById[it.id] })
+                    val (pick, reason) = remember(models, results.recommendations) {
+                        val candidates = models.mapNotNull { results.recommendationById[it.id] }
+                        val candidate = suggestedModel(candidates)
+                        candidate to if (candidate == null) noSuggestionReason(candidates) else null
                     }
                     ModelSuggestion(
                         candidate = pick,
+                        noMatchReason = reason,
                         priority = priority,
                         onPriority = viewModel::setBrowsePriority,
                         onOpen = {
@@ -492,7 +495,7 @@ internal fun SearchTabContent(
         },
         results = {
             modelHubResultItems(
-                isLoading = results.initialLoading,
+                isLoading = results.initialLoading || (isLlmHub && results.waitingForFirstQuery),
                 hasResponse = results.models.isNotEmpty() ||
                         (results.key != null && !results.initialLoading && results.initialError == null),
                 errorMessage = results.initialError,

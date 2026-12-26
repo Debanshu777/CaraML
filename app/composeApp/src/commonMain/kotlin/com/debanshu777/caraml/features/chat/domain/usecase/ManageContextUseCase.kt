@@ -29,7 +29,7 @@ class ManageContextUseCase(
     /** A freshly loaded runner has no conversation. Restore only completed text exchanges. */
     suspend fun restore(messages: List<ChatMessage>): ContextResetResult {
         resetPending = true
-        val recent = messages.asReversed().asSequence().windowed(2)
+        val exchanges = messages.asReversed().asSequence().windowed(2)
             .filter { (answer, question) ->
                 question.role == MessageRole.User && answer.role == MessageRole.Assistant &&
                     answer.delivery != MessageDelivery.Error && answer.text.isNotBlank() &&
@@ -37,13 +37,27 @@ class ManageContextUseCase(
             }
             .take(config.fallbackSummaryMessageCount / 2)
             .toList().asReversed()
-            .joinToString("\n") { (answer, question) ->
-                "User: ${question.text.take(768)}\nAssistant: ${answer.text.take(1280)}"
+        val recent = exchanges.joinToString("\n") { (answer, question) ->
+            "User: ${question.text.excerpt(768)}\nAssistant: ${answer.text.excerpt(1280)}"
+        }
+        var restored = inferenceRepository.resetContextWithSummary("", recent)
+        // A smaller model may reject the previous model's context. Keep both sides of the
+        // latest exchange and never silently replace a nonempty conversation with a blank one.
+        if (!restored && exchanges.isNotEmpty() && config.fallbackSummaryCharLimit > 0) {
+            val (answer, question) = exchanges.last()
+            val limit = config.fallbackSummaryCharLimit
+            val prompt = question.text.excerpt(limit)
+            val reply = answer.text.excerpt(limit)
+            val shorter = "User: $prompt\nAssistant: $reply"
+            if (prompt.isNotBlank() && reply.isNotBlank() && shorter.length < recent.length) {
+                restored = inferenceRepository.resetContextWithSummary("", shorter)
             }
-        val restored = inferenceRepository.resetContextWithSummary("", recent)
+        }
         resetPending = !restored
         return if (restored) ContextResetResult.Success else ContextResetResult.Failure
     }
+
+    private fun String.excerpt(limit: Int): String = take(limit).dropLastWhile { it.isHighSurrogate() }
 
     suspend fun resetContext(messages: List<ChatMessage>): ContextResetResult {
         AppLogger.i(TAG) {

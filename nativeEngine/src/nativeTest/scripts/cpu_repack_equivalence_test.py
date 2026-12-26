@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Compare the patched CPU repacker byte-for-byte with the pinned implementation.
 
-Applies only patch 0007 to a temporary source copy, extracts the actual four
-functions, and compiles both versions against upstream layout declarations. No
-model, native engine build, Gradle invocation or submodule mutation is needed.
+Applies patch 0007 to a build-owned copy. The standalone CMake project uses the
+upstream layout declarations without building the full engine or editing the pin.
 """
 import argparse
 import os
@@ -11,7 +10,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -44,16 +42,18 @@ def main():
     patch = ROOT / "libraries/patches/llama.cpp/0007-cpu-repack-constant-interleave.patch"
     harness = ROOT / "nativeEngine/src/nativeTest/cpp/cpu_repack_equivalence_test.cpp"
     original = (pinned / relative).read_text()
-    with tempfile.TemporaryDirectory(prefix="caraml-repack-") as temp:
-        temp = Path(temp)
-        target = temp / relative
-        target.parent.mkdir(parents=True)
-        target.write_text(original)
-        subprocess.run([args.git, "apply", "--check", str(patch)], cwd=temp, check=True)
-        subprocess.run([args.git, "apply", str(patch)], cwd=temp, check=True)
-        candidate = target.read_text()
-        names = ["make_block_q4_Kx8", "make_block_q6_Kx8", "repack_q4_K_to_q4_K_8_bl", "repack_q6_K_to_q6_K_8_bl"]
-        translation = '''#include "repack.h"
+    build = ROOT / "nativeEngine/build/cpu-repack" / ("sanitize" if args.sanitize else "release")
+    source = build / "source"
+    target = source / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(original)
+    subprocess.run([args.git, "apply", "--directory", source.relative_to(ROOT).as_posix(), str(patch)],
+                   cwd=ROOT, check=True)
+    candidate = target.read_text()
+    if candidate == original:
+        raise RuntimeError("CPU repack patch did not change the reference source")
+    names = ["make_block_q4_Kx8", "make_block_q6_Kx8", "repack_q4_K_to_q4_K_8_bl", "repack_q6_K_to_q6_K_8_bl"]
+    translation = '''#include "repack.h"
 #include <cassert>
 #include <cstring>
 #undef GGML_ASSERT
@@ -62,22 +62,22 @@ extern "C" int64_t ggml_nrows(const ggml_tensor * tensor) {
     return tensor->ne[1] * tensor->ne[2] * tensor->ne[3];
 }
 '''
-        for namespace, source in (("reference", original), ("candidate", candidate)):
-            translation += f"namespace {namespace} {{\n" + "\n".join(extract(source, name) for name in names) + "\n}\n"
-        translation += harness.read_text()
-        generated = temp / "equivalence.cpp"
-        generated.write_text(translation)
-        if args.keep_generated:
-            args.keep_generated.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(generated, args.keep_generated)
-        binary = temp / ("equivalence.exe" if os.name == "nt" else "equivalence")
-        command = [args.compiler, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
-                   "-isystem", str(pinned / "ggml/src/ggml-cpu"), "-isystem", str(pinned / "ggml/src"),
-                   "-isystem", str(pinned / "ggml/include"), str(generated), "-o", str(binary)]
-        if args.sanitize:
-            command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
-        subprocess.run(command, check=True)
-        subprocess.run([str(binary)], check=True)
+    for namespace, source in (("reference", original), ("candidate", candidate)):
+        translation += f"namespace {namespace} {{\n" + "\n".join(extract(source, name) for name in names) + "\n}\n"
+    translation += harness.read_text()
+    generated = build / "equivalence.cpp"
+    generated.write_text(translation)
+    if args.keep_generated:
+        args.keep_generated.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(generated, args.keep_generated)
+    cmake = os.environ.get("CMAKE_PATH") or "cmake"
+    ctest = os.environ.get("CTEST_PATH") or "ctest"
+    subprocess.run([cmake, "-S", str(harness.parent), "-B", str(build),
+                    "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_CXX_COMPILER={shutil.which(args.compiler) or args.compiler}",
+                    f"-DGGML_SOURCE={pinned / 'ggml'}",
+                    f"-DCARAML_REPACK_SANITIZE={'ON' if args.sanitize else 'OFF'}"], check=True)
+    subprocess.run([cmake, "--build", str(build), "--config", "Release"], check=True)
+    subprocess.run([ctest, "--test-dir", str(build), "-C", "Release", "--no-tests=error", "--verbose"], check=True)
 
 
 if __name__ == "__main__":

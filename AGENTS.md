@@ -34,6 +34,7 @@ python3 benchmarks/run.py android inference --help
 ./gradlew :buildSrc:test                                  # iOS tool discovery
 ./gradlew :app:composeApp:jvmTest --tests '*core.speech.*' # Dictation and long-reply regressions
 ./gradlew verifyProject                                   # Preferred local/CI JVM + native gate
+./gradlew :nativeEngine:testCpuRepackEquivalence           # Standalone CMake/CTest under nativeEngine/build/cpu-repack
 ./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke # Relocated packaged runtime check
 ./gradlew :app:composeApp:allTests                             # All platform tests
 ./gradlew :app:composeApp:jvmTest                              # JVM tests only

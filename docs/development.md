@@ -18,6 +18,14 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+The CPU repack check runs as a standalone CTest project in `nativeEngine/build/cpu-repack`. Use `python3 nativeEngine/src/nativeTest/scripts/cpu_repack_equivalence_test.py --sanitize` for the optional ASan and UBSan build. It retains the generated source and binary in the separate `sanitize` build directory.
+
+For the stacked chat and device changes, run `./gradlew verifyProject :app:androidApp:assembleDebug :app:composeApp:compileKotlinIosSimulatorArm64`. Build the isolated R8 app and navigation test controller with `./gradlew :app:androidApp:assembleBenchmark :benchmarks:android:assembleBenchmark -PbenchmarkR8=true`. Use the [Pixel interaction checks](benchmarks.md#chat-library-and-device-guidance) separately from the host-side suite.
+
+The Pixel smoke test used a public “Name three planets” prompt on SmolLM2 135M. A search for “Venus” from a temporary chat matched text in the saved reply. Reopening it, editing the original prompt and sending the one-line variant left the original and the branch in history. Both remained visible after the final benchmark APK update. The test also opened the priority picker, refreshed Device and checked the Privacy section without clearing user data. This exercises storage and interaction behavior. It does not evaluate the factual accuracy of generated answers.
+
+The editor regression selects text in an image prompt, switches modes, sends a text prompt and checks the original selection on return. The departing field can report a collapsed cursor when it loses focus. Only the active editor can update a draft or its selection.
+
 The chat lifecycle tests cover a short background visit, release after the grace period, pressure during generation, pending admission, and switching between creation modes. Verify that returning to Chat restores the previous text exchange without inserting a media prompt.
 
 The JVM, desktop packaging and native preflight jobs allow 75 minutes for cold native builds. CI sets `CMAKE_BUILD_PARALLEL_LEVEL` to three for JVM and Linux parity and two for the desktop matrix and Apple preflight. All existing target, fixture and packaging checks still run. A cancelled job can mean the runner never started or that it exceeded the time limit. Check its annotations before retrying.

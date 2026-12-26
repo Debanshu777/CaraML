@@ -37,6 +37,8 @@ data class ActiveConversation(
     val branchMessageId: String? = null,
 )
 
+internal data class HistoryError(val message: String, val retry: (() -> Unit)? = null)
+
 /** Owns the text library. The ViewModel owns generation and the visible transcript. */
 internal class ConversationHistory(
     private val scope: CoroutineScope,
@@ -47,7 +49,7 @@ internal class ConversationHistory(
     private val writes = Mutex()
     private val current = MutableStateFlow(ActiveConversation())
     private val switching = MutableStateFlow(false)
-    private val problem = MutableStateFlow<String?>(null)
+    private val problem = MutableStateFlow<HistoryError?>(null)
     private val searchText = MutableStateFlow("")
     private var storedCount = 0
 
@@ -62,7 +64,7 @@ internal class ConversationHistory(
             if (text.isNotBlank()) delay(150)
             provider?.invoke()?.search(text.trim())?.collect { emit(it) }
         }.flowOn(worker).catch {
-            problem.value = "Couldn’t search saved chats. Try again."
+            problem.value = HistoryError("Couldn’t search saved chats. Try again.")
             emit(emptyList())
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
@@ -130,8 +132,16 @@ internal class ConversationHistory(
         if (session.temporary || provider == null) return
         val time = Clock.System.now().toEpochMilliseconds()
         val previous = storedCount
-        change {
+        change(onFailure = {
+            if (current.value.id == session.id) {
+                HistoryError("Couldn’t save this chat. Check available storage and retry before switching chats.") {
+                    clearError()
+                    if (current.value.id == session.id) record(messages)
+                }
+            } else HistoryError("Couldn’t save the last reply in your previous chat. Check available storage.")
+        }) {
             val start = if (current.value.id == session.id) storedCount else previous
+            if (start >= messages.size) return@change
             withContext(worker) {
                 val rows = (start until messages.size).map { index ->
                     val message = messages[index]
@@ -172,7 +182,11 @@ internal class ConversationHistory(
     }
 
     // Queue saves, reads and deletions in submission order so a late write cannot resurrect a chat.
-    private fun change(switch: Boolean = false, block: suspend () -> Unit) {
+    private fun change(
+        switch: Boolean = false,
+        onFailure: () -> HistoryError = { HistoryError("Couldn’t update local chat history. Check available storage and try again.") },
+        block: suspend () -> Unit,
+    ) {
         if (switch && !switching.compareAndSet(false, true)) return
         scope.launch {
             try {
@@ -180,7 +194,7 @@ internal class ConversationHistory(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                problem.value = "Couldn’t update local chat history. Check available storage and try again."
+                problem.value = onFailure()
             } finally {
                 if (switch) switching.value = false
             }

@@ -25,7 +25,7 @@ Initialize the two **top-level** native submodules at their pinned commits. Recu
 | Android SDK | Platform **37.2** for the app and **37.0** for the other Android modules. Target SDK 36 and minimum device API 28 |
 | Android NDK | **28.1.13356709** for chat and image generation, **28.2.13676358** for speech |
 | Android CMake | **3.31.1** |
-| Desktop native tools | CMake 3.22.1 or newer and a C/C++ compiler; macOS needs Xcode command-line tools |
+| Desktop native tools | CMake 3.22.1 or newer with CTest and a C/C++ compiler. macOS needs Xcode command-line tools. The standalone CPU repack regression also uses Git and Python 3. |
 | iOS | macOS, full Xcode with an SDK supporting the configured iOS 17.2 deployment target, CMake and Ninja; Apple Silicon simulator or arm64 device |
 
 The Gradle wrapper supplies Gradle. [The version catalog](https://github.com/Debanshu777/CaraML/blob/main/gradle/libs.versions.toml) and [native build configuration](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/build.gradle.kts) are authoritative when versions change.

@@ -32,6 +32,8 @@ import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -90,6 +92,44 @@ class DefaultSettingsRepositoryTest {
         } finally {
             releaseMigration.complete(Unit)
         }
+    }
+
+    @Test
+    fun queuedVisitsCannotRepopulateClearedHistoryOrReplaceNewerVisits() = runTest {
+        val fixture = fixture()
+        val repository = fixture.repository
+        val beforeClear = repository.recentViewsVersion
+        val release = CompletableDeferred<Unit>()
+        val delayed = async {
+            release.await()
+            repository.recordRecentlyViewedModel(RecentlyViewedModel(RecentModelKind.Text, "org/old"), beforeClear)
+        }
+        assertTrue(repository.clearRecentlyViewedModels())
+        val next = RecentlyViewedModel(RecentModelKind.Text, "org/new")
+        repository.recordRecentlyViewedModel(next)
+        release.complete(Unit)
+        delayed.await()
+        assertEquals(listOf(next), repository.getRecentlyViewedModels().first())
+    }
+
+    @Test
+    fun aFailedClearKeepsAcceptingPendingVisits() = runTest {
+        val fixture = fixture()
+        var fail = true
+        val store = object : DataStore<Preferences> by fixture.store {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                if (fail) error("Write failed")
+                return fixture.store.updateData(transform)
+            }
+        }
+        val repository = DefaultSettingsRepository(store)
+        val version = repository.recentViewsVersion
+        assertFailsWith<IllegalStateException> { repository.clearRecentlyViewedModels() }
+        assertSame(version, repository.recentViewsVersion)
+        fail = false
+        val visit = RecentlyViewedModel(RecentModelKind.Text, "org/pending")
+        repository.recordRecentlyViewedModel(visit, version)
+        assertEquals(listOf(visit), repository.getRecentlyViewedModels().first())
     }
 
     @Test

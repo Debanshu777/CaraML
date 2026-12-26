@@ -213,7 +213,7 @@ Three features: **chat**, **modelhub**, **settings**.
 
 ## Model discovery pages
 
-The suggestion uses the current visible language results and the existing recommendation sort key. A browsing priority temporarily replaces only the optimization preference. The saved risk tolerance and admission checks still apply. A fresh snapshot rebuilds both assessed and provisional fit from cached variants. Calibration changes re-evaluate cached descriptors. Neither path starts another discovery query. Settings clears model visits and their recovery value in one DataStore edit. Performance reset uses the existing calibration transaction.
+The suggestion uses the current visible language results and the existing recommendation sort key. A browsing priority temporarily replaces only the optimization preference. The saved risk tolerance and admission checks still apply. A fresh snapshot rebuilds both assessed and provisional fit from cached variants. Calibration changes re-evaluate cached descriptors. Neither path starts another discovery query. Settings clears model visits and their recovery value in one DataStore edit. A visit captures the current in-memory version before loading metadata. A successful clear invalidates older visits, even those queued behind another write. Performance reset uses the existing calibration transaction.
 
 The app’s language-model browse and committed search share `getModelPage`. Its Hugging Face adapter requests `/models-json` with `withCount=true` and zero-based `p`; format filters map to `library`. A bounded projection validates page metadata and repository identities, normalizes mixed boolean/string gating and optional parameter counts, and retains author display metadata. The continuation remains query-bound even though the remote service uses integer pages.
 
@@ -231,7 +231,7 @@ Search observes matching thread metadata while the library is visible. SQLite sc
 
 Model details computes transfer progress, variant controls and batch errors through `projectDetailDownloads`. This function receives current data and performs no I/O. The ViewModel owns the subscription and publishes the result.
 
-Chat, Images and Videos keep separate in-memory transcripts, drafts and model choices. The app host starts the idle timer when it stops. The timer waits 60 seconds unless a resource check reports low memory. It waits for loading and generation to finish before releasing a ready runner. Returning cancels a pending timer or admits the selected model again. After a fresh text load, the next turn restores up to two recent answered exchanges. A failed restore blocks generation for that turn. Model reuse keeps its live context.
+Chat, Images and Videos keep separate in-memory transcripts, drafts and model choices. The app host starts the idle timer when it stops. The timer waits 60 seconds unless a resource check reports low memory. It waits for loading and generation to finish before releasing a ready runner. Returning cancels a pending timer or admits the selected model again. After a fresh text load, the next turn restores up to two recent answered exchanges. A failed restore retries once if the latest exchange can be shortened. If that fails, generation stays blocked for the turn. Model reuse keeps its live context.
 
 `App` reads the first setup snapshot to choose the initial route. Chat, Settings and
 Setup observe later changes while active. Startup reads inventory readiness directly

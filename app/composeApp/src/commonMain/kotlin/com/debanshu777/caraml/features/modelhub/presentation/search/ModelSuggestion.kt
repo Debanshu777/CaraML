@@ -48,6 +48,7 @@ internal fun ModelSuggestion(
     onOpen: () -> Unit,
     onExplain: () -> Unit,
     modifier: Modifier = Modifier,
+    noMatchReason: String? = null,
 ) {
     val assessed = candidate?.descriptorState == DescriptorState.ASSESSED && candidate.personalizedResult != null
     val variant = if (assessed) candidate?.selectedVariantName else candidate?.provisionalVariantName
@@ -64,7 +65,7 @@ internal fun ModelSuggestion(
         )
         if (candidate == null || model.isNullOrBlank() || variant.isNullOrBlank()) {
             Text(
-                "No clear match among the loaded models yet.",
+                noMatchReason ?: "No clear match among the loaded models yet.",
                 style = AppTheme.typography.bodySmall,
                 color = AppTheme.colors.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = spacing.spacing8),
