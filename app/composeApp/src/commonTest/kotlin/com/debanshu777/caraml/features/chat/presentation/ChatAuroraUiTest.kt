@@ -77,7 +77,7 @@ class ChatAuroraUiTest {
                         ),
                         isGenerating = true,
                     ),
-                    streamingState = StreamingState(isCompacting = true, streamingMessageId = "reply"),
+                    streamingState = { StreamingState(isCompacting = true, streamingMessageId = "reply") },
                     onSelectModel = {},
                     onSendMessage = {},
                     onCancelGeneration = {},
@@ -232,10 +232,10 @@ class ChatAuroraUiTest {
     }
 
     @Test
-    fun everyGenerationModeKeepsTheBrandGreeting() {
-        assertEquals("Got a\nweird idea?", emptyStateCopy(GenerationMode.Text).title)
-        assertEquals("Got a\nweird idea?", emptyStateCopy(GenerationMode.Image).title)
-        assertEquals("Got a\nweird idea?", emptyStateCopy(GenerationMode.Video).title)
+    fun welcomeNamesTheCreativeTaskForEachMode() {
+        assertEquals("Got a weird idea?", emptyStateCopy(GenerationMode.Text).title)
+        assertEquals("Picture this.", emptyStateCopy(GenerationMode.Image).title)
+        assertEquals("What moves first?", emptyStateCopy(GenerationMode.Video).title)
     }
 
     @Test
@@ -462,16 +462,18 @@ private fun assertChatSurfaceAlignment(
                             generationMode = GenerationMode.Text,
                             isGenerating = true,
                         ),
-                        streamingState = StreamingState(
-                            streamingText = messageText,
-                            streamingMessageId = message.id,
-                            liveStats = LiveGenerationStats(
-                                contextUsed = 10,
-                                contextLimit = 100,
-                                outputTokenCount = 12,
-                                tokensPerSecond = 42.5,
-                            ),
-                        ),
+                        streamingState = {
+                            StreamingState(
+                                streamingText = messageText,
+                                streamingMessageId = message.id,
+                                liveStats = LiveGenerationStats(
+                                    contextUsed = 10,
+                                    contextLimit = 100,
+                                    outputTokenCount = 12,
+                                    tokensPerSecond = 42.5,
+                                ),
+                            )
+                        },
                         onSelectModel = {},
                         onSendMessage = {},
                         onCancelGeneration = {},

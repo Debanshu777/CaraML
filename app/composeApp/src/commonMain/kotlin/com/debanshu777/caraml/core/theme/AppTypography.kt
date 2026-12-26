@@ -82,10 +82,12 @@ data class AppTypeScale internal constructor(
     val heroTitle: TextStyle = material.displayMedium.copy(
         fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     ),
-    val brandTitle: TextStyle = material.displaySmall.copy(fontSize = 22.sp, lineHeight = 28.sp),
+    val brandTitle: TextStyle = material.displaySmall.copy(
+        fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+    ),
     val heroTitleCompact: TextStyle = heroTitle.copy(fontSize = 30.sp, lineHeight = 34.sp),
-    val pageTitle: TextStyle = material.headlineSmall.copy(
-        fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
+    val pageTitle: TextStyle = material.displaySmall.copy(
+        fontSize = 25.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
     ),
     val itemTitle: TextStyle = material.titleMedium.copy(
         fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
@@ -114,10 +116,7 @@ data class AppTypeScale internal constructor(
         lineHeight = 17.sp,
     ),
     val bodySmallMedium: TextStyle = material.bodySmall.copy(fontWeight = FontWeight.Medium),
-    val bodySmallItalic: TextStyle = material.bodySmall.copy(fontStyle = FontStyle.Italic),
     val bodyLargeCode: TextStyle = material.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-    val bodyLargeQuote: TextStyle = material.bodyLarge.copy(fontStyle = FontStyle.Italic),
-    val headingLargeMono: TextStyle = material.headlineSmall.copy(fontFamily = FontFamily.Monospace),
 )
 
 internal val LocalAppTypeScale = staticCompositionLocalOf<AppTypeScale?> { null }

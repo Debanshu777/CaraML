@@ -117,6 +117,8 @@ void diffusion_runner_core_release(int64_t handle);
 
 /** Returns the current step (0-based) and total steps for the ongoing generation. */
 void diffusion_runner_get_step_progress(int* step, int* total);
+void diffusion_runner_enable_previews(int64_t handle);
+PngResult diffusion_runner_take_preview(int64_t handle);
 
 /** Lightweight metadata from ModelLoader header scan. Heap-free, safe to return by value. */
 struct DiffusionMetadataResult {

@@ -12,9 +12,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -62,7 +59,7 @@ class ComposerReflowUiTest {
                                                             dictationLabel=when(state){"recording"->"Stop";"transcribing"->"Cancel";else->"Dictate"},
                                                             dictationStatus=when(state){"recording"->"Recording…";"transcribing"->"Transcribing…";else->null},
                                                             isConversation=conversation,
-                                                            liveStats=if(conversation) LiveGenerationStats(128,2048,42,7.5) else null,
+                                                            liveStats = { if (conversation) LiveGenerationStats(128, 2048, 42, 7.5) else null },
                                                             modifier=Modifier.fillMaxWidth(),
                                                         )
                                                     }

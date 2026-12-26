@@ -1,6 +1,7 @@
 #include "diffusion_runner_preflight_internal.h"
 
 #include "api/options.h"
+#include "diffusion_preview.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -68,8 +69,23 @@ void check_borrowed_image() {
     const uint8_t pixels[] = {255, 0, 0, 0, 0, 255};
     auto *image = sd_tensor_create(SD_TENSOR_U8, 3, shape, pixels, sizeof(pixels));
     expect(image != nullptr, "image tensor creation failed");
-    const auto png = diffusion_runner_core_encode_png_for_test(image);
+    caraml::diffusion::PreviewSlot slot;
+    const sd_tensor_t *frames[] = {image};
+    sd_sampling_progress_t sample{1, 0.1f, {1, frames}, {}};
+    sd_generation_progress_t event{"loading", "", "", 1, 4, &sample};
+    slot.observe(&event);
+    expect(!slot.take(), "non-sampling event must not publish a preview");
+    event.stage = "sampling";
+    slot.observe(&event);
+    slot.clear();
+    expect(!slot.take(), "request cleanup must drop any unread frame");
+    slot.observe(&event);
+    slot.observe(&event);
     sd_tensor_free(image);
+    auto frame = slot.take();
+    expect(frame && !slot.take(), "one retained preview must survive callback return and be consumed once");
+    const auto png = diffusion_runner_core_encode_png_for_test(frame.get());
+    frame.reset();
     std::unique_ptr<uint8_t, decltype(&std::free)> owner(png.data, std::free);
     const uint8_t signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
     expect(owner && png.size >= 24 && std::memcmp(png.data, signature, sizeof(signature)) == 0 &&

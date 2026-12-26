@@ -11,18 +11,60 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.presentation.components.MessageBubble
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChatMarkdownStreamingUiTest {
+    @Test
+    fun animatedTailKeepsInlineStylesAndLinkTargetsWhenItBecomesHistory() = runComposeUiTest {
+        var output by mutableStateOf("Use **fresh")
+        var streaming by mutableStateOf(true)
+        setContent {
+            CaraMLTheme(ThemePreferences(reduceMotion = false)) {
+                MessageBubble(ChatMessage("styles", MessageRole.Assistant, output),
+                    isStreaming = streaming, modifier = Modifier.requiredSize(376.dp, 740.dp))
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("fresh", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        runOnIdle { output += " soil**, *water*, `light` and [notes](https://example.com/notes)." }
+        fun assertFormatted() {
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("water", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            val results = mutableListOf<TextLayoutResult>()
+            onNodeWithText("water", substring = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val input = results.single().layoutInput
+            val rendered = input.text.text
+            // The renderer pads inline code with a space on each side.
+            assertEquals("Use fresh soil, water, light and notes.", rendered.replace(Regex(" +"), " "))
+            assertEquals(17.sp, input.style.fontSize)
+            fun stylesOf(word: String) = input.text.spanStyles.filter {
+                it.start <= rendered.indexOf(word) && it.end >= rendered.indexOf(word) + word.length
+            }.map { it.item }
+            assertTrue(stylesOf("fresh soil").any { it.fontWeight == FontWeight.Bold })
+            assertTrue(stylesOf("water").any { it.fontStyle == FontStyle.Italic })
+            assertTrue(stylesOf("light").any { it.fontFamily == FontFamily.Monospace })
+            val link = input.text.getLinkAnnotations(0, rendered.length).single()
+            assertEquals("notes", rendered.substring(link.start, link.end))
+            assertEquals("https://example.com/notes", (link.item as LinkAnnotation.Url).url)
+        }
+        assertFormatted()
+        runOnIdle { streaming = false }
+        onNodeWithContentDescription("Copy reply").assertIsDisplayed()
+        assertFormatted()
+    }
+
     @Test
     fun formatsGrowingReplyAndKeepsCodeWhenGenerationFinishes() = runComposeUiTest {
         var output by mutableStateOf("## Growing reply\n\nUse **bold labels**.")

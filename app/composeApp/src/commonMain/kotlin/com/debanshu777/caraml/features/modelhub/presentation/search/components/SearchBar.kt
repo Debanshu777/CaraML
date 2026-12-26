@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import com.debanshu777.caraml.core.ui.components.BrandIconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +45,7 @@ fun SearchBar(
     onClear: () -> Unit = { onQueryChange("") },
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
-    placeholder: String = "Find your next little brain",
+    placeholder: String = "Search models",
     focusRequester: FocusRequester? = null,
     compact: Boolean = false,
     trailingAction: (@Composable () -> Unit)? = null,
@@ -69,7 +68,7 @@ fun SearchBar(
             idleContainerColor = AppTheme.colors.surface.copy(
                 alpha = if (AppTheme.softEffects) AppTheme.effects.workspaceGlyphSurface else 1f,
             ),
-            idleBorderColor = AppTheme.auroraColors.paneBorder,
+            idleBorderColor = AppTheme.colors.onSurface.copy(alpha = .14f),
         ) {
             Row(
                 modifier = Modifier
@@ -80,7 +79,7 @@ fun SearchBar(
                 Icon(
                     imageVector = AppIcons.Search,
                     contentDescription = null,
-                    modifier = Modifier.size(if (compact) 20.dp else AppTheme.spacing.spacing24),
+                    modifier = Modifier.size(22.dp),
                     tint = AppTheme.colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(if (compact) AppTheme.spacing.spacing8 else AppTheme.spacing.spacing12))
@@ -120,7 +119,7 @@ fun SearchBar(
                             imageVector = AppIcons.Close,
                             contentDescription = "Clear model search",
                             tint = AppTheme.colors.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }

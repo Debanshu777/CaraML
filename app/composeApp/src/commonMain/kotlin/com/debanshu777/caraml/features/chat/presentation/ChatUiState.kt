@@ -55,4 +55,7 @@ data class StreamingState(
     val imageGenRequestedSteps: Int = 0,
     /** Seconds since generateImage() was called — useful while waiting for sampling to begin. */
     val imageGenElapsedSeconds: Int = 0,
+    /** Ephemeral sampling projection. Never added to a ChatMessage or saved with the transcript. */
+    val imagePreviewPng: ByteArray? = null,
+    val mediaAspectRatio: Float = 1f,
 )

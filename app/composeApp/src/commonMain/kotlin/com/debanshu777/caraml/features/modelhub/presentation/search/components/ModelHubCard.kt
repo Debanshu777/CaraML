@@ -1,5 +1,7 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,7 +35,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.tooling.preview.Preview
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemeMode
@@ -69,38 +69,34 @@ internal fun ModelHubCard(
             modifier = modifier.fillMaxWidth()
                 .background(if (emphasized) AppTheme.colors.surfaceContainerHigh else Color.Transparent)
                 .padding(end = LocalContentEndInset.current)
-                .padding(vertical = spacing.spacing8),
+                .padding(vertical = spacing.spacing12),
             horizontalArrangement = Arrangement.spacedBy(spacing.spacing8),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(Modifier.width(42.dp).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(42.dp).padding(top = 3.dp), contentAlignment = Alignment.Center) {
                 if (leading != null) leading() else ModelMonogram(title, task = task)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.spacing4)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.spacing8),
-                ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            owner?.let {
-                                withStyle(SpanStyle(
-                                    color = AppTheme.colors.onSurfaceVariant,
-                                    fontSize = AppTheme.typography.bodyLarge.fontSize,
-                                    fontWeight = FontWeight.Normal,
-                                )) {
-                                    append(it)
-                                    append("/")
-                                }
+                Text(
+                    text = buildAnnotatedString {
+                        owner?.let {
+                            withStyle(SpanStyle(
+                                color = AppTheme.colors.onSurfaceVariant,
+                                fontSize = AppTheme.typography.bodyLarge.fontSize,
+                                fontWeight = FontWeight.Normal,
+                            )) {
+                                append(it)
+                                append("/")
                             }
-                            append(name)
-                        },
-                        style = AppTheme.typography.itemTitle,
-                        color = AppTheme.colors.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = titleModifier.weight(1f, fill = false))
-                }
+                        }
+                        append(name)
+                    },
+                    style = AppTheme.typography.itemTitle,
+                    color = AppTheme.colors.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = titleModifier,
+                )
                 if (metrics != null || status != null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(spacing.spacing12),
@@ -112,21 +108,15 @@ internal fun ModelHubCard(
                     }
                 }
                 task?.takeIf(String::isNotBlank)?.let {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = AppTheme.colors.surfaceContainerHigh,
-                        contentColor = AppTheme.colors.onSurfaceVariant,
-                    ) {
-                        Text(humanReadableTask(it), style = AppTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = spacing.spacing8, vertical = spacing.spacing4))
-                    }
+                    Text(humanReadableTask(it), style = AppTheme.typography.labelBase,
+                        color = AppTheme.colors.onSurfaceVariant)
                 }
                 action?.let { Box(Modifier.padding(top = spacing.spacing4)) { it() } }
             }
         }
         if (showDivider) HorizontalDivider(
-            modifier = Modifier.padding(start = 42.dp + spacing.spacing12),
-            color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
+            modifier = Modifier.padding(start = 42.dp + spacing.spacing8),
+            color = AppTheme.colors.onSurface.copy(alpha = .1f),
         )
     }
 }
@@ -193,10 +183,15 @@ internal fun ModelMonogramFrame(
     val image = task?.lowercase() in setOf("text-to-image", "image-to-image", "unconditional-image-generation")
     val movingOrAudio = task?.let { it.contains("video", true) || it.contains("audio", true) } == true
     Surface(
-        modifier = modifier.size(size).rotate(-6f).clearAndSetSemantics {},
+        modifier = modifier.size(size).clearAndSetSemantics {},
         shape = RoundedCornerShape(12.dp),
-        color = when { image -> AppTheme.brandColors.lilac; movingOrAudio -> AppTheme.brandColors.mint; else -> AppTheme.brandColors.yellow },
-        contentColor = AppTheme.brandColors.ink,
+        color = when {
+            image -> AppTheme.colors.secondary
+            movingOrAudio -> AppTheme.colors.tertiary
+            else -> AppTheme.colors.primary
+        }.copy(alpha = .18f).compositeOver(AppTheme.colors.surface),
+        border = BorderStroke(1.dp, AppTheme.colors.onSurface.copy(alpha = .09f)),
+        contentColor = AppTheme.colors.onSurface,
     ) {
         Box(contentAlignment = Alignment.Center) {
             val density = LocalDensity.current

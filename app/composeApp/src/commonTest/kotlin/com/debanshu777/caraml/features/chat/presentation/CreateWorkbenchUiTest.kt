@@ -106,9 +106,9 @@ class CreateWorkbenchUiTest {
                 assertTrue(action(layoutResults))
             }
         val style = layoutResults.single().layoutInput.style
-        assertEquals(24.sp, style.fontSize)
+        assertEquals(25.sp, style.fontSize)
         assertEquals(32.sp, style.lineHeight)
-        assertEquals(FontWeight.Medium, style.fontWeight)
+        assertEquals(FontWeight.SemiBold, style.fontWeight)
     }
 
     @Test
@@ -218,7 +218,7 @@ class CreateWorkbenchUiTest {
                 AppDrawerShell(Modifier.requiredSize(360.dp, 720.dp), stack) {
                     modes = LocalGenerationModeController.current
                     ChatScreenContent(
-                        uiState = ChatUiState.ModelError("Video generation is not available."), streamingState = StreamingState(),
+                        uiState = ChatUiState.ModelError("Video generation is not available."),
                         onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                         controlledGenerationMode = modes.mode,
                     )
@@ -237,7 +237,7 @@ class CreateWorkbenchUiTest {
     fun destinationHeadingReadsRequestedModeWhileReadyStateSettles() = runComposeUiTest {
         setContent {
             CreateTestLocals {
-                ChatScreenContent(uiState = readyState(GenerationMode.Text), streamingState = StreamingState(),
+                ChatScreenContent(uiState = readyState(GenerationMode.Text),
                     onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                     controlledGenerationMode = GenerationMode.Video, modifier = Modifier.requiredSize(360.dp, 720.dp))
             }
@@ -308,7 +308,7 @@ class CreateWorkbenchUiTest {
         }
 
         onAllNodesWithText("Got a weird idea?").assertCountEquals(1)
-        onAllNodesWithText("Good. Let’s do something with it.")
+        onAllNodesWithText("Ask anything. Replies run on your device.")
             .assertCountEquals(1)
         onNodeWithTag("create-command").assertIsDisplayed()
 
@@ -374,7 +374,6 @@ class CreateWorkbenchUiTest {
                         CreateTestLocals {
                             ChatScreenContent(
                                 uiState = ChatUiState.NoModels,
-                                streamingState = StreamingState(),
                                 onSelectModel = {},
                                 onSendMessage = {},
                                 onCancelGeneration = {},
@@ -423,7 +422,6 @@ class CreateWorkbenchUiTest {
                                 mode = GenerationMode.Text,
                                 messages = messages,
                             ),
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -562,7 +560,7 @@ class CreateWorkbenchUiTest {
                             messages = persistentListOf(message),
                             isGenerating = true,
                         ),
-                        streamingState = stream,
+                        streamingState = { stream },
                         onSelectModel = {},
                         onSendMessage = {},
                         onCancelGeneration = {},
@@ -573,7 +571,7 @@ class CreateWorkbenchUiTest {
             }
 
             onNode(hasStateDescription("Preparing")).assertIsDisplayed()
-            onNodeWithText("Preparing local generation · 10 planned steps · 0s")
+            onNodeWithText("10 planned steps · 0s")
                 .assertIsDisplayed()
             assertSingleProgress(ProgressBarRangeInfo.Indeterminate)
 
@@ -587,7 +585,7 @@ class CreateWorkbenchUiTest {
                 stream = stream.copy(imageGenStep = 10, imageGenTotalSteps = 10)
             }
             onNode(hasStateDescription("Finalizing")).assertIsDisplayed()
-            onNodeWithText("Finalizing local output · 0s").assertIsDisplayed()
+            onNodeWithText("Step 10 / 10 · 0s").assertIsDisplayed()
             onAllNodes(hasStateDescription("Complete")).assertCountEquals(0)
             onAllNodes(hasStateDescription("Error")).assertCountEquals(0)
         }
@@ -601,7 +599,6 @@ class CreateWorkbenchUiTest {
                 CreateTestLocals {
                     ChatScreenContent(
                         uiState = readyState(mode),
-                        streamingState = StreamingState(),
                         onSelectModel = {},
                         onSendMessage = {},
                         onCancelGeneration = {},
@@ -614,7 +611,7 @@ class CreateWorkbenchUiTest {
 
             runOnIdle { mode = GenerationMode.Image }
             mainClock.advanceTimeByFrame()
-            onNodeWithText("Got a weird idea?").assertExists()
+            onNodeWithText("Picture this.").assertExists()
             val entering = onNodeWithText("Images")
                 .fetchSemanticsNode().positionInRoot
             mainClock.advanceTimeBy(220)
@@ -637,7 +634,6 @@ class CreateWorkbenchUiTest {
                     CreateTestLocals {
                         ChatScreenContent(
                             uiState = readyState(reducedMode),
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -803,7 +799,6 @@ class CreateWorkbenchUiTest {
                         CreateTestLocals {
                             ChatScreenContent(
                                 uiState = state,
-                                streamingState = StreamingState(),
                                 onSelectModel = {},
                                 onSendMessage = {},
                                 onCancelGeneration = {},
@@ -957,7 +952,6 @@ class CreateWorkbenchUiTest {
                     CreateTestLocals {
                         ChatScreenContent(
                             uiState = state,
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -1160,7 +1154,6 @@ private fun ReadyCreateScreen(
 ) {
     ChatScreenContent(
         uiState = readyState(mode),
-        streamingState = StreamingState(),
         onSelectModel = {},
         onSendMessage = {},
         onCancelGeneration = {},

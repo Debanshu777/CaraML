@@ -1,5 +1,6 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search
 
+import com.debanshu777.caraml.core.recommendation.BrowseResourceFit
 import com.debanshu777.caraml.features.modelhub.domain.DescriptorState
 import com.debanshu777.caraml.features.modelhub.domain.RecommendedModelUiState
 import com.debanshu777.caraml.sdk.discovery.huggingface.api.ModelPageCursor
@@ -44,6 +45,12 @@ data class ModelHubResultsState(
             val recommended = recommendations.mapNotNull { byId[it.repositoryId] }
             val recommendedIds = recommended.mapNotNullTo(mutableSetOf()) { it.id }
             recommended + models.filter { it.id !in recommendedIds }
+        }
+    }
+    // Only hide explicit memory verdicts. Missing data and borderline fits remain discoverable.
+    val oversizedIds: Set<String> by lazy(LazyThreadSafetyMode.NONE) {
+        recommendations.mapNotNullTo(mutableSetOf()) { item ->
+            item.repositoryId?.takeIf { item.browseFit?.memoryFit == BrowseResourceFit.TOO_LARGE }
         }
     }
     val assessedCount: Int

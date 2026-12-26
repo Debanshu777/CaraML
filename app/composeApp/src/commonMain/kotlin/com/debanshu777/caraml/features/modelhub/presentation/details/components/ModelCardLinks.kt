@@ -78,14 +78,21 @@ private fun normalizeCardHtml(html: String): String {
     fun image(source: String): String {
         val url = source.attribute("src") ?: return source
         val alt = source.attribute("alt").orEmpty().replace("[", "\\[").replace("]", "\\]")
+        // Embedded images cannot be fetched by the web-only image loader.
+        if (url.trimStart().startsWith("data:", ignoreCase = true)) return alt
         return "![$alt](${markdownDestination(url)})"
     }
     val images = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
-    var content = Regex("<a\\b[^>]*>.*?</a\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).replace(html) { match ->
+    // HTML indentation would turn the generated Markdown links into code blocks.
+    val layout = Regex("(?im)^[ \\t]+(?=<(?:a|img)\\b)").replace(html, "")
+    var content = Regex("<a\\b[^>]*>.*?</a\\s*>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).replace(layout) { match ->
         val href = match.value.substringBefore('>').attribute("href")
         val inner = match.value.substringAfter('>').substringBeforeLast('<')
-        val label = images.replace(inner) { image(it.value) }.trim()
-        if (href == null) label else "[$label](${markdownDestination(href)})"
+        val label = images.replace(inner) { image(it.value) }.trim().ifEmpty {
+            // Keep otherwise unlabeled badge links usable without displaying the encoded data.
+            href?.takeIf { "://" in it }?.let { runCatching { Url(it).host }.getOrNull() }.orEmpty()
+        }
+        if (href == null || label.isBlank()) label else "[$label](${markdownDestination(href)})"
     }
     content = images.replace(content) { image(it.value) }
     content = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE).replace(content, "  \n")

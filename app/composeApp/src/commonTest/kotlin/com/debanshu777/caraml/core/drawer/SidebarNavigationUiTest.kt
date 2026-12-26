@@ -4,6 +4,7 @@ package com.debanshu777.caraml.core.drawer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -24,16 +25,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -142,6 +149,45 @@ class SidebarNavigationUiTest {
         assertInsetPainted()
         runOnIdle { navigation = AppNavigationLayout.Sidebar }
         assertInsetPainted()
+    }
+
+    @Test
+    fun dismissingDrawerRestoresKeyboardFocusButLeavesTouchSearchClosed() {
+        for (mode in listOf(InputMode.Touch, InputMode.Keyboard)) runComposeUiTest {
+            val controller = DrawerController()
+            val search = FocusRequester()
+            val input = object : InputModeManager {
+                override val inputMode = mode
+                override fun requestInputMode(inputMode: InputMode) = inputMode == mode
+            }
+            setContent {
+                CompositionLocalProvider(LocalInputModeManager provides input) {
+                    MaterialTheme {
+                        AdaptiveNavigation(
+                            navigation = AppNavigationLayout.ModalSidebar,
+                            items = sidebarPrimaryItems(),
+                            selectedItemId = "create",
+                            onItemClick = {},
+                            drawerController = controller,
+                            modifier = Modifier.requiredSize(420.dp, 720.dp),
+                        ) {
+                            BasicTextField(
+                                value = "saved query",
+                                onValueChange = {},
+                                modifier = Modifier.focusRequester(search).testTag("query"),
+                            )
+                        }
+                    }
+                }
+            }
+            runOnIdle { search.requestFocus() }
+            onNodeWithTag("query").assertIsFocused()
+            runOnIdle { controller.open() }
+            onNodeWithContentDescription("Close navigation menu").assertIsFocused()
+            runOnIdle { controller.close() }
+            if (mode == InputMode.Keyboard) onNodeWithTag("query").assertIsFocused()
+            else onNodeWithTag("query").assertIsNotFocused()
+        }
     }
 
     @Test

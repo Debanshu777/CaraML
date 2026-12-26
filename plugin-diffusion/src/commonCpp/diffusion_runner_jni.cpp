@@ -666,6 +666,31 @@ Java_com_debanshu777_caraml_sdk_plugin_diffusion_bridge_DiffusionRunner_nativeCa
     }
 }
 
+JNIEXPORT void JNICALL
+Java_com_debanshu777_caraml_sdk_plugin_diffusion_bridge_DiffusionRunner_nativeEnablePreviews(
+        JNIEnv *, jobject, jlong handle) {
+    try {
+        diffusion_runner_enable_previews(handle);
+    } catch (...) {
+        LOGE("nativeEnablePreviews: unavailable");
+    }
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_debanshu777_caraml_sdk_plugin_diffusion_bridge_DiffusionRunner_nativeTakePreview(
+        JNIEnv *env, jobject, jlong handle) {
+    try {
+        PngResultOwner png(diffusion_runner_take_preview(handle));
+        if (!png.value.data || png.value.size <= 0) return nullptr;
+        auto bytes = env->NewByteArray(png.value.size);
+        if (!bytes || env->ExceptionCheck()) return nullptr;
+        env->SetByteArrayRegion(bytes, 0, png.value.size, reinterpret_cast<const jbyte *>(png.value.data));
+        return env->ExceptionCheck() ? nullptr : bytes;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
 JNIEXPORT jintArray JNICALL
 Java_com_debanshu777_caraml_sdk_plugin_diffusion_bridge_DiffusionRunner_nativeGetStepProgress(JNIEnv *env, jobject thiz) {
     int step = 0, total = 0;

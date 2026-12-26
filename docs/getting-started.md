@@ -22,7 +22,7 @@ Initialize the two **top-level** native submodules at their pinned commits. Recu
 | --- | --- |
 | Java | Full JDK 21 with JNI headers; set `JAVA_HOME` to the JDK |
 | Python | Not required for speech preparation. The existing plugin-onnx Apple runtime archive task uses Python 3 on iOS builds. |
-| Android SDK | Platform **37**, used by the current Gradle configuration; target SDK remains 36, minimum device API 28 |
+| Android SDK | Platform **37.2** for the app and **37.0** for the other Android modules. Target SDK 36 and minimum device API 28 |
 | Android NDK | **28.1.13356709** for chat and image generation, **28.2.13676358** for speech |
 | Android CMake | **3.31.1** |
 | Desktop native tools | CMake 3.22.1 or newer and a C/C++ compiler; macOS needs Xcode command-line tools |
@@ -30,12 +30,14 @@ Initialize the two **top-level** native submodules at their pinned commits. Recu
 
 The Gradle wrapper supplies Gradle. [The version catalog](https://github.com/Debanshu777/CaraML/blob/main/gradle/libs.versions.toml) and [native build configuration](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/build.gradle.kts) are authoritative when versions change.
 
+Desktop and iOS resolve [ShaderX](https://github.com/Debanshu777/ShaderX) from Maven Central for chat preview blur. Android uses platform effects to preserve API 28 support. Desktop and iOS share the chat background shader adapter in `app/composeApp/src/skiaMain/kotlin`. Gradle includes it automatically. A local ShaderX checkout and a separate preview decoder are unnecessary. Rebuild the native diffusion library alongside the app to enable live projections.
+
 The full Gradle build configures Android modules even when running desktop. Set `ANDROID_HOME` or create an untracked `local.properties` containing your actual `sdk.dir`. The [portable SDK test path](development.md#test-without-native-engines) avoids app/native producer configuration.
 
 Install the Android packages with Android Studio's SDK Manager, or with `sdkmanager` on your PATH:
 
 ```bash
-sdkmanager "platforms;android-37" "platform-tools" "ndk;28.1.13356709" "ndk;28.2.13676358" "cmake;3.31.1"
+sdkmanager "platforms;android-37.0" "platforms;android-37.2" "platform-tools" "ndk;28.1.13356709" "ndk;28.2.13676358" "cmake;3.31.1"
 sdkmanager --licenses
 ```
 
@@ -93,7 +95,7 @@ Gradle builds sherpa-onnx for the selected target. Android shares the text plugi
 
 For iOS IDE builds, set `-PCMAKE_PATH` and `-PNINJA_PATH` to absolute executable paths if automatic discovery fails. [Speech build recovery](troubleshooting.md#speech-runtime-preparation-fails)
 
-Choose **Install models** to download your selection or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. If a restart pauses the download, choose **Resume setup**. The queue keeps your choices until it finishes. Reopen **Settings → Set up local AI** to resume, or **Manage onboarding models** once ready. Your existing chat model selection is kept when it remains available. Choose **Start chatting** as soon as chat is ready. Speech controls appear as each corresponding download verifies. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
+Choose **Install models** to download your selection or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. If a restart pauses the download, choose **Resume setup**. The queue keeps your choices until it finishes. Reopen **Settings → Set up local AI** to resume, or **Local AI setup → Manage** once ready. Your existing chat model selection is kept when it remains available. Choose **Start chatting** as soon as chat is ready. Speech controls appear as each corresponding download verifies. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
 
 ### iOS
 

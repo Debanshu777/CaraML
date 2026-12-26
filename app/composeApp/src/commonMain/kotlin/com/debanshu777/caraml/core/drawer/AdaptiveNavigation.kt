@@ -1,6 +1,7 @@
 package com.debanshu777.caraml.core.drawer
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import com.debanshu777.caraml.core.ui.components.BrandIconButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -35,13 +36,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -67,7 +68,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -132,17 +135,18 @@ fun AppNavigationPanel(
     shape: Shape = RectangleShape,
     onClose: (() -> Unit)? = null,
     closeFocusRequester: FocusRequester? = null,
-    revealProgress: Float = 1f,
+    revealProgress: () -> Float = { 1f },
     navigationItemsWidth: Dp? = null,
     navigationHeaderWidth: Dp? = null,
     shortHeight: Boolean = false,
 ) {
     val modal = onClose != null
+    val layoutDirection = LocalLayoutDirection.current
     val accent = AppTheme.brandColors.accent
-    val panelBackground = if (modal) {
+    val panelBackground = if (!AppTheme.softEffects) Modifier.background(AppTheme.colors.background) else if (modal) {
         Modifier.background(AppTheme.colors.background).drawWithCache {
             val glow = Brush.radialGradient(
-                0f to accent.copy(alpha = .24f),
+                0f to accent.copy(alpha = .17f),
                 .65f to Color.Transparent,
                 1f to Color.Transparent,
                 center = Offset.Zero,
@@ -157,7 +161,7 @@ fun AppNavigationPanel(
         }
     } else {
         Modifier.background(Brush.verticalGradient(listOf(
-            accent.copy(alpha = if (AppTheme.softEffects) .09f else 0f),
+            accent.copy(alpha = .09f),
             Color.Transparent,
             Color.Transparent,
         )))
@@ -225,7 +229,6 @@ fun AppNavigationPanel(
                 if (!shortHeight) headerContent()
 
                 items.forEachIndexed { index, item ->
-                    val itemReveal = (revealProgress * 1.4f - index * 0.12f).coerceIn(0f, 1f)
                     DrawerItemView(
                         item = item,
                         selected = item.id == selectedItemId,
@@ -241,8 +244,10 @@ fun AppNavigationPanel(
                             )
                             .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier)
                             .graphicsLayer {
+                                val itemReveal = (revealProgress() * 1.4f - index * 0.12f).coerceIn(0f, 1f)
                                 alpha = itemReveal
-                                translationX = -12.dp.toPx() * (1f - itemReveal)
+                                translationX = (if (layoutDirection == LayoutDirection.Ltr) -12.dp else 12.dp)
+                                    .toPx() * (1f - itemReveal)
                             },
                     )
                 }
@@ -462,13 +467,17 @@ private fun ModalSidebarNavigation(
     content: @Composable () -> Unit,
 ) {
     val motion = sidebarMotionSpec(LocalAuroraMotionPolicy.current)
-    val reveal by animateFloatAsState(
+    val progress = animateFloatAsState(
         targetValue = if (controller.isOpen) 1f else 0f,
         animationSpec = AppTheme.motion.drawerRevealSpec(),
         label = "Sidebar reveal",
     )
+    val animatingOrOpen by remember(progress) { derivedStateOf { progress.value > 0f } }
+    val showPanel = controller.isOpen || animatingOrOpen
     val closeFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
+    val returnFocus = remember(selectedItemId) { mutableStateOf(false) }
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
     val softEffects = AppTheme.softEffects
@@ -484,10 +493,13 @@ private fun ModalSidebarNavigation(
 
     LaunchedEffect(controller.isOpen) {
         if (controller.isOpen) {
-            contentFocusRequester.saveFocusedChild()
+            // A dismissed text field can still own focus. Restoring it after a touch
+            // would summon the keyboard again, even when returning to a different page.
+            returnFocus.value = inputMode.inputMode == InputMode.Keyboard &&
+                contentFocusRequester.saveFocusedChild()
             closeFocusRequester.requestFocus()
-            keyboard?.hide()
-        } else {
+        } else if (returnFocus.value) {
+            returnFocus.value = false
             contentFocusRequester.restoreFocusedChild()
         }
     }
@@ -521,8 +533,9 @@ private fun ModalSidebarNavigation(
             onBackCompleted = controller::close,
         )
 
-        val topInset = navigationInsets.getTop(density).toFloat()
-        val bottomInset = navigationInsets.getBottom(density).toFloat()
+        // A closed drawer never needs the keyboard's animated bottom inset.
+        val topInset = if (showPanel) navigationInsets.getTop(density).toFloat() else 0f
+        val bottomInset = if (showPanel) navigationInsets.getBottom(density).toFloat() else 0f
         val safeWidth = maxWidth - with(density) {
             (navigationInsets.getLeft(density, layoutDirection) + navigationInsets.getRight(density, layoutDirection)).toDp()
         }
@@ -536,7 +549,6 @@ private fun ModalSidebarNavigation(
         val revealedSafeWidth = safeWidth * .66f
         val translation = with(density) { (leadingInset + revealedSafeWidth).toPx() } *
             if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
-        val pageShape = SidebarPageShape(reveal)
         val wordmarkLineHeight = AppTheme.typography.sidebarWordmark25.lineHeight
         val headerClearance = with(density) {
             17.dp.toPx() + maxOf(44.dp.toPx(), wordmarkLineHeight.toPx()) / 2f + 24.dp.toPx() + 8.dp.toPx()
@@ -549,7 +561,7 @@ private fun ModalSidebarNavigation(
         val navigationHeaderWidth = if (safeHeight * .1f < headerClearance) {
             revealedSafeWidth
         } else null
-        if (controller.isOpen || reveal > 0f) {
+        if (showPanel) {
             AppNavigationPanel(
                 items = items,
                 footerItems = footerItems,
@@ -583,7 +595,7 @@ private fun ModalSidebarNavigation(
                 shape = RectangleShape,
                 onClose = controller::close,
                 closeFocusRequester = closeFocusRequester,
-                revealProgress = if (motion.spatialMovementEnabled) reveal else 1f,
+                revealProgress = { if (motion.spatialMovementEnabled) progress.value else 1f },
                 navigationItemsWidth = navigationItemsWidth,
                 navigationHeaderWidth = navigationHeaderWidth,
                 shortHeight = with(density) { safeHeight.toDp() } < 400.dp,
@@ -594,6 +606,7 @@ private fun ModalSidebarNavigation(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val reveal = progress.value
                     translationX = translation * reveal
                     // Preserve a single coordinate system for the page, its chrome, and safe insets.
                     translationY = (topInset - bottomInset) * .5f * reveal
@@ -603,7 +616,7 @@ private fun ModalSidebarNavigation(
                         pivotFractionX = if (layoutDirection == LayoutDirection.Ltr) 0f else 1f,
                         pivotFractionY = 0.5f,
                     )
-                    shape = pageShape
+                    shape = if (reveal > 0f) SidebarPageShape(reveal) else RectangleShape
                     clip = reveal > 0f
                     shadowElevation = if (softEffects) 24.dp.toPx() * reveal else 0f
                 }
@@ -613,7 +626,6 @@ private fun ModalSidebarNavigation(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(if (softEffects) 1.4.dp * reveal else 0.dp)
                     .focusRequester(contentFocusRequester)
                     .focusProperties {
                         onEnter = { if (controller.isOpen) cancelFocusChange() }
@@ -623,7 +635,7 @@ private fun ModalSidebarNavigation(
             ) {
                 content()
             }
-            if (controller.isOpen || reveal > 0f) {
+            if (showPanel) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

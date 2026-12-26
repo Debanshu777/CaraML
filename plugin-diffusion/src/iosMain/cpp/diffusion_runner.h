@@ -61,6 +61,9 @@ struct PngResultFFI *diffusion_runner_ios_txt2img(
         float *lora_strengths,
         int lora_count
 );
+void diffusion_runner_ios_enable_previews(long long handle);
+struct PngResultFFI *diffusion_runner_ios_take_preview(long long handle);
+void diffusion_runner_ios_progress(int *step, int *total);
 void diffusion_runner_ios_free_png(unsigned char *data);
 void diffusion_runner_ios_free_result(struct PngResultFFI *result);
 int diffusion_runner_ios_cancel_generation(long long handle);

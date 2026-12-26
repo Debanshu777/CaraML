@@ -17,12 +17,6 @@ data class CornerRadii(
 
 val AppCornerRadii = CornerRadii()
 
-/** One-sided rounding for the navigation drawer panel. */
-val AppDrawerPanelShape = RoundedCornerShape(
-    topEnd = AppCornerRadii.radius24,
-    bottomEnd = AppCornerRadii.radius24,
-)
-
 /** Material shape roles backed by the shared corner scale. */
 val AppShapes: Shapes = Shapes(
     extraSmall = RoundedCornerShape(AppCornerRadii.radius8),

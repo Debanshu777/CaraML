@@ -3,7 +3,6 @@ package com.debanshu777.caraml.features.modelhub.presentation.details.components
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Download
@@ -350,14 +348,15 @@ private fun ModelFileVariantsSection(
             .selectableGroup()
             .testTag("detail-files"),
     ) {
-        val visibleFiles = ggufFiles.filterNot {
-            com.debanshu777.caraml.sdk.discovery.huggingface.model.OnnxModelBundles.isBundlePath(it.path) && !it.path.endsWith(
-                ".onnx"
-            )
+        val visibleFiles = remember(ggufFiles) {
+            ggufFiles.filterNot {
+                com.debanshu777.caraml.sdk.discovery.huggingface.model.OnnxModelBundles.isBundlePath(it.path) &&
+                    !it.path.endsWith(".onnx")
+            }
         }
-        val labelCounts =
-            visibleFiles.mapNotNull { compactVariantLabel(it.filename) }.groupingBy { it }
-                .eachCount()
+        val labelCounts = remember(visibleFiles) {
+            visibleFiles.mapNotNull { compactVariantLabel(it.filename) }.groupingBy { it }.eachCount()
+        }
         if (visibleFiles.isEmpty()) {
             Text(
                 text = emptyLabel,
@@ -365,6 +364,16 @@ private fun ModelFileVariantsSection(
                 color = AppTheme.colors.onSurfaceVariant,
             )
         } else {
+            if (visibleFiles.count { it.filename.endsWith(".gguf", ignoreCase = true) } > 1 &&
+                visibleFiles.none { it.filename.contains("-of-", ignoreCase = true) }
+            ) {
+                Text(
+                    "Comparing versions? Smaller files usually need less memory. Check the fit before downloading.",
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = spacing.spacing8),
+                )
+            }
             visibleFiles.forEachIndexed { index, item ->
                 val role = ModelArtifactClassifier.classify(item.path).role
                 val matchingBrowseVariant =

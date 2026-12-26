@@ -23,7 +23,12 @@ val minIos = "17.2"
 kotlin {
     android {
         namespace = "com.debanshu777.caraml.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        androidResources.enable = true
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
@@ -124,7 +129,11 @@ kotlin {
     sourceSets {
         // Share Java-compatible downloads; platform HTTP factories remain separate.
         androidMain { kotlin.srcDir("src/javaMain/kotlin") }
-        jvmMain { kotlin.srcDir("src/javaMain/kotlin") }
+        jvmMain {
+            kotlin.srcDir("src/javaMain/kotlin")
+            kotlin.srcDir("src/skiaMain/kotlin")
+        }
+        iosMain { kotlin.srcDir("src/skiaMain/kotlin") }
         // Opt-in physical-device harness; excluded from ordinary app/framework builds.
         if (providers.gradleProperty("iosBenchmark").orNull == "true") {
             iosMain { kotlin.srcDir("src/iosBenchmark/kotlin") }
@@ -193,6 +202,7 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinx.json)
         }
         jvmMain.dependencies {
+            implementation(libs.shaderx)
             implementation(libs.commons.compress)
             implementation(project(":native-runtime"))
             implementation(libs.ktor.client.cio)
@@ -200,6 +210,7 @@ kotlin {
             implementation("org.slf4j:slf4j-simple:2.0.9")
         }
         iosMain.dependencies {
+            implementation(libs.shaderx)
             implementation(libs.ktor.client.darwin)
         }
     }

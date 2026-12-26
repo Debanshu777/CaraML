@@ -43,6 +43,7 @@ import com.debanshu777.caraml.core.storage.catalog.InstalledModelPublicationCoor
 import com.debanshu777.caraml.core.storage.catalog.InstalledModelRemovalService
 import com.debanshu777.caraml.core.storage.evidence.InstalledModelEvidenceRepository
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelRepository
+import com.debanshu777.caraml.core.domain.ModelReadinessReconciler
 import com.debanshu777.caraml.core.download.ArtifactTransfer
 import com.debanshu777.caraml.core.download.BatchFinalizer
 import com.debanshu777.caraml.core.download.BundlePublisher
@@ -59,7 +60,6 @@ import com.debanshu777.caraml.core.download.DownloadRuntime
 import com.debanshu777.caraml.core.download.DownloadTaskStore
 import com.debanshu777.caraml.core.download.ModelCatalogPublisher
 import com.debanshu777.caraml.core.download.ModelDownloadFinalizer
-import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
 import com.debanshu777.caraml.core.download.OnboardingInstallRepository
 import com.debanshu777.caraml.core.download.OnboardingChatCatalogPathRebinder
 import com.debanshu777.caraml.core.download.OnboardingSpeechBundlePublisher
@@ -115,6 +115,7 @@ val appModule = module {
     single { ComponentRepository(get()) }
     single { InstalledModelEvidenceRepository(get()) }
     single { DownloadManager(get()) }
+    single { ModelReadinessReconciler(get(), get()) }
     single<ArtifactRootLifetime> { artifactRootLifetime(get()) }
     single { InstalledModelPublicationCoordinator() }
     single { installedModelManifestSource(get<DownloadManager>()::installedBundleForLoad) }
@@ -342,9 +343,6 @@ val appModule = module {
     viewModel {
         DownloadedModelsViewModel(
             localModelRepository = get(),
-            storagePathProvider = get(),
-            componentRepository = get(),
-            downloadManager = get(),
             removalService = get(),
         )
     }

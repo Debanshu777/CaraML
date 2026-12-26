@@ -155,12 +155,27 @@ ChatViewModel
 
 ```
 ChatViewModel
-  → DiffusionInferenceRepository
-    → DiffusionRunner (expect/actual)
-      ├── Android/JVM: JNI → diffusion_runner.so
-      └── iOS: cinterop → libllama_runner_merged.a
-          → stable-diffusion.cpp (C++)
+  → GenerateMediaUseCase
+    → DiffusionInferenceRepository
+      → DiffusionRunner (expect/actual)
+        ├── Android/JVM: JNI → diffusion_runner.so
+        └── iOS: cinterop → libllama_runner_merged.a
+            → stable-diffusion.cpp (C++)
 ```
+
+`ChatViewModel` owns turn admission, model selection and cancellation. It passes the selected model ID with each turn. `GenerateMediaUseCase` looks up defaults for that ID in the setup registry, splits the prompt at the first pipe and fills missing step counts from the diffusion policy. Both image and video paths publish through the same session’s `GeneratedMediaStore`. The ViewModel checks the message ID inside the store callback so the store can discard files from a superseded turn.
+
+`ChatScreen` collects the stream with the lifecycle and passes a deferred read to `ChatScreenContent`. The page observes compaction, the list observes the active message ID and only that item reads the full stream. The chart observes availability and reads measurements while open. One composer definition serves both the inline and docked positions.
+
+`FrostedPageScaffold` draws one `AmbientCanvas` behind each page. Chat supplies its own instance with a changing reading position and an independent editor blur source. Other pages keep the strongest color near the lower edge. The shared `BrandHorizon` illustration accepts a state for welcome, loading or success. `readingMarkdownTypography` supplies both model cards and chat, while each feature retains its own Markdown handlers. Android 13 and newer use a hardware `RuntimeShader`. JVM and iOS use Skia to draw the same stationary grain and three translucent pools of color. Older Android devices and software canvases use tiled grain and gradient brushes. Each pool uses a 256 × 256 pixel layer. Chat moves the layers on a 32-second loop without rebuilding a shader on each frame. Editing pauses the clock at its current phase. The other pages animate the field into place over 900 ms and then stop requesting frames for it. The primary color settles near the editor after the first send. The editor uses Haze to blur the artwork independently of the text and controls. Reduced motion holds the artwork still. Turning off Soft glass skips the canvas and blur. During a reply, the Markdown renderer receives complete chunks immediately. A draw modifier animates only the newest span of a growing paragraph. Reduced motion uses the regular text path. The editor moves between its measured positions without creating a second interactive field during the transition.
+
+Pages own keyboard insets. The app shell, visual audit and benchmark hosts leave the full viewport available to them. On the welcome screen, only the list resizes for the keyboard. This keeps the canvas and header stationary. A coroutine observes the list’s measured height and brings the editor into view. In a conversation, the page resizes so the docked editor stays above the keyboard. Both layouts reserve a single-line toolbar for an open keyboard with less than 240 dp of vertical space remaining.
+
+Android 12 and newer use Compose blur on the preview. Older Android releases show the projection unfiltered. Desktop and iOS use ShaderX for this filter. For image turns, the app opts in to denoised projections from the native progress callback. Every 250 ms the repository reads the latest available frame and reported step. It joins the poller before clearing progress. The view model accepts a preview only for the active media message ID. Preview bytes live in streaming state and never enter the transcript, gallery or output sink. The normal generated-media store remains responsible for committing the final image. Video retains its own step reporting.
+
+The Models and Downloads lists and Settings form apply keyboard padding inside their scrollable region. The search header stays in place. The two lists use standard Compose prefetch. The toolbar and summary share a lazy item, and a single status label needs a separate touch target only when it opens recommendation details. Settings measures section positions within one scrolling column and jumps to them without recreating its fields.
+
+`ResponsiveContentPane` reuses the width measured by the app shell. Standalone previews and tests measure their own constraints. Fixed headers use Haze’s performance mode for the blur layer and draw text and controls at full resolution. The drawer reads progress in graphics layers and ignores keyboard height for its preview while closed.
 
 ### Data Flow — Model Download
 
@@ -204,8 +219,26 @@ The paging source deduplicates repositories, retries failed pages, and keeps the
 
 ## State and ownership
 
-Several workflows have named phases, with transition rules distributed across
-view models, coroutine jobs, persistence and native ownership.
+`App` reads the first setup snapshot to choose the initial route. Chat, Settings and
+Setup observe later changes while active. Startup reads inventory readiness directly
+from `ChatViewModel`. A separate IO job checks installed files with the shared
+`DownloadManager`, so checking readiness does not depend on visiting Downloads.
+
+The navigation host creates the catalog, settings and installed-model ViewModels
+on first use. Search and Details share the catalog so returning to a model can reuse
+the remote response. Settings writes and confirmed removals can finish after the
+page closes. Chat owns selection and records model usage once.
+
+Model Hub applies the model type, sort, parameter range and format together.
+Local ordering reuses the current query. Changing remote filters starts a new
+query. Details reads download failures from one source. The install card
+derives readiness from the validated bundle, variant and required components.
+
+Each recommendation query owns its profile and calibration listeners. Details
+stops observing transfers when the page stops and checks local files on return.
+The queue, installed list and variant counts each share a subscription across
+viewers. Five seconds after the last viewer leaves, each releases its subscription
+and cached rows. The download coordinator still owns the persisted transfers.
 
 | Workflow | States and transitions | Owner |
 | --- | --- | --- |

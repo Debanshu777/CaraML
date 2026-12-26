@@ -30,7 +30,7 @@ data class AuroraColors(
 enum class AuroraSurfaceLevel(val containerAlpha: Float) {
     Canvas(1f),
     Recessed(0.76f),
-    Pane(0.82f),
+    Pane(0.65f),
     Floating(0.94f),
     ;
 

@@ -120,7 +120,7 @@ private fun TechnicalSection(title: String, icon: ImageVector, content: @Composa
         }
         Surface(
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            color = AppTheme.colors.surface.copy(alpha = AppTheme.effects.workspaceGlyphSurface),
+            color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .65f else 1f),
             border = BorderStroke(1.dp, AppTheme.colors.outlineVariant.copy(alpha = .5f)),
         ) {
             Column(Modifier.padding(spacing.spacing16), verticalArrangement = Arrangement.spacedBy(spacing.spacing16), content = content)

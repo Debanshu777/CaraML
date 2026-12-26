@@ -20,7 +20,7 @@ See [Find and manage models](models.md#find-and-manage-models) for the current f
 
 Mobile setup starts with **LFM2.5 350M QAD Q4_0**. Tap **Dictation** or **Read aloud** to include either optional model. Both start unchecked. Check the total under **Install models** before downloading. Each row shows its own transfer, verification and recovery status.
 
-**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Use **Settings → Manage onboarding models** to add speech later. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video and screenshots predate this setup flow and do not illustrate its current UI.
+**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Use **Settings → Local AI setup → Manage** to add speech later. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video predates this setup flow.
 
 ## Transcript
 
@@ -54,6 +54,19 @@ The image-generation capture uses the Android Debug app built from [commit f0b1f
 
 </details>
 
+## Current app screens
+
+These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. In Device, **Manage downloads** opens the files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
+
+![Local AI setup and optional speech downloads](assets/screenshots/app-setup.png){ width="240" }
+![Model search with the Downloads action and filter control](assets/screenshots/app-models.png){ width="240" }
+![Device storage scale and available memory readings](assets/screenshots/app-device.png){ width="240" }
+![Settings with appearance, motion and local model controls](assets/screenshots/app-settings.png){ width="240" }
+
+![Wide dark Models page with a persistent navigation sidebar](assets/screenshots/app-models-wide.png){ width="840" }
+
+[Reproduce these screens](development.md#screen-review) or [review the chat and image controls](#current-chat-screens). The [Pixel 9 measurements](benchmarks.md#navigation-scrolling-and-search) cover navigation, scrolling and opening and closing the search keyboard. The historical phone captures below show earlier versions.
+
 ## Product screenshots
 
 In the current app, opening an installed model from Model Hub takes you to the matching workspace. Chat waits for loading to finish before accepting a new prompt. The captures below illustrate the original navigation and screens.
@@ -73,7 +86,7 @@ Captured in light and dark mode on a physical Pixel 9 running Android 17 on 14 N
 ![Dark filter sheet](assets/screenshots/dark-filters.webp){ width="240" }
 ![Dark Device cards](assets/screenshots/dark-device.webp){ width="240" }
 
- The promotional captures below use the earlier layout.
+The promotional captures below use the earlier layout.
 
 Four coordinated product cards use Flow, the midnight-blue flower theme, and real app captures. Download the **1080 × 1920 PNGs** for presentations and future listing artwork; the README and docs load smaller WebP previews.
 
@@ -142,11 +155,37 @@ Retained-details regression checks simulate removal between visits to the same m
 
 ## Composer and reply controls
 
-Chat uses a compact model/microphone/Send toolbar. At normal text size the model is a quiet text action, while enlarged text and recording use a model icon with the full name in its accessibility label and picker. Every icon has a 48dp target, tooltip and visible keyboard focus. Recording keeps Stop and Discard; transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Token count, speed and elapsed seconds are visible directly below the answer, without a Reply details button or per-metric icon decoration.
+Chat uses a compact model/microphone/Send toolbar. At normal text size the model is a quiet text action, while enlarged text and recording use a model icon with the full name in its accessibility label and picker. Every icon has a 48dp target, tooltip and visible keyboard focus. Recording keeps Stop and Discard; transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Copy reply copies the full answer. You can write the next draft while Stop is visible. Sending waits for the current generation to finish.
 
-Conversation headers omit the privacy subtitle. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. Conversation backgrounds are neutral; the empty-state Pal and headline use ordinary flow layout and stack at enlarged text, removing their earlier overlap. DM Sans and limited Bricolage 600 remain.
+When the model reports statistics, a small count appears beside **Writing** where space permits. Tap the chart in the editor for live output, speed and available context usage. After completion, tap the count or chart beside the reply for total tokens, speed and elapsed time when available. The count includes reasoning tokens. At larger text sizes the chart can appear alone.
 
-Fresh images below use production Compose components and the complete `ChatScreenContent` under `CaraMLTheme`, with fixture data and inert speech callbacks. They were rendered on **22 November 2026**; widths/text scales are in the captions. They do not represent a microphone session or validate speech inference.
+Each workspace has six starter ideas. **Shuffle** switches between two sets of three. Tap a row to fill an empty draft. **Change idea** takes you back to the same set until you edit the text. Only **Send** starts generation. If chat is ready and setup is unfinished, **Resume setup** stays in the header while the draft is empty. On first send, the editor moves to the bottom of the page. The mascot follows a ribbon while the model prepares. If the model sends a thinking block, an orbit appears beside **Thinking**. Tap it to expand or collapse that section. Once the answer begins, new words briefly take on the accent color. The writing indicator gives way to the reply actions in the same row. Recovery actions let you return to an unsent draft or edit the previous prompt.
+
+For a new image, the moving sky is a placeholder. When the model reports a denoised projection, the preview sharpens with the reported steps. Only a saved image appears as the final result. Turn off Soft glass to skip preview blur. On Android, blur requires Android 12 or newer. Reduced motion keeps the illustration still and removes the animated reveal. Neither setting disables progress labels.
+
+Conversation headers omit the privacy subtitle. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background and opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
+
+### Current chat screens
+
+These captures use the shared Compose screen with sample chat state. The image pair shows the first preview and final image from a four-step desktop SD-Turbo run at 384 × 384. The screens replay those frames with sample timings. [Reproduce the captures](development.md#composer-and-reply-control-regressions).
+
+![Light chat welcome with a frosted editor, the CaraML mascot and three starters](assets/screenshots/chat-ribbon-welcome.png){ width="240" }
+![Dark conversation with an active reply indicator and Stop control](assets/screenshots/chat-ribbon-generating.png){ width="240" }
+
+![Images workspace with a paper landscape, neon rain and a lunar noodle shop](assets/screenshots/starter-images.png){ width="240" }
+![Videos workspace with a cloud study, a night train and a lunar noodle shop](assets/screenshots/starter-videos.png){ width="240" }
+
+The image and video screens show sample editors. Actual generation depends on a compatible local model and runtime. For the keyboard and focus check, see [the Pixel 9 trace](benchmarks.md#starter-and-keyboard-traces).
+
+![Light conversation showing Source Serif 4, a code block, separate Copy controls and a token count](assets/screenshots/chat-markdown.png){ width="240" }
+![Completed dark conversation with the token count next to the chart](assets/screenshots/chat-complete.png){ width="240" }
+
+![First SD-Turbo sampling step with a blurred preview of the lighthouse](assets/screenshots/chat-image-projection.png){ width="240" }
+![Completed lighthouse poster in the same conversation](assets/screenshots/chat-image-result.png){ width="240" }
+
+### Earlier chat captures
+
+The historical images below predate the ribbon and expandable statistics. They use production Compose components and the complete `ChatScreenContent` under `CaraMLTheme`, with fixture data and inert speech callbacks. They were rendered on **22 November 2026**; widths/text scales are in the captions. They do not represent a microphone session or validate speech inference.
 
 ![Complete light conversation at 376dp and 100% text with compact composer and default-visible metrics](assets/screenshots/chat-window-376-100.png){ width="280" }
 ![Complete dark conversation at 320dp and 200% text with named model icon, speaker playback and wrapping metrics](assets/screenshots/chat-window-320-200.png){ width="280" }
@@ -176,7 +215,7 @@ Acceptance is qualified. In **initial empty chat**, rotation into persistent nav
 
 ## Chat Markdown rendering
 
-Chat renders Markdown while tokens arrive as well as after generation. Headings, emphasis, lists, quotes and links retain their semantic styles. Table headers and cells wrap instead of truncating their contents. Code blocks retain literal code and indentation, with a language label (or Code), a 48dp Copy action and a horizontal-scroll cue only when lines overflow. The cue makes long code discoverable; it does not imply syntax highlighting or executing generated code.
+Chat renders Markdown while tokens arrive and after generation. Replies use bundled Source Serif 4 for prose and headings. Prompts and tables use DM Sans. Code uses monospace. Headings, emphasis, lists, quotes and links retain their semantic styles. Table headers and cells wrap instead of truncating their contents. Code blocks retain literal code and indentation, with a language label (or Code), a 48dp Copy action and a horizontal-scroll cue only when lines overflow. The cue makes long code discoverable; it does not imply syntax highlighting or executing generated code.
 
 A model can put an entire answer inside a Python fence. In that case, `# Garden plan` is a code comment, and the renderer must not reinterpret it as a Markdown heading. The earlier device example did this, so it was not an adequate demonstration of headings/lists. A separate valid fixture reproduced real one-line table truncation, which the current chat components correct. See the [Markdown regression checks](development.md#chat-markdown-regressions).
 

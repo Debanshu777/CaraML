@@ -2,6 +2,7 @@
 
 package com.debanshu777.caraml.core.drawer
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,7 +45,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import com.debanshu777.caraml.core.navigation.AppScreen
 import com.debanshu777.caraml.core.navigation.NavigationTransitionDisplay
-import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.components.CaraMLPrimaryTopBar
 import com.debanshu777.caraml.core.ui.layout.AppNavigationLayout
 import com.debanshu777.caraml.core.ui.layout.LocalAppNavigationLayout
@@ -249,7 +249,7 @@ class AdaptiveNavigationUiTest {
     }
 
     @Test
-    fun peerDestinationTransitionNeverMovesTheRouteBounds() = runComposeUiTest {
+    fun peerDestinationMovesVerticallyInsideTheFixedNavigationRail() = runComposeUiTest {
         lateinit var backStack: NavBackStack<NavKey>
         mainClock.autoAdvance = false
 
@@ -287,11 +287,14 @@ class AdaptiveNavigationUiTest {
         mainClock.advanceTimeBy(90)
         val midTransitionBounds = onNodeWithTag("models-route-content", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        mainClock.advanceTimeBy(180)
+        mainClock.advanceTimeBy(300)
         val settledBounds = onNodeWithTag("models-route-content", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
 
-        assertEquals(initialBounds, midTransitionBounds)
+        assertEquals(initialBounds.left, midTransitionBounds.left)
+        assertEquals(initialBounds.right, midTransitionBounds.right)
+        assertTrue(midTransitionBounds.top > initialBounds.top)
+        assertTrue(midTransitionBounds.top - initialBounds.top <= 32f)
         assertEquals(initialBounds, settledBounds)
         runOnIdle { assertEquals(AppScreen.Search, backStack.last()) }
     }
@@ -395,7 +398,7 @@ class AdaptiveNavigationUiTest {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 MaterialTheme(colorScheme = scheme) {
-                    selectedSurface = AppTheme.colors.primary
+                    selectedSurface = scheme.primary.copy(alpha = .17f).compositeOver(scheme.surface)
                     AdaptiveNavigation(
                         navigation = AppNavigationLayout.Sidebar,
                         items = primaryNavigationItems(),

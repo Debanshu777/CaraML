@@ -15,8 +15,10 @@ This is a navigation guide to notable notices, not a complete binary-distributio
 | LFM2.5 350M QAD Q4_0 (mobile onboarding) | [Pinned LiquidAI GGUF](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf) · [LFM Open License v1.0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LICENSE) |
 | Whisper tiny ONNX weights (mobile onboarding) | [Pinned sherpa-onnx export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) and [upstream Whisper MIT license](https://github.com/openai/whisper/blob/main/LICENSE) |
 | Onboarding models and English pronunciation data | [Current models and upstream sources](docs/models.md#android-and-ios-onboarding-models) |
+| ShaderX | [Apache 2.0 license](https://github.com/Debanshu777/ShaderX/blob/main/LICENSE) |
 | Lucide icons | [Bundled license](app/composeApp/src/commonMain/composeResources/files/licenses/lucide-license.txt) |
 | Bricolage Grotesque | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/bricolage_grotesque_OFL.txt) |
+| [Source Serif 4](https://github.com/adobe-fonts/source-serif/tree/release/TTF) | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/source_serif_4_OFL.txt) |
 | DM Sans | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/dm_sans_OFL.txt) |
 | Paper Shaders 0.0.82 (artwork tooling only) | [Apache-2.0 license](https://github.com/paper-design/shaders/blob/main/LICENSE) and [notice](https://github.com/paper-design/shaders/blob/main/NOTICE); pinned in [artwork tooling](tools/docs/artwork/package-lock.json) |
 | Other Kotlin/JVM/native dependencies | [Version catalog](gradle/libs.versions.toml), module build files, and each dependency's notices |

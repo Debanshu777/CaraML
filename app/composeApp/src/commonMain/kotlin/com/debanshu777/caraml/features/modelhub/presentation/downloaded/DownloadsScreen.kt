@@ -1,23 +1,32 @@
 package com.debanshu777.caraml.features.modelhub.presentation.downloaded
 
+import androidx.compose.runtime.key
+import com.debanshu777.caraml.core.download.DownloadBatchSnapshot
+import androidx.compose.foundation.layout.FlowRow
+import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +54,6 @@ import com.debanshu777.caraml.features.modelhub.presentation.search.components.M
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateView
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.SearchBar
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.pendingArtifacts
-import kotlinx.coroutines.launch
 
 @Composable
 fun DownloadsScreen(
@@ -60,25 +68,31 @@ fun DownloadsScreen(
 ) {
     val viewModel = downloadedModelsViewModel
     val snackbarHostState = remember { SnackbarHostState() }
-    val downloadControlError by modelViewModel.downloadControlError.collectAsState()
-    val downloadQueue by modelViewModel.downloadQueue.collectAsState()
-    val activeBatches = downloadQueue.filter { it.pendingArtifacts.isNotEmpty() }
+    val downloadControlError by modelViewModel.downloadControlError.collectAsStateWithLifecycle()
+    val downloadQueue = modelViewModel.downloadQueue.collectAsStateWithLifecycle()
     LaunchedEffect(downloadControlError) {
         val message = downloadControlError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
         modelViewModel.clearDownloadControlError()
     }
-    val downloadedModels by viewModel.downloadedModels.collectAsState()
-    val selectionMode by viewModel.selectionMode.collectAsState()
-    val selectedIds by viewModel.selectedIds.collectAsState()
-    val isDeleting by viewModel.isDeleting.collectAsState()
-    val deleteResultMessage by viewModel.deleteResultMessage.collectAsState()
-    LaunchedEffect(viewModel) { viewModel.setReadinessFilter(ReadinessFilter.ALL) }
+    val downloadedModels by viewModel.downloadedModels.collectAsStateWithLifecycle()
+    val selection by viewModel.selectedIds.collectAsStateWithLifecycle()
+    val selectionMode = selection != null
+    val selectedIds = selection.orEmpty()
+    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
+    val deleteResultMessage by viewModel.deleteResultMessage.collectAsStateWithLifecycle()
 
-    val scope = rememberCoroutineScope()
     val motion = LocalAuroraMotionPolicy.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var localQuery by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = selectionMode && !isDeleting && !showDeleteConfirm,
+            onBackCompleted = viewModel::clearSelection,
+        )
+    }
 
     LaunchedEffect(deleteResultMessage) {
         val message = deleteResultMessage ?: return@LaunchedEffect
@@ -87,14 +101,12 @@ fun DownloadsScreen(
     }
 
     val normalizedQuery = localQuery.trim()
-    val visibleDownloadedModels = if (normalizedQuery.isEmpty()) {
-        downloadedModels
-    } else {
-        downloadedModels.filter { model ->
+    val visibleDownloadedModels = remember(downloadedModels, normalizedQuery, selectedIds) {
+        if (normalizedQuery.isEmpty()) downloadedModels else downloadedModels.filter { model ->
             model.id in selectedIds ||
-                    model.modelId.contains(normalizedQuery, ignoreCase = true) ||
-                    model.filename.contains(normalizedQuery, ignoreCase = true) ||
-                    model.author?.contains(normalizedQuery, ignoreCase = true) == true
+                model.modelId.contains(normalizedQuery, ignoreCase = true) ||
+                model.filename.contains(normalizedQuery, ignoreCase = true) ||
+                model.author?.contains(normalizedQuery, ignoreCase = true) == true
         }
     }
     ModelHubTabLayout(
@@ -103,41 +115,32 @@ fun DownloadsScreen(
         header = {
             BrandPageHeader(
                 title = "Downloads",
-                navigationAction = onBack,
+                navigationAction = if (selectionMode && !isDeleting) viewModel::clearSelection else onBack,
                 navigationIcon = AppIcons.Back,
-                navigationContentDescription = "Back",
+                navigationContentDescription = if (selectionMode && !isDeleting) "Cancel selection" else "Back",
                 modifier = Modifier.padding(bottom = AppTheme.spacing.spacing8),
-            )
+            ) {
+                if (!selectionMode && visibleDownloadedModels.isNotEmpty()) {
+                    TextButton(
+                        onClick = { focus.clearFocus(); viewModel.beginSelection() },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("downloads-select"),
+                    ) { Text("Select", color = AppTheme.actionColor) }
+                }
+            }
         },
         command = {
             SearchBar(
                 query = localQuery,
                 onQueryChange = { localQuery = it.take(MAX_LOCAL_MODEL_QUERY_LENGTH) },
-                onSearch = {},
+                onSearch = { focus.clearFocus() },
                 onClear = { localQuery = "" },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = "Search downloads",
             )
         },
         context = {
-            if (activeBatches.isNotEmpty()) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
-                    modifier = Modifier.padding(bottom = AppTheme.spacing.spacing16),
-                ) {
-                    Text("Download queue", style = AppTheme.typography.headingSmall, color = AppTheme.colors.onSurface)
-                    activeBatches.forEach { batch ->
-                        val artifact = batch.pendingArtifacts.first()
-                        ModelDownloadBatch(
-                            batch = batch,
-                            onPause = { modelViewModel.pauseDownload(batch.batchId, artifact.artifactId) },
-                            onResume = { modelViewModel.resumeDownload(batch.batchId, artifact.artifactId) },
-                            onRetry = { modelViewModel.retryDownload(batch.batchId, artifact.artifactId) },
-                            onCancel = { modelViewModel.cancelDownload(batch.batchId, artifact.artifactId) },
-                        )
-                    }
-                }
-            }
+            // Read updates inside the queue item, independently of the search and installed list.
+            DownloadQueue(downloadQueue.value, modelViewModel)
         },
         toolbar = {
             if (selectionMode && downloadedModels.isNotEmpty()) {
@@ -166,12 +169,27 @@ fun DownloadsScreen(
             }
         },
         summary = {
-            Text(
-                text = "${visibleDownloadedModels.size} downloaded ${if (visibleDownloadedModels.size == 1) "model" else "models"}",
-                style = AppTheme.typography.labelSmall,
-                color = AppTheme.colors.onSurface,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp).testTag("model-summary"),
-            )
+            val bytes = remember(visibleDownloadedModels) {
+                visibleDownloadedModels.sumOf { model ->
+                    model.sizeBytes?.takeIf { it > 0L } ?: return@remember null
+                }.takeIf { it > 0L }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("model-summary"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (selectionMode) "${selectedIds.size} selected" else
+                        "${visibleDownloadedModels.size} downloaded ${if (visibleDownloadedModels.size == 1) "model" else "models"}",
+                    style = AppTheme.typography.sectionTitle,
+                    color = AppTheme.colors.onSurface,
+                )
+                if (bytes != null && !selectionMode) Text(
+                    formatStorageBytes(bytes), style = AppTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = AppTheme.colors.onSurfaceVariant,
+                )
+            }
         },
         results = {
             if (visibleDownloadedModels.isEmpty()) {
@@ -182,7 +200,7 @@ fun DownloadsScreen(
                         message = if (normalizedQuery.isNotEmpty()) {
                             "No downloaded models match “$localQuery”."
                         } else {
-                            "Download a model to start creating. Your saved models will appear here."
+                            "Choose a model in Models to use it offline. Your downloads will appear here."
                         },
                         actionLabel = if (normalizedQuery.isNotEmpty()) "Clear search" else onExploreModels?.let { "Explore models" },
                         onAction = if (normalizedQuery.isNotEmpty()) ({ localQuery = "" }) else onExploreModels,
@@ -192,6 +210,7 @@ fun DownloadsScreen(
                 itemsIndexed(
                     items = visibleDownloadedModels,
                     key = { _, model -> model.id },
+                    contentType = { _, _ -> "downloaded-model" },
                 ) { index, model ->
                     Box(
                         modifier = Modifier
@@ -216,12 +235,11 @@ fun DownloadsScreen(
                             ),
                     ) {
                         ModelRow(
-                            state = downloadedModelRow(model, selectionMode, model.id in selectedIds),
-                            showDivider = index != visibleDownloadedModels.lastIndex,
-                            onOpenModel = {
-                                scope.launch { viewModel.trackModelUsage(model) }
-                                onSelectModelAndGoBack(model)
+                            state = remember(model, selectionMode, model.id in selectedIds) {
+                                downloadedModelRow(model, selectionMode, model.id in selectedIds)
                             },
+                            showDivider = index != visibleDownloadedModels.lastIndex,
+                            onOpenModel = { onSelectModelAndGoBack(model) },
                             onToggleSelect = { viewModel.toggleSelection(model) },
                             onLongPress = {
                                 if (selectionMode) {
@@ -262,7 +280,7 @@ fun DownloadsScreen(
             shape = AppTheme.shapes.extraLarge,
             containerColor = AuroraSurfaceLevel.Floating.containerColor(AppTheme.colors),
             title = { Text("Remove downloads?") },
-            text = { Text("Remove selected downloads from this device?") },
+            text = { Text("This deletes the selected files from this device. You can download them again from Models.") },
             confirmButton = {
                 BrandButton(
                     style = BrandButtonStyle.Destructive,
@@ -285,6 +303,30 @@ fun DownloadsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun DownloadQueue(batches: List<DownloadBatchSnapshot>, viewModel: ModelViewModel) {
+    var hasHeader = false
+    batches.forEach { batch ->
+        val pending = batch.pendingArtifacts
+        val artifact = pending.firstOrNull() ?: return@forEach
+        if (!hasHeader) {
+            Text("Download queue", style = AppTheme.typography.brandTitle,
+                modifier = Modifier.padding(bottom = AppTheme.spacing.spacing8))
+            hasHeader = true
+        }
+        key(batch.batchId) {
+            ModelDownloadBatch(
+                batch = batch,
+                pending = pending,
+                onPause = { viewModel.pauseDownload(batch.batchId, artifact.artifactId) },
+                onResume = { viewModel.resumeDownload(batch.batchId, artifact.artifactId) },
+                onRetry = { viewModel.retryDownload(batch.batchId, artifact.artifactId) },
+                onCancel = { viewModel.cancelDownload(batch.batchId, artifact.artifactId) },
+            )
+        }
     }
 }
 

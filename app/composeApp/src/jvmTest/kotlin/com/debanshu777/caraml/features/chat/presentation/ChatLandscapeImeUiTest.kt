@@ -23,7 +23,6 @@ import com.debanshu777.caraml.features.modelhub.presentation.search.saveModelHub
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /** Real inset layout and node continuity; Android activity/IME behavior still needs native capture. */
@@ -64,7 +63,6 @@ class ChatLandscapeImeUiTest {
                                     ChatMessage(id = "answer", role = MessageRole.Assistant,
                                         text = "The draft stays ready.", delivery = MessageDelivery.Complete),
                                 ), selectedModel = model, topModels = persistentListOf(model)),
-                                streamingState = StreamingState(),
                                 onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {},
                                 onNavigateToSearch = {},
                                 speechService = remember { ChatWindowUiTest.RenderOnlySpeech() },

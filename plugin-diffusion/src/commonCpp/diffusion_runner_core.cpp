@@ -10,6 +10,7 @@
 #endif
 #include "diffusion_runner_preflight_internal.h"
 #include "diffusion_sampling_progress.h"
+#include "diffusion_preview.h"
 #include "scoped_context_publication.h"
 #include "ggml.h"
 #include "ggml-backend.h"
@@ -44,6 +45,8 @@ static_assert(DISCRETE_SCHEDULER == 0 && SGM_UNIFORM_SCHEDULER == 5 && SIMPLE_SC
 
 struct SdHandle {
     sd_ctx_t *ctx = nullptr;
+    std::atomic<bool> previews_enabled{false};
+    caraml::diffusion::PreviewSlot preview;
     std::mutex operation_mutex;
     std::mutex cancellation_mutex;
     bool closing = false;
@@ -99,6 +102,7 @@ static void step_progress_callback(const sd_generation_progress_t *event, void *
         return;
     }
     g_sampling_progress.observe_event(event);
+    if (handle->previews_enabled.load()) handle->preview.observe(event);
 }
 
 static sd_ctx_t *begin_generation(SdHandle &handle) {
@@ -173,6 +177,36 @@ static PngResult encode_png(const sd_tensor_t *image) {
         static_cast<int>(width), static_cast<int>(height), static_cast<int>(channels), &result.size, nullptr);
     return result;
 }
+
+void diffusion_runner_enable_previews(int64_t id) {
+    if (auto handle = lookup_handle(id)) handle->previews_enabled.store(true);
+}
+
+PngResult diffusion_runner_take_preview(int64_t id) {
+    auto handle = lookup_handle(id);
+    if (!handle || handle->cancel_requested.load()) return {};
+    auto frame = handle->preview.take();
+    return frame ? encode_png(frame.get()) : PngResult{};
+}
+
+// Limit projection to opted-in image requests. Video and non-UI callers keep
+// the original progress callback. Unsupported models simply emit no frames.
+class ScopedImagePreview {
+public:
+    explicit ScopedImagePreview(SdHandle &handle) : handle_(handle) {
+        if (!handle.previews_enabled.load()) return;
+        const sd_progress_options_t options{false, {"proj", 1, true, false}};
+        installed_ = sd_ctx_set_progress_callback(handle.ctx, step_progress_callback,
+                                                   &handle, &options) == SD_STATUS_OK;
+    }
+    ~ScopedImagePreview() {
+        if (installed_) sd_ctx_set_progress_callback(handle_.ctx, step_progress_callback, &handle_, nullptr);
+        handle_.preview.clear();
+    }
+private:
+    SdHandle &handle_;
+    bool installed_ = false;
+};
 
 // Stable diffusion log callback
 static void sd_log_callback(sd_log_level_t level, const char * /*text*/, void * /*data*/) {
@@ -940,6 +974,7 @@ PngResult diffusion_runner_core_txt2img(int64_t handle_id, const ImageGenConfig 
     SdOptions options(sd_img_gen_opt_create(), sd_opt_free);
     if (!set_generation_options(options.get(), *handle, config)) return result;
     ScopedSamplingProgress sampling_progress(config.steps);
+    ScopedImagePreview preview(*handle);
     sd_result_t *raw = nullptr;
     const auto status = sd_generate_image(ctx, options.get(), &raw);
     SdResult images(raw, sd_result_free);

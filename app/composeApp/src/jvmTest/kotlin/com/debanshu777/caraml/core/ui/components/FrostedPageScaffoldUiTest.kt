@@ -26,6 +26,29 @@ import kotlin.math.abs
 
 class FrostedPageScaffoldUiTest {
     @Test
+    fun managementCanvasSettlesWhileMotionRemainsEnabled() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        setContent {
+            CaraMLTheme(ThemePreferences(reduceMotion = false)) {
+                AmbientCanvas(Modifier.requiredSize(310.dp, 520.dp).testTag("field"))
+            }
+        }
+        fun sample(): List<Color> {
+            val pixels = onNodeWithTag("field").captureToImage().toPixelMap()
+            return (20 until pixels.height step 23).flatMap { y ->
+                (15 until pixels.width step 19).map { x -> pixels[x, y] }
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        val start = sample()
+        mainClock.advanceTimeBy(1_200)
+        val settled = sample()
+        assertTrue(start != settled, "Entry should use the motion policy")
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(settled, sample(), "An idle management page must stop drifting")
+    }
+
+    @Test
     fun landscapeWithoutFixedHeaderKeepsStatusBarGlassOverTheScrollingContent() = runComposeUiTest {
         var backdrop by mutableStateOf(Color.Red)
         var rowClicks = 0

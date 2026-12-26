@@ -25,11 +25,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -101,6 +100,8 @@ class OnboardingInstallRepository(
         downloadCoordinator.observeForModel(OnboardingModelCatalog.entry(OnboardingCapability.READ_ALOUD).storageModelId),
     ) { chat, dictation, readAloud -> chat + dictation + readAloud }
     private val snapshotState = MutableStateFlow<OnboardingSetupSnapshot?>(null)
+    /** Null until the initial preferences and persisted transfers have both arrived. */
+    val snapshot = snapshotState.asStateFlow()
     private val readiness = mutableMapOf<OnboardingCapability, ReadinessEntry>()
     private val validationJobs = mutableMapOf<OnboardingCapability, Job>()
     private var latestInput: SnapshotInput? = null
@@ -112,9 +113,6 @@ class OnboardingInstallRepository(
                 .collect { (prefs, batches) -> acceptInput(SnapshotInput(prefs, batches)) }
         }
     }
-
-    /** All observers share one snapshot and one readiness validation per completed batch generation. */
-    fun observe(): Flow<OnboardingSetupSnapshot> = snapshotState.filterNotNull()
 
     /** Recheck published files at an explicit filesystem freshness boundary such as opening setup. */
     suspend fun refreshReadiness() {

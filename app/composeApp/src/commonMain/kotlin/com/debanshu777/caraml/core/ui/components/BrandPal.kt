@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,6 +39,7 @@ fun BrandPal(
     state: BrandPalState = BrandPalState.Idle,
     modifier: Modifier = Modifier,
     appearance: BrandPalAppearance = BrandPalAppearance.Write,
+    tint: Color? = null,
 ) {
     val colors = AppTheme.brandColors
     val motion = LocalAuroraMotionPolicy.current
@@ -61,12 +63,12 @@ fun BrandPal(
         BrandPalState.Error, BrandPalState.Paused -> BrandPalAppearance.Imagine
         else -> appearance
     }
-    val body = when (expression) {
+    val body = tint ?: when (expression) {
         BrandPalAppearance.Write -> colors.yellow
         BrandPalAppearance.Imagine -> colors.lilac
         BrandPalAppearance.Animate -> colors.mint
     }
-    val shade = when (expression) {
+    val shade = if (tint != null) lerp(tint, colors.ink, .19f) else when (expression) {
         BrandPalAppearance.Write -> Color(0xFFE9B438)
         BrandPalAppearance.Imagine -> Color(0xFFA695EC)
         BrandPalAppearance.Animate -> Color(0xFF85BF95)

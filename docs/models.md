@@ -25,7 +25,7 @@ On Android and iOS, **Install models** starts with [LiquidAI LFM2.5 350M QAD Q4_
 
 The version 3 [catalog](https://github.com/Debanshu777/CaraML/blob/main/app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/download/OnboardingModelCatalog.kt) pins 219,312,832 bytes for chat. Whisper tiny INT8 adds 103,609,903 bytes. KittenTTS Nano v0.8 INT8 adds 37,526,463 bytes, plus 33,954,515 bytes of prepared voice files on disk. Totals use exact bytes before rounding. Allow extra space for the app, temporary files, metadata and other models.
 
-**Start chatting** is available once chat verifies. To add speech later, open **Settings → Manage onboarding models**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Set up local AI** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
+**Start chatting** is available once chat verifies. To add speech later, open **Settings → Local AI setup → Manage**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Set up local AI** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
 
 Whisper and Kitten run through sherpa-onnx. The [Whisper bundle](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) includes the encoder, decoder and token table. **Dictate** asks for microphone access. Recordings are limited to 120 seconds on Android and 60 seconds on iOS. CaraML splits them into balanced clips of at most 29 seconds without overlap or voice activity detection. Words near the cuts can be missed. Setup checks each capability separately and offers repair if files go missing. [Original model research](research/onboarding-models.md#model-selection)
 
@@ -39,11 +39,15 @@ Model selection, speech and Send/Stop share one compact toolbar. At normal text 
 
 ## Find and manage models
 
-The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters, and search-clear share a subtle raised icon-button style, with the same ink shadow as text buttons and the shared subtle border and lighter raised face in dark mode. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
+The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters and Clear use 22 dp icons inside 48 dp touch targets. Downloads shows the combined recorded size of the visible models when all sizes are available. This value changes with your search. Device shows total disk use separately from model storage. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
 
 Use **Filters** to select the model type, text format, sort order, and eligible GGUF parameter range. The badge counts applied groups. The default Text, GGUF, and up-to-6B range shows 3. Text with ONNX shows 2, and Image or Video shows 1. Use **View models** to apply changes. **Reset** restores the defaults in the panel.
 
-The initial search page shows up to four recently viewed models in a subdued two-column grid. History retains up to 20 compact display summaries; recording a visit does not delay the model’s file list. A separate **Explore models** heading introduces discovery results and changes to **Search results** after search or filter interaction. The section hides for the rest of the visit after you type a query or apply filters. Search results show how many complete variants you have downloaded for that repository. A complete sharded model or ONNX bundle contributes one variant. Counts use committed artifact identities and current file sizes without rereading full model payloads; full integrity validation remains separate. Open the result to inspect the installed files and review device fit. Removing an ONNX installation also removes its unreferenced companion files, including files in the same repository; shared companions remain while another installation references them.
+The initial search page shows up to four recently viewed models. A single recent model uses the full row, as do entries at large text sizes. History retains up to 20 summaries. Typing a query or applying filters hides the recent section for the rest of the visit. **Search results** indicates an active query. A complete sharded model or ONNX bundle counts as one downloaded variant. Counts use committed artifact identities and current file sizes. Full integrity checks run separately.
+
+**Hide oversized** removes loaded entries with an explicit **Too large** memory estimate. Models marked **Tight fit** or lacking a reading stay visible. **Show all** restores the list. If every loaded result is hidden, you can reveal it or request the next page when one is available. This filter runs locally and does not authorize loading.
+
+Use **Copy model ID** in details to copy the full `owner/model` identifier. In **Device**, choose **Manage downloads** to inspect the files behind your storage total. Choose **Select** or long-press a file to enter selection mode. Search keeps selected files visible. Back cancels selection before leaving Downloads. Removing an ONNX installation also removes unreferenced companion files. Files shared with other installations remain.
 
 Open **Downloads** to manage the active queue or find local models by repository, filename, or author. Long-press a local model to select downloads for removal. Going back restores the previous search.
 
@@ -105,6 +109,8 @@ The app uses CPU for the validated dynamic-cache exports. Provider availability 
 
 Some models need additional text encoders or a VAE. Use the app's model-specific install plan; downloading a single weight file may be insufficient. Start from the [five-model Android diffusion report](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/README.md), which records image size, steps, backend, outputs, and limitations.
 
+During generation, compatible image models can show a rough color projection. Its colors and shapes can differ substantially from the final decoded image. Short jobs can finish between polls, and some architectures have no projection. An illustrated sky fills the waiting area in those cases. A preview needs no extra decoder download. The step counter tracks sampling only, so the image can still be decoding after the last step.
+
 Image generation can take considerably longer and use more memory than a short chat response. SDK diffusion support is narrower than the app's install pipeline: see [SDK limits](architecture.md#current-sdk-limits). The presence of a Videos navigation destination does not establish a validated video-generation workflow.
 
 ## Removing incomplete installations
@@ -112,6 +118,11 @@ Image generation can take considerably longer and use more memory than a short c
 Downloads can remove selected partial or damaged installations even when payloads are missing or fail checksum validation. Shared files and other installed variants remain protected. File cleanup uses contained, non-symlink paths; it never recursively removes a repository root. If a legacy directory or damaged metadata cannot establish which bytes belong to the selected record, the catalog entry is removed with a cleanup warning and those bytes are retained.
 
 ## Download cancellation
+
+If a download fails on the details page, check the message before retrying.
+For a storage warning, compare the required and available space. If storage is
+inaccessible, check access to the model directory. You can return to Downloads
+to see the current transfer state.
 
 The download queue shows cancellation as pending until the platform has stopped and staged checkpoints are cleaned. **Cancellation cleanup pending** remains visible if cleanup is interrupted or fails; choose **Retry cancellation** to retry. Startup also retries persisted cleanup. Published completed files are retained. Terminal failure history does not displace active or paused downloads from the queue, and Details controls resolve the exact persisted task.
 

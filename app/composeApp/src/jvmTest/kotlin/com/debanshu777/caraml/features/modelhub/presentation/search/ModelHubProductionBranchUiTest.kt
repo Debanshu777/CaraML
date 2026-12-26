@@ -2,6 +2,14 @@
 
 package com.debanshu777.caraml.features.modelhub.presentation.search
 
+import com.debanshu777.caraml.core.theme.ThemeMode
+import com.debanshu777.caraml.core.drawer.AppDrawerShell
+import com.debanshu777.caraml.core.navigation.AppScreen
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.remember
 import com.debanshu777.caraml.core.data.settings.RecentlyViewedModel
 
 import androidx.compose.foundation.background
@@ -19,13 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasImeAction
@@ -45,7 +50,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
-import com.debanshu777.caraml.core.theme.AppShapes
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.core.ui.components.AuroraBackdrop
@@ -80,7 +84,6 @@ import com.debanshu777.caraml.features.modelhub.domain.RecommendationSnapshotSou
 import com.debanshu777.caraml.features.modelhub.domain.RecommendationVariantEvaluator
 import com.debanshu777.caraml.features.modelhub.domain.RepositoryVariantSet
 import com.debanshu777.caraml.features.modelhub.presentation.downloaded.DownloadedModelsViewModel
-import com.debanshu777.caraml.features.modelhub.presentation.downloaded.ReadinessFilter
 import com.debanshu777.caraml.features.modelhub.presentation.modelHubTestDownloadCoordinator
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateKind
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateView
@@ -141,6 +144,54 @@ class ModelHubProductionBranchUiTest {
         }
     }
 
+
+    @Test
+    fun catalogAndFiltersUseTheCurrentNavigationShell() {
+        for (width in listOf(390, 1100)) runSkikoComposeUiTest(size = Size(width.toFloat(), 740f)) {
+            val catalog = listOf(
+                "lumen/Finch-1B-Instruct", "north/Atlas-3B-GGUF", "field/Larch-2B",
+                "cedar/Quill-4B-Chat", "studio/Swift-1B", "lumen/Finch-3B",
+            ).mapIndexed { index, id ->
+                val params = (index % 4 + 1) * 1_000_000_000L
+                """{"id":"$id","private":false,"author":"${id.substringBefore('/')}","pipeline_tag":"text-generation","numParameters":$params,"downloads":${84000 / (index + 1)},"likes":${270 / (index + 1)}}"""
+            }
+            val gate = CompletableDeferred<Unit>()
+            val environment = TestModelHubEnvironment(firstPageGate = gate, catalog = catalog)
+            try {
+                setContent {
+                    DensityOne {
+                        val theme = if (width == 390) ThemeMode.LIGHT else ThemeMode.DARK
+                        CaraMLTheme(ThemePreferences(themeMode = theme, reduceMotion = true)) {
+                            val backStack = remember { NavBackStack<NavKey>(AppScreen.Search) }
+                            Box(Modifier.fillMaxSize().testTag("visual-root")) {
+                                AppDrawerShell(backStack = backStack) {
+                                    SearchTabContent(
+                                        viewModel = environment.modelViewModel, onNavigateToDetails = { _, _, _ -> },
+                                        onRecommendationInfoClick = {}, modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                waitUntil { environment.modelViewModel.results.value.initialLoading }
+                onNodeWithText("Loading models").assertIsDisplayed()
+                saveModelHubEvidence("models-loading-$width.png")
+                gate.complete(Unit)
+                waitUntil { environment.modelViewModel.results.value.models.size == catalog.size }
+                onNodeWithText("Finch-1B-Instruct", substring = true).assertIsDisplayed()
+                saveModelHubEvidence("models-$width.png")
+                if (width == 390) {
+                    onNodeWithTag("model-sort-filter-button").performClick()
+                    onNodeWithText("View models").assertIsDisplayed()
+                    saveModelHubEvidence("models-filters.png", "model-filter-panel")
+                }
+            } finally {
+                gate.complete(Unit)
+                environment.close()
+            }
+        }
+    }
 
     @Test
     fun firstPageLoadingDoesNotShowZeroCountOrEmptyState() = runComposeUiTest {
@@ -297,11 +348,13 @@ class ModelHubProductionBranchUiTest {
     fun imageAndVideoDoNotLeakTextFiltersIntoCuratedResults() = runComposeUiTest {
         val environment = TestModelHubEnvironment()
         try {
-            environment.modelViewModel.updateParams(
-                sort = ModelSort.LIKES,
+            environment.modelViewModel.applyDiscoverFilters(
+                mode = ModelHubBrowseMode.DiffusionImage,
+                ordering = ModelOrdering.Server(ModelSort.LIKES),
                 minParams = ParameterRange.THREE_B,
+                maxParams = ParameterRange.SIX_B,
+                format = "gguf",
             )
-            environment.modelViewModel.setBrowseMode(ModelHubBrowseMode.DiffusionImage)
             setSearchContent(environment.modelViewModel)
 
             onNodeWithText("2 filters active").assertDoesNotExist()
@@ -371,8 +424,7 @@ class ModelHubProductionBranchUiTest {
                     localModel(2, "org/beta-model", "beta.gguf"),
                 ),
             )
-            val storage = TestStoragePathProvider()
-            val viewModel = DownloadedModelsViewModel(LocalModelRepository(dao), storage)
+            val viewModel = DownloadedModelsViewModel(LocalModelRepository(dao))
             setContent {
                 DensityOne {
                     MaterialTheme {
@@ -414,7 +466,6 @@ class ModelHubProductionBranchUiTest {
             )
             val viewModel = DownloadedModelsViewModel(
                 LocalModelRepository(dao),
-                TestStoragePathProvider(),
             )
             setContent {
                 DensityOne {
@@ -433,6 +484,11 @@ class ModelHubProductionBranchUiTest {
                 }
             }
 
+            onNodeWithTag("downloads-select").performClick()
+            onNodeWithText("0 selected").assertIsDisplayed()
+            runOnIdle { assertEquals(emptySet(), viewModel.selectedIds.value) }
+            onNodeWithContentDescription("Cancel selection").performClick()
+            runOnIdle { assertEquals(null, viewModel.selectedIds.value) }
             onNodeWithContentDescription("Open model org/alpha-model")
                 .performScrollTo()
                 .performSemanticsAction(SemanticsActions.OnLongClick)
@@ -445,7 +501,15 @@ class ModelHubProductionBranchUiTest {
             onNodeWithContentDescription("Selected org/alpha-model, tap to deselect")
                 .assertIsDisplayed()
             onNodeWithText("Delete (1)").assertIsDisplayed()
-            runOnIdle { assertEquals(setOf(alpha.id), viewModel.selectedIds.value) }
+            runOnIdle {
+                assertEquals(setOf(alpha.id), viewModel.selectedIds.value)
+                viewModel.toggleSelection(alpha)
+                assertEquals(emptySet(), viewModel.selectedIds.value)
+                viewModel.clearSelection()
+                assertEquals(null, viewModel.selectedIds.value)
+                viewModel.toggleSelection(alpha)
+                assertEquals(null, viewModel.selectedIds.value)
+            }
         } finally {
             environment.close()
         }
@@ -470,11 +534,10 @@ class ModelHubProductionBranchUiTest {
                 )
                 val viewModel = DownloadedModelsViewModel(
                     LocalModelRepository(TestLocalModelDao(listOf(ready, partial))),
-                    TestStoragePathProvider(),
                 )
                 setContent {
                     DensityOne {
-                        CaraMLTheme(ThemePreferences()) {
+                        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK, reduceMotion = true)) {
                             CompositionLocalProvider(LocalNavigationMenuAction provides {}) {
                                 AuroraBackdrop {
                                     Box(Modifier.requiredSize(width = 360.dp, height = 760.dp).testTag("visual-root")) {
@@ -498,6 +561,7 @@ class ModelHubProductionBranchUiTest {
                 onNode(hasText("All") and isSelectable()).assertDoesNotExist()
                 onNode(hasText("Ready") and isSelectable()).assertDoesNotExist()
                 onNode(hasText("Needs setup") and isSelectable()).assertDoesNotExist()
+                onNodeWithText("2 KB").assertIsDisplayed()
                 saveModelHubEvidence("library-compact.png")
             } finally {
                 environment.close()
@@ -601,6 +665,7 @@ private data class RecordedListRequest(
 private class TestModelHubEnvironment(
     private val firstPageGate: CompletableDeferred<Unit>? = null,
     private val duplicateCatalogRow: Boolean = false,
+    private val catalog: List<String> = emptyList(),
     private val recent: List<RecentlyViewedModel> = emptyList(),
 ) : AutoCloseable {
     val listRequests = mutableListOf<RecordedListRequest>()
@@ -624,8 +689,12 @@ private class TestModelHubEnvironment(
                     "org/browse-result"
                 }
                 val row = """{"id":"$repositoryId","private":false}"""
-                val rows = if (duplicateCatalogRow) "$row,$row" else row
-                """{"models":[$rows],"numItemsPerPage":30,"numTotalItems":${if (duplicateCatalogRow) 2 else 1},"pageIndex":0}"""
+                val rows = when {
+                    catalog.isNotEmpty() -> catalog.joinToString()
+                    duplicateCatalogRow -> "$row,$row"
+                    else -> row
+                }
+                """{"models":[$rows],"numItemsPerPage":30,"numTotalItems":${if (duplicateCatalogRow) 2 else catalog.size.coerceAtLeast(1)},"pageIndex":0}"""
             }
             respond(
                 content = body,

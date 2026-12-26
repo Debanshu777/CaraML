@@ -1,5 +1,7 @@
 package com.debanshu777.caraml.features.settings.presentation
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -22,13 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -36,13 +33,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -50,7 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.theme.ThemeDefaults
@@ -65,7 +60,7 @@ fun AppearanceSection(
     viewModel: ThemeViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val preferences by viewModel.preferences.collectAsState()
+    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val spacing = AppTheme.spacing
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var paletteExpanded by rememberSaveable { mutableStateOf(false) }
@@ -80,7 +75,7 @@ fun AppearanceSection(
     ) {
         SettingsPreferenceRow(
             title = "Appearance",
-            description = "Make yourself at home.",
+            description = "Light, dark or match your device.",
         ) {
             Box {
                 BrandButton(
@@ -111,22 +106,27 @@ fun AppearanceSection(
         SettingsRowDivider(tag = "settings-divider-appearance-theme")
         SettingsPreferenceRow(
             title = "A little color",
-            description = "One family of colors, everywhere.",
+            description = "Choose a color and palette.",
             modifier = Modifier.clickable(role = Role.Button) { paletteExpanded = !paletteExpanded }
                 .semantics { stateDescription = if (paletteExpanded) "Expanded" else "Collapsed" },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                val brand = AppTheme.brandColors
-                listOf(preferences.seedColor, brand.yellow, brand.lilac, brand.mint).forEach { color ->
-                    Box(Modifier.size(width = 21.dp, height = 24.dp).rotate(6f)
-                        .background(color, RoundedCornerShape(6.dp))
-                        .border(1.dp, brand.ink, RoundedCornerShape(6.dp)))
+                val colors = AppTheme.colors
+                Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                    listOf(colors.tertiary, colors.secondary, colors.primary).forEach { color ->
+                        Box(Modifier.size(25.dp).background(color, CircleShape)
+                            .border(2.dp, colors.background, CircleShape))
+                    }
                 }
-                Icon(if (paletteExpanded) Icons.Default.ExpandLess else AppIcons.ChevronDown, null, Modifier.size(18.dp), tint = AppTheme.colors.onSurface)
+                val turn = animateFloatAsState(
+                    if (paletteExpanded) 180f else 0f, AppTheme.motion.statusSpec(), label = "Palette disclosure",
+                )
+                Icon(AppIcons.ChevronDown, null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn.value },
+                    tint = AppTheme.colors.onSurface)
             }
         }
         if (paletteExpanded) {
-            Surface(color = AppTheme.colors.surface, shape = AppTheme.shapes.medium) {
+            Surface(color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .62f else 1f), shape = AppTheme.shapes.medium) {
                 Column(Modifier.padding(horizontal = spacing.spacing12)) {
                     SettingsChoiceBlock(
                         title = "Seed color",
@@ -175,14 +175,14 @@ fun AppearanceSection(
         SettingsRowDivider(tag = "settings-divider-appearance-palette")
         AppearanceToggle(
             title = "Keep things still",
-            description = "Same personality, less motion.",
+            description = "Pause the background and reduce motion.",
             checked = preferences.reduceMotion,
             onCheckedChange = viewModel::updateReduceMotion,
         )
         SettingsRowDivider(tag = "settings-divider-appearance-motion")
         AppearanceToggle(
             title = "Soft glass",
-            description = "Translucent surfaces and a little depth.",
+            description = "Show grain, light and translucent surfaces.",
             checked = preferences.softEffects,
             onCheckedChange = viewModel::updateSoftEffects,
         )
@@ -214,7 +214,7 @@ internal fun SettingsPreferenceRow(
     trailing: @Composable () -> Unit,
 ) {
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing16),
+        modifier = modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing12),
     ) {
         val label: @Composable (Modifier) -> Unit = { labelModifier ->
             Column(labelModifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {

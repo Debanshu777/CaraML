@@ -5,6 +5,8 @@ producer remain at the repository root.
 
 ## Mobile setup and performance
 
+The two app modules compile against Android SDK 37.2. Install both Android platforms listed in the [setup guide](../docs/getting-started.md) for the app and its libraries. Device support and the target SDK are unchanged.
+
 Mobile setup starts with **LFM2.5 350M QAD Q4_0** (209.2 MiB). Dictation and read-aloud start unchecked. With both options the transfer is **343.8 MiB** and model files occupy about **376.1 MiB** after preparing the English voice. The app and temporary files require additional space.
 
 Android Vulkan builds can use up to 32 MiB of additional private code cache for compiled shaders. Android may evict it. The next use of a missing shader recompiles it locally. Clearing this directory does not remove models or chats.
@@ -55,10 +57,19 @@ unchanged. Package conventions are documented in [the root README](../README.md#
 
 The Android launcher pairs edge-to-edge rendering with `android:windowSoftInputMode="adjustResize"`; the shared scaffold owns IME padding. Keep this explicit so native window panning cannot move chat controls behind the status bar. `MainActivity` handles orientation/screen-size configuration changes directly; Compose reflows without replacing the activity. Existing-conversation editing retains its input session; initial empty-chat rotation can still lose focus/IME when the navigation shell changes. Draft saveable state still covers other recreation and process death.
 
-The shared chat UI uses one compact toolbar for model selection, speech and Send/Stop. Enlarged text and recording use a named model icon, with full identity retained in the picker/accessibility label. Speaker playback icons sit beside always-visible token, speed and time metrics. Icon actions retain 48dp targets, tooltips and visible keyboard focus; recording/transcription recovery remains available.
+The shared chat toolbar keeps model selection, speech and Send or Stop together. Enlarged text and recording use a model icon with its full name in the picker and accessibility label. The main icons are 22dp with 48dp targets. Source Serif 4 distinguishes replies from the DM Sans prompt. While writing, tap the chart in the toolbar for live statistics. After completion, the chart sits beside Copy and optional playback. The count appears alongside it when space permits.
+
+The [debug chat fixture](../docs/development.md#composer-and-reply-control-regressions) supplies sample statistics in the writing and completed states. The Android scroll benchmark also feeds updates through the production stream interface.
 
 ## Recent Changes
 
+- Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
+- Closing the menu by touch leaves the search keyboard dismissed. Keyboard navigation restores focus on the same destination.
+
+- Setup explains each download. Models can hide oversized results and copy a repository ID from details. Device links to Downloads, which now offers **Select** alongside long press. The Settings header jumps to available sections.
+
+- Chat, Images and Videos have distinct greetings and illustrated starters. Shuffle changes the choices locally. Prompts wrap above the portrait keyboard. Change idea is available until the first edit. With a chat model ready, optional setup moves to the header.
+- The [shared design guide](../DESIGN.md) covers all app destinations. Setup groups the three models, Downloads totals known file sizes for the displayed rows, and Device shows used storage. Settings previews the active theme colors. Outside the creative workspace the background animation settles after entry.
 - The Android app supplies a private, evictable Vulkan shader directory to both native engines. Cache misses fall back to local compilation.
 - A new native engine identity separates load and performance history for the updated chat and image engines. Installed models and conversations remain available.
 - Added a [size and performance guide](#mobile-setup-and-performance) for choosing between the onboarding pack and a separate chat model.
@@ -78,14 +89,8 @@ The shared chat UI uses one compact toolbar for model selection, speech and Send
 
 - Model details adds a full Model card tab with images, wrapping tables, and revision-aware relative links. Three swipeable text tabs retain the complete overview and pin below the top bar while scrolling. Switching pinned tabs opens the selected section at its beginning. The header shares search’s frosting and reveals the model name when the expanded title scrolls out of view. Technical facts remain grouped. Screen recreation reuses active requests and loaded data, and tab/scroll state survives changes between compact, rail, and sidebar navigation; the ViewModel prepares Markdown once per fetched document for reuse across tab changes. README retry remains independent of downloads. See the [model details guide](../docs/models.md#model-details).
 
-- Dark mode now uses progressively lighter raised surfaces, subtle shared borders, dark button shadows, and a quieter background wash across the app. Light-mode colours are unchanged.
-
-- Models now separates subdued Recently viewed cards from an explicit Explore models or Search results heading, with tighter search spacing and consistent, lightly raised icon buttons. Icon buttons retain a thin 1dp contour and 2dp depth while sharing text buttons’ ink shadow. Both sizes use the shared subtle rim in dark mode.
-
 - Models opens directly to search. The separate Downloads page is available from the Models app bar and Settings, and opens installed models in their matching workspace.
 - Unified Model search and Downloads rendering in `ModelRow`, with pure presentation-state mappers and shared selection, repair, recommendation and avatar behavior.
-
-- Centered model-row avatars and selection icons vertically beside the row content.
 
 - Model row dividers start at the title column, after the avatar, and extend through the list’s trailing gutter to the content-pane edge.
 

@@ -11,10 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,16 +83,18 @@ class ChatScrollActivity : ComponentActivity() {
                         Trace.setCounter("CaraML.fixtureStreamUpdates", updates.toLong())
                     }
                 }
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime)
+                Box(Modifier.fillMaxSize()
                     .semantics { testTagsAsResourceId = true }) {
                     AppDrawerShell(modifier = Modifier.fillMaxSize(), backStack = backStack) {
                         // The production page owns its backdrop under the frosted chrome.
                         ChatScreenContent(
                             uiState = if (streaming) state.copy(isGenerating = true) else state,
-                            streamingState = if (streaming) StreamingState(
-                                streamingMessageId = "benchmark-message-${messageCount - 1}",
-                                streamingText = streamedText,
-                            ) else StreamingState(),
+                            streamingState = {
+                                if (streaming) StreamingState(
+                                    streamingMessageId = "benchmark-message-${messageCount - 1}",
+                                    streamingText = streamedText,
+                                ) else StreamingState()
+                            },
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},

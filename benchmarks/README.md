@@ -28,6 +28,9 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- [Navigation, scrolling and search](../docs/benchmarks.md#navigation-scrolling-and-search) reports app deadline misses separately from UI thread frame time for the Pixel 9.
+
+- The [starter and keyboard measurements](../docs/benchmarks.md#starter-and-keyboard-traces) use a native Android Perfetto configuration for the isolated benchmark app.
 - [Pixel 9 Vulkan trials](android/cpp-study/vulkan.md) separate first use, reuse and warm generation. [Token scores](android/cpp-study/vulkan.md#why-the-engine-upgrade-changed-the-reply) identify where the previous engine upgrade changed the output.
 - [Pixel engine comparisons](android/cpp-study/upstream.md) can pin a different engine label for each APK while requiring identical outputs. The [diffusion probe](diffusion/README.md) now uses checked options and reads image tensors from the result.
 - [Pixel inference profiles](android/cpp-study/inference.md) compare first-token delay, throughput and whole replies. Separate diagnostics track Vulkan allocations through shutdown.

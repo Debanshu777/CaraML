@@ -1,33 +1,35 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
-import com.debanshu777.caraml.core.ui.icons.AppIcons
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -37,12 +39,15 @@ import com.debanshu777.caraml.core.drawer.LocalDrawerController
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
 import com.debanshu777.caraml.core.platform.BackendStatus
 import com.debanshu777.caraml.core.recommendation.RecommendationProfile
+import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
 import com.debanshu777.caraml.core.theme.AppTheme
-import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
 import com.debanshu777.caraml.core.ui.components.BrandIconButton
 import com.debanshu777.caraml.core.ui.components.BrandPageHeader
-import com.debanshu777.caraml.core.ui.layout.ResponsiveContentPane
+import com.debanshu777.caraml.core.ui.components.CaraMLPane
+import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
+import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
+import com.debanshu777.caraml.core.ui.layout.LocalContentEndInset
 import com.debanshu777.caraml.features.modelhub.presentation.search.StorageInfoUiState
 import com.debanshu777.caraml.features.settings.presentation.label
 
@@ -56,6 +61,7 @@ internal fun ModelHubDeviceInfo(
     onOpenProfile: (() -> Unit)?,
     modifier: Modifier = Modifier,
     backContentDescription: String = "Back to models",
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     val navigationMenuAction = LocalNavigationMenuAction.current
     val drawerController = if (navigationMenuAction != null) LocalDrawerController.current else null
@@ -77,7 +83,7 @@ internal fun ModelHubDeviceInfo(
                 navigationContentDescription = backContentDescription,
                 actions = {
                     BrandIconButton(onClick = onRefresh, modifier = Modifier.size(AppTheme.spacing.spacing48)) {
-                        Icon(AppIcons.Refresh, contentDescription = "Refresh device info")
+                        Icon(AppIcons.Refresh, contentDescription = "Refresh device info", modifier = Modifier.size(22.dp))
                     }
                 },
             )
@@ -85,7 +91,8 @@ internal fun ModelHubDeviceInfo(
     ) { insets ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(insets).padding(vertical = AppTheme.spacing.spacing16)
+                .padding(insets).padding(end = LocalContentEndInset.current)
+                .padding(vertical = AppTheme.spacing.spacing12)
                 .testTag("model-device-info"),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing16),
         ) {
@@ -100,7 +107,7 @@ internal fun ModelHubDeviceInfo(
                     onAction = if (storageInfo.hasSampled) onRefresh else null,
                 )
             } else {
-                DeviceStorageCard(storageInfo)
+                DeviceStorageCard(storageInfo, onOpenDownloads)
                 val hints = storageInfo.deviceHints
                 val resources = storageInfo.resourceSnapshot
                 val budget = hints?.memoryBudgetMB?.takeIf { it > 0 }?.let { formatStorageBytes(it * 1024L * 1024L) } ?: "Unavailable"
@@ -133,13 +140,13 @@ internal fun ModelHubDeviceInfo(
                         backends.takeIf(String::isNotEmpty),
                     ).joinToString(" · ").ifEmpty { "Unavailable" }, style = AppTheme.typography.preferenceTitle)
                 }
-                Text("Available memory changes as other apps run. Model fit is an estimate.",
+                Text("Storage holds your files. Memory runs a model. If a model is a tight fit, close other apps and refresh.",
                     style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
             }
             if (profile != null && onOpenProfile != null) {
                 Surface(onClick = onOpenProfile, shape = AppTheme.shapes.large,
-                    color = AppTheme.colors.surfaceContainer,
-                    border = if (AppTheme.colors.surface.luminance() < 0.5f) BorderStroke(1.dp, AppTheme.colors.outlineVariant) else null,
+                    color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .65f else 1f),
+                    border = BorderStroke(1.dp, AppTheme.colors.onSurface.copy(alpha = .11f)),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Change profile" },
                 ) {
                     Row(Modifier.padding(AppTheme.spacing.spacing16), verticalAlignment = Alignment.CenterVertically,
@@ -147,7 +154,7 @@ internal fun ModelHubDeviceInfo(
                         Icon(AppIcons.Profile, null, tint = AppTheme.actionColor)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
                             Text("Your model profile", style = AppTheme.typography.preferenceTitle)
-                            Text("${profile.riskTolerance.label()} · ${profile.optimizationPriority.label()}",
+                            Text("Risk · ${profile.riskTolerance.label()}\nPriority · ${profile.optimizationPriority.label()}",
                                 style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
                         }
                         Icon(AppIcons.ChevronRight, null)
@@ -165,24 +172,20 @@ internal fun ModelHubBackHeader(onBack: () -> Unit, contentDescription: String =
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
     ) {
         BrandIconButton(onClick = onBack, modifier = Modifier.size(AppTheme.spacing.spacing48).semantics { this.contentDescription = contentDescription }) {
-            Icon(AppIcons.Back, contentDescription = null)
+            Icon(AppIcons.Back, contentDescription = null, modifier = Modifier.size(22.dp))
         }
         label?.let { Text(it, style = AppTheme.typography.bodyBase, color = AppTheme.colors.onSurface) }
     }
 }
 
 @Composable
-private fun DeviceStorageCard(info: StorageInfoUiState) {
-    DevicePanel(emphasized = true) {
+private fun DeviceStorageCard(info: StorageInfoUiState, onOpenDownloads: (() -> Unit)?) {
+    DevicePanel() {
         DeviceSectionLabel(AppIcons.Storage, "Storage")
         if (info.totalDeviceBytes > 0L) {
             val available = info.availableDeviceBytes.coerceIn(0L, info.totalDeviceBytes)
-            Text("${formatStorageBytes(available)} free", style = AppTheme.typography.stateTitle)
-            LinearProgressIndicator(
-                progress = { 1f - available.toFloat() / info.totalDeviceBytes },
-                modifier = Modifier.fillMaxWidth(),
-                drawStopIndicator = {},
-            )
+            Text("${formatStorageBytes(available)} free", style = AppTheme.typography.heroTitle.copy(fontFeatureSettings = "tnum"))
+            StorageGauge(1f - available.toFloat() / info.totalDeviceBytes)
             Text("${formatStorageBytes(info.totalDeviceBytes - available)} used of ${formatStorageBytes(info.totalDeviceBytes)}",
                 style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
         } else {
@@ -190,22 +193,37 @@ private fun DeviceStorageCard(info: StorageInfoUiState) {
         }
         Text("Your models use ${formatStorageBytes(info.usedByModelsBytes)}",
             style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
+        if (onOpenDownloads != null) {
+            ModelHubAction("Manage downloads", onClick = onOpenDownloads)
+        }
     }
 }
 
 @Composable
-private fun DevicePanel(emphasized: Boolean = false, content: @Composable () -> Unit) {
-    val dark = AppTheme.colors.surface.luminance() < 0.5f
-    Surface(shape = AppTheme.shapes.large,
-        color = when {
-            dark && emphasized -> AppTheme.colors.surfaceContainerHigh
-            dark -> AppTheme.colors.surfaceContainer
-            emphasized -> AppTheme.colors.primaryContainer
-            else -> AppTheme.colors.surfaceContainerLowest
-        },
-        border = if (dark) BorderStroke(1.dp, AppTheme.colors.outlineVariant) else null,
-        contentColor = AppTheme.colors.onSurface,
-    ) {
+private fun StorageGauge(used: Float) {
+    val value = animateFloatAsState(used, AppTheme.motion.statusSpec(), label = "Storage used")
+    val filled = AppTheme.colors.primary
+    val track = AppTheme.colors.onSurface.copy(alpha = .16f)
+    Canvas(Modifier.fillMaxWidth().height(32.dp).progressSemantics(used)) {
+        val count = (size.width / 6.dp.toPx()).toInt().coerceAtLeast(1)
+        val pitch = size.width / count
+        val fraction = value.value.coerceIn(0f, 1f)
+        for (i in 0 until count) {
+            val start = pitch * (i + .5f)
+            val x = if (layoutDirection == LayoutDirection.Rtl) size.width - start else start
+            val half = size.height * (if (i % 5 == 0) .43f else .29f)
+            drawLine(
+                if ((i + .5f) / count < fraction) filled else track,
+                Offset(x, center.y - half), Offset(x, center.y + half),
+                strokeWidth = pitch * .53f, cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DevicePanel(content: @Composable () -> Unit) {
+    CaraMLPane(modifier = Modifier.fillMaxWidth(), shape = AppTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing16),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12)) { content() }
     }
@@ -215,7 +233,7 @@ private fun DevicePanel(emphasized: Boolean = false, content: @Composable () -> 
 private fun DeviceSectionLabel(icon: ImageVector, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8)) {
-        Icon(icon, null, Modifier.size(AppTheme.spacing.spacing16), tint = AppTheme.actionColor)
+        Icon(icon, null, Modifier.size(20.dp), tint = AppTheme.actionColor)
         Text(label, style = AppTheme.typography.preferenceTitle, modifier = Modifier.semantics { heading() })
     }
 }
@@ -223,7 +241,7 @@ private fun DeviceSectionLabel(icon: ImageVector, label: String) {
 @Composable
 private fun DeviceMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
-        Text(value, style = AppTheme.typography.sectionTitle)
+        Text(value, style = AppTheme.typography.brandTitle.copy(fontFeatureSettings = "tnum"))
         Text(label, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
     }
 }

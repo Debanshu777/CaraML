@@ -119,6 +119,32 @@ long long diffusion_runner_ios_load_model(DiffusionModelConfigFFI config) {
     });
 }
 
+static PngResultFFI *own_png(PngResult result) {
+    PngResultFFI *ffi_result = (PngResultFFI *) malloc(sizeof(PngResultFFI));
+    if (!ffi_result) {
+        free(result.data);
+        return static_cast<PngResultFFI *>(nullptr);
+    }
+    ffi_result->data = result.data;
+    ffi_result->size = result.size;
+    return ffi_result;
+}
+
+void diffusion_runner_ios_enable_previews(long long handle) {
+    ffi_guard_void("enable_previews", [handle]() { diffusion_runner_enable_previews(handle); });
+}
+
+PngResultFFI *diffusion_runner_ios_take_preview(long long handle) {
+    return ffi_guard<PngResultFFI *>("take_preview", nullptr, [handle]() {
+        auto png = diffusion_runner_take_preview(handle);
+        return png.data ? own_png(png) : nullptr;
+    });
+}
+
+void diffusion_runner_ios_progress(int *step, int *total) {
+    diffusion_runner_get_step_progress(step, total);
+}
+
 PngResultFFI *diffusion_runner_ios_txt2img(long long handle,
         ImageGenConfigFFI config,
         const char **lora_paths,
@@ -128,14 +154,7 @@ PngResultFFI *diffusion_runner_ios_txt2img(long long handle,
         ImageGenConfig cpp_config = convert_image_config(config, lora_paths, lora_strengths, lora_count);
         PngResult result = diffusion_runner_core_txt2img(handle, cpp_config);
 
-        PngResultFFI *ffi_result = (PngResultFFI *) malloc(sizeof(PngResultFFI));
-        if (!ffi_result) {
-            free(result.data);
-            return static_cast<PngResultFFI *>(nullptr);
-        }
-        ffi_result->data = result.data;
-        ffi_result->size = result.size;
-        return ffi_result;
+        return own_png(result);
     });
 }
 

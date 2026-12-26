@@ -46,6 +46,21 @@ class ModelCardTest {
     }
 
     @Test
+    fun multilineBannerAttributesAreExcludedFromTheExcerptOnly() {
+        val card = """
+            <img
+                src="https://example.org/assets/banner.webp"
+                alt="An elaborate publisher banner with enough letters to look like a paragraph"
+                style="width: 100%; height: auto;" />
+
+            $prose
+        """.trimIndent()
+        val document = parseModelCardDocument("org/model", "a".repeat(40), card)
+        assertEquals(prose, document.excerpt)
+        assertEquals(card, document.markdown)
+    }
+
+    @Test
     fun missingProseIsAbsentAndLongParagraphIsBounded() {
         assertNull(parseModelCardDocument("org/model", "a".repeat(40), "---\nlicense: mit\n---\n# Model\n![Logo](logo.png)").excerpt)
         assertNull(parseModelCardDocument("org/model", "a".repeat(40), "---\nunterminated metadata").excerpt)

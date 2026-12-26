@@ -18,6 +18,10 @@ expect class DiffusionRunner() {
     fun release()
     /** Returns [currentStep, totalSteps] for the active generation. Both 0 when idle. */
     fun getStepProgress(): IntArray
+    /** Opt in for this loaded model. Only image sampling requests projections. */
+    fun enableImagePreviews()
+    /** Consume the newest available low-resolution PNG once. Never a final output. */
+    fun takeImagePreview(): ByteArray?
     /**
      * Queries metadata for a model file without loading weights into memory.
      * Uses stable-diffusion.cpp's ModelLoader to read GGUF headers.

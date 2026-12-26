@@ -1,44 +1,40 @@
 package com.debanshu777.caraml
 
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.debanshu777.caraml.core.domain.ModelReadinessReconciler
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
 import com.debanshu777.caraml.core.drawer.AppDrawerShell
 import com.debanshu777.caraml.core.navigation.AppScreen
 import com.debanshu777.caraml.core.navigation.NavigationHost
-import com.debanshu777.caraml.core.platform.AppLogger
 import com.debanshu777.caraml.core.performance.LocalAppStartupReporter
-import com.debanshu777.caraml.core.performance.LocalChatInventoryReporter
+import com.debanshu777.caraml.core.platform.AppLogger
 import com.debanshu777.caraml.core.recommendation.LoadSessionCoordinator
-import com.debanshu777.caraml.core.download.OnboardingInstallRepository
-import com.debanshu777.caraml.core.download.OnboardingSetupSnapshot
-import com.debanshu777.caraml.core.download.OnboardingCapability
-import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemeViewModel
+import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.serializer
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -63,13 +59,11 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
     val themeViewModel: ThemeViewModel = koinViewModel()
     val loadSessionCoordinator: LoadSessionCoordinator = koinInject()
     val onboardingRuntimeSupport: OnboardingRuntimeSupport = koinInject()
-    val onboardingModelsSupported = remember(onboardingRuntimeSupport) {
-        onboardingRuntimeSupport.isSupported(OnboardingCapability.CHAT)
-    }
-    val onboardingInstallRepository = if (onboardingModelsSupported) koinInject<OnboardingInstallRepository>() else null
+    val onboarding = if (onboardingRuntimeSupport.isSupported(OnboardingCapability.CHAT)) {
+        koinInject<OnboardingInstallRepository>()
+    } else null
+    val backStack = rememberNavBackStack(config, AppScreen.Home)
     var recoveryComplete by remember { mutableStateOf(false) }
-    var inventoryInitialized by remember { mutableStateOf(false) }
-    var onboardingSnapshot by remember { mutableStateOf<OnboardingSetupSnapshot?>(null) }
     var initialRouteResolved by remember { mutableStateOf(false) }
     LaunchedEffect(loadSessionCoordinator) {
         try {
@@ -81,50 +75,52 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
         }
         recoveryComplete = true
     }
-    LaunchedEffect(onboardingInstallRepository, onboardingModelsSupported) {
-        if (onboardingModelsSupported && onboardingInstallRepository != null) {
-            onboardingInstallRepository.observe().collect { onboardingSnapshot = it }
-        } else {
-            initialRouteResolved = true
+    // Only the first snapshot decides the launch destination. Progress belongs to setup.
+    LaunchedEffect(backStack, onboarding) {
+        val welcome = onboarding?.snapshot?.first { it != null }
+        if (welcome?.shouldShowWelcome == true && backStack.singleOrNull() == AppScreen.Home) {
+            backStack[0] = AppScreen.OnboardingSetup
         }
+        initialRouteResolved = true
     }
-    val themePreferences by themeViewModel.preferences.collectAsState()
-    val preferencesInitialized by themeViewModel.preferencesInitialized.collectAsState()
-    val startupSignalsReady = recoveryComplete && preferencesInitialized &&
-        (!onboardingModelsSupported || onboardingSnapshot != null)
-    val startupReady = startupSignalsReady && inventoryInitialized && initialRouteResolved
+    val themePreferences by themeViewModel.preferences.collectAsStateWithLifecycle()
+    val preferencesInitialized by themeViewModel.preferencesInitialized.collectAsStateWithLifecycle()
+    val chat = if (recoveryComplete && preferencesInitialized && initialRouteResolved) {
+        val reconciler = koinInject<ModelReadinessReconciler>()
+        LaunchedEffect(reconciler) {
+            try {
+                reconciler.reconcile()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AppLogger.e("ModelReadiness", "Could not refresh installed model status")
+            }
+        }
+        koinViewModel<ChatViewModel>()
+    } else null
+    val startupReady = chat?.inventoryInitialized?.collectAsStateWithLifecycle()?.value == true
     val reportStartup = LocalAppStartupReporter.current
     SideEffect { reportStartup(startupReady) }
     CaraMLTheme(
         preferences = themePreferences,
         onEffectiveDarkThemeChanged = onEffectiveDarkThemeChanged,
     ) {
+        // Each page owns its keyboard inset. Resizing the shell here also makes a
+        // portrait editor look like a short landscape window during keyboard entry.
         Box(
             modifier = Modifier.fillMaxSize()
-                .windowInsetsPadding(WindowInsets.ime)
                 .then(if (startupReady) Modifier.testTag("caraml-app-ready") else Modifier)
         ) {
-            val backStack = rememberNavBackStack(config, AppScreen.Home)
-            LaunchedEffect(startupSignalsReady, onboardingSnapshot) {
-                val snapshot = onboardingSnapshot
-                if (startupSignalsReady && !initialRouteResolved) {
-                    if (snapshot?.shouldShowWelcome == true && backStack.size == 1 && backStack.lastOrNull() == AppScreen.Home) {
-                        backStack.clear()
-                        backStack.add(AppScreen.OnboardingSetup)
-                    }
-                    initialRouteResolved = true
-                }
-            }
-            if (startupSignalsReady && initialRouteResolved) AppDrawerShell(backStack = backStack) {
-                // Each route captures its own backdrop beneath fixed frosted chrome.
-                CompositionLocalProvider(LocalChatInventoryReporter provides { inventoryInitialized = it }) {
+            if (chat != null) {
+                AppDrawerShell(backStack = backStack) {
                     NavigationHost(
                         modifier = Modifier.fillMaxSize(),
                         backStack = backStack,
+                        chatViewModel = chat,
+                        onboarding = onboarding,
                     )
                 }
-            }
-            if (!startupSignalsReady || !initialRouteResolved) {
+            } else {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center).testTag("startup-preparing"),
                 )

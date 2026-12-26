@@ -71,10 +71,12 @@ class BrandChatVisualEvidenceTest {
                                     isGenerating = !empty && !completed && !limited,
                                     selectedModel = LocalModelPreviewProvider().values.first(),
                                 ),
-                                streamingState = if (empty || completed || limited) StreamingState() else StreamingState(
-                                    streamingMessageId = "reply", streamingThinkingText = "A quiet moon, a tiny kitchen, and an unexpected first customer…",
-                                    liveStats = LiveGenerationStats(128, 512, 128, 7.5),
-                                ),
+                                streamingState = {
+                                    if (empty || completed || limited) StreamingState() else StreamingState(
+                                        streamingMessageId = "reply", streamingThinkingText = "A quiet moon, a tiny kitchen, and an unexpected first customer…",
+                                        liveStats = LiveGenerationStats(128, 512, 128, 7.5),
+                                    )
+                                },
                                 onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                                 modifier = Modifier.fillMaxSize(),
                             )

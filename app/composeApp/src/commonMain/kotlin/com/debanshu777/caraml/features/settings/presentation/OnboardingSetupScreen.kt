@@ -1,65 +1,72 @@
 package com.debanshu777.caraml.features.settings.presentation
 
+import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debanshu777.caraml.core.download.OnboardingCapability
 import com.debanshu777.caraml.core.download.OnboardingInstallRepository
 import com.debanshu777.caraml.core.download.OnboardingInstallRow
 import com.debanshu777.caraml.core.download.OnboardingInstallStatus
-import com.debanshu777.caraml.core.download.OnboardingSetupSnapshot
 import com.debanshu777.caraml.core.download.OnboardingModelCatalog
+import com.debanshu777.caraml.core.download.OnboardingSetupSnapshot
 import com.debanshu777.caraml.core.download.selectedCapabilities
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.components.BrandButton
 import com.debanshu777.caraml.core.ui.components.BrandButtonStyle
+import com.debanshu777.caraml.core.ui.components.BrandHorizon
 import com.debanshu777.caraml.core.ui.components.BrandPageHeader
 import com.debanshu777.caraml.core.ui.components.BrandPal
 import com.debanshu777.caraml.core.ui.components.BrandPalAppearance
 import com.debanshu777.caraml.core.ui.components.BrandPalState
 import com.debanshu777.caraml.core.ui.components.CaraMLPane
 import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
+import com.debanshu777.caraml.core.ui.components.ProgressTicks
+import com.debanshu777.caraml.core.ui.components.brandPalTint
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import kotlinx.coroutines.CancellationException
@@ -71,7 +78,7 @@ fun OnboardingSetupScreen(
     onStartChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by repository.observe().collectAsState(initial = null)
+    val snapshot by repository.snapshot.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var localActionError by remember { mutableStateOf<String?>(null) }
 
@@ -183,24 +190,20 @@ internal fun OnboardingSetupLayout(
         header = {
             BrandPageHeader(
                 title = "Set up local AI",
-                subtitle = when (phase) {
-                    OnboardingSetupPhase.Loading -> "Getting your offline kit ready"
-                    OnboardingSetupPhase.Welcome -> "Chat first. Add speech if you like."
-                    OnboardingSetupPhase.Installing -> "Your offline kit is coming together"
-                    OnboardingSetupPhase.Ready -> "Chat is ready offline"
-                },
             )
         },
         bottomBar = {
             if (snapshot == null) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(
-                        horizontal = AppTheme.spacing.spacing16,
+                        horizontal = 0.dp,
                         vertical = AppTheme.spacing.spacing12,
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
                 ) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().testTag("onboarding-setup-loading"))
+                    if (LocalAuroraMotionPolicy.current.pulseEnabled) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("onboarding-setup-loading"))
+                    }
                     Text(
                         "Checking installed models…",
                         style = AppTheme.typography.bodySmall,
@@ -210,7 +213,7 @@ internal fun OnboardingSetupLayout(
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(
-                        horizontal = AppTheme.spacing.spacing16,
+                        horizontal = 0.dp,
                         vertical = AppTheme.spacing.spacing8,
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -229,7 +232,9 @@ internal fun OnboardingSetupLayout(
                                     Text(
                                         "${formatBytes(totalDownloadBytes)} download",
                                         style = AppTheme.typography.labelSmall,
-                                        modifier = Modifier.testTag("onboarding-total-size"),
+                                        modifier = Modifier.testTag("onboarding-total-size").semantics {
+                                            liveRegion = LiveRegionMode.Polite
+                                        },
                                     )
                                 }
                             }
@@ -243,7 +248,8 @@ internal fun OnboardingSetupLayout(
                         ) { Text("Start chatting") }
                     } else {
                         TextButton(onClick = onDefer, modifier = Modifier.testTag("onboarding-continue-later")) {
-                            Text(if (phase == OnboardingSetupPhase.Installing) "Continue later" else "Maybe later")
+                            Text(if (phase == OnboardingSetupPhase.Installing) "Continue later" else "Maybe later",
+                                color = AppTheme.actionColor)
                         }
                     }
                 }
@@ -254,16 +260,16 @@ internal fun OnboardingSetupLayout(
             modifier = Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(insets)
-                .padding(horizontal = AppTheme.spacing.spacing16, vertical = AppTheme.spacing.spacing16),
+                .padding(vertical = AppTheme.spacing.spacing12),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing16),
         ) {
             when (phase) {
                 OnboardingSetupPhase.Loading -> Unit
-                OnboardingSetupPhase.Welcome -> WelcomeJourney()
+                OnboardingSetupPhase.Welcome -> SetupIntroduction(ready = false)
                 OnboardingSetupPhase.Installing -> InstallingJourney(
                     selectedRows.filter { it.capability in requested || it.status.isActive },
                 )
-                OnboardingSetupPhase.Ready -> ReadyJourney()
+                OnboardingSetupPhase.Ready -> SetupIntroduction(ready = true)
             }
             actionError?.let { error ->
                 Text(
@@ -273,19 +279,23 @@ internal fun OnboardingSetupLayout(
                     modifier = Modifier.testTag("onboarding-action-error"),
                 )
             }
-            rows.forEach { row ->
-                if (row.status == OnboardingInstallStatus.NOT_INSTALLED && row.failureMessage == null) {
-                    CapabilityWelcomeRow(
-                        row = row,
-                        selected = row.capability in selected,
-                        enabled = requested.isEmpty() && phase != OnboardingSetupPhase.Installing,
-                        onToggle = { checked ->
-                            val updated = if (checked) selected + row.capability else selected - row.capability
-                            choices = updated.map { it.id }
-                        },
+            if (rows.isNotEmpty()) CaraMLPane(modifier = Modifier.fillMaxWidth()) {
+                rows.forEachIndexed { index, row ->
+                    if (index > 0) HorizontalDivider(
+                        modifier = Modifier.padding(start = 64.dp),
+                        color = AppTheme.colors.onSurface.copy(alpha = .1f),
                     )
-                } else {
-                    CaraMLPane(modifier = Modifier.fillMaxWidth()) {
+                    if (row.status == OnboardingInstallStatus.NOT_INSTALLED && row.failureMessage == null) {
+                        CapabilityWelcomeRow(
+                            row = row,
+                            selected = row.capability in selected,
+                            enabled = requested.isEmpty() && phase != OnboardingSetupPhase.Installing,
+                            onToggle = { checked ->
+                                val updated = if (checked) selected + row.capability else selected - row.capability
+                                choices = updated.map { it.id }
+                            },
+                        )
+                    } else {
                         CapabilityProgressRow(row) { onRetry(row.capability, row.status) }
                     }
                 }
@@ -318,27 +328,30 @@ internal fun onboardingInstallActionLabel(rows: List<OnboardingInstallRow>): Str
 }
 
 @Composable
-private fun WelcomeJourney() {
-    CaraMLPane(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing16),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing16),
-        ) {
-            BrandPal(
-                state = BrandPalState.Idle,
-                modifier = Modifier.size(82.dp),
-                appearance = BrandPalAppearance.Imagine,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
-                Text("Chat on this device", style = AppTheme.typography.brandTitle)
-                Text(
-                    "Dictation and read aloud are optional. You can add them later in Settings.",
-                    style = AppTheme.typography.bodySmall,
-                    color = AppTheme.colors.onSurfaceVariant,
-                )
-            }
-        }
+private fun SetupIntroduction(ready: Boolean) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
+    ) {
+        BrandHorizon(
+            appearance = if (ready) BrandPalAppearance.Animate else BrandPalAppearance.Imagine,
+            state = if (ready) BrandPalState.Success else BrandPalState.Idle,
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(92.dp),
+        )
+        Text(
+            if (ready) "All set. Let’s chat." else "Chat on this device",
+            style = AppTheme.typography.heroTitleCompact,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            if (ready) "Chat works offline. You can add voice features now or later in Settings."
+            else "Download once to chat offline. Voice features are optional and available later in Settings.",
+            style = AppTheme.typography.bodyBase,
+            modifier = Modifier.widthIn(max = 420.dp),
+            color = AppTheme.colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -354,25 +367,32 @@ private fun CapabilityWelcomeRow(
     val selection = if (optional) {
         Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
     } else Modifier.semantics(mergeDescendants = true) {}
-    CaraMLPane(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().testTag("onboarding-row-${row.capability.id}")
-                .then(selection).padding(AppTheme.spacing.spacing12),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
-        ) {
-            CapabilityIcon(icon, tint)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2)) {
-                Text(label, style = AppTheme.typography.sectionTitle)
-                Text(row.title, style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
-                Text(
-                    (if (optional) "Optional · " else "") + formatBytes(row.sizeBytes),
-                    style = AppTheme.typography.labelSmall,
-                    color = AppTheme.colors.onSurfaceVariant,
-                )
-            }
-            if (optional) Checkbox(checked = selected, enabled = enabled, onCheckedChange = null)
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag("onboarding-row-${row.capability.id}")
+            .then(if (optional && selected) Modifier.background(AppTheme.colors.primary.copy(alpha = .08f)) else Modifier)
+            .then(selection).padding(horizontal = AppTheme.spacing.spacing12, vertical = AppTheme.spacing.spacing8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
+    ) {
+        CapabilityIcon(icon, tint)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2)) {
+            Text(label, style = AppTheme.typography.sectionTitle)
+            Text(
+                when (row.capability) {
+                    OnboardingCapability.CHAT -> "Ask questions and write offline."
+                    OnboardingCapability.DICTATION -> "Speak to draft a message."
+                    OnboardingCapability.READ_ALOUD -> "Listen to replies."
+                },
+                style = AppTheme.typography.bodySmall,
+                color = AppTheme.colors.onSurface,
+            )
+            Text(
+                "${row.title} · ${formatBytes(row.sizeBytes).replace(' ', '\u00a0')}",
+                style = AppTheme.typography.labelSmall,
+                color = AppTheme.colors.onSurfaceVariant,
+            )
         }
+        if (optional) Checkbox(checked = selected, enabled = enabled, onCheckedChange = null)
     }
 }
 
@@ -395,7 +415,7 @@ private fun InstallingJourney(rows: List<OnboardingInstallRow>) {
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12)) {
-                BrandPal(BrandPalState.Loading, Modifier.size(48.dp))
+                BrandPal(BrandPalState.Loading, Modifier.size(48.dp), tint = brandPalTint())
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
                     Text("Your models are getting ready", style = AppTheme.typography.sectionTitle)
                     Text(
@@ -406,8 +426,8 @@ private fun InstallingJourney(rows: List<OnboardingInstallRow>) {
                     )
                 }
             }
-            LinearProgressIndicator(
-                progress = { progress },
+            ProgressTicks(
+                fraction = progress,
                 modifier = Modifier.fillMaxWidth().testTag("onboarding-overall-progress"),
             )
             if (checking) {
@@ -418,30 +438,6 @@ private fun InstallingJourney(rows: List<OnboardingInstallRow>) {
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ReadyJourney() {
-    CaraMLPane(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(AppTheme.spacing.spacing16),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
-        ) {
-            BrandPal(
-                state = BrandPalState.Success,
-                modifier = Modifier.size(84.dp),
-                appearance = BrandPalAppearance.Animate,
-            )
-            Text("All set. Let’s chat.", style = AppTheme.typography.brandTitle, textAlign = TextAlign.Center)
-            Text(
-                "Start chatting now. You can manage speech models in Settings.",
-                style = AppTheme.typography.bodySmall,
-                color = AppTheme.colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }
@@ -486,8 +482,8 @@ private fun CapabilityProgressRow(row: OnboardingInstallRow, onAction: () -> Uni
             when {
                 downloadProgress -> {
                     val ratio = (row.bytesReceived.toFloat() / row.expectedBytes).coerceIn(0f, 1f)
-                    LinearProgressIndicator(
-                        progress = { ratio },
+                    ProgressTicks(
+                        fraction = ratio,
                         modifier = Modifier.fillMaxWidth().testTag("onboarding-progress-$key"),
                     )
                     Text(
@@ -497,7 +493,9 @@ private fun CapabilityProgressRow(row: OnboardingInstallRow, onAction: () -> Uni
                     )
                 }
                 row.status == OnboardingInstallStatus.QUEUED || row.status == OnboardingInstallStatus.VERIFYING -> {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("onboarding-progress-$key"))
+                    if (LocalAuroraMotionPolicy.current.pulseEnabled) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("onboarding-progress-$key"))
+                    }
                     Text(
                         if (row.status == OnboardingInstallStatus.QUEUED) "Next in the install queue." else "Checking downloaded files…",
                         style = AppTheme.typography.labelSmall,
@@ -541,18 +539,18 @@ private fun CapabilityProgressRow(row: OnboardingInstallRow, onAction: () -> Uni
 
 @Composable
 private fun CapabilityIcon(icon: ImageVector, tint: Color) {
-    Surface(color = tint, shape = CircleShape, modifier = Modifier.size(40.dp)) {
+    Surface(color = tint.copy(alpha = .15f), shape = CircleShape, modifier = Modifier.size(40.dp)) {
         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = AppTheme.brandColors.ink, modifier = Modifier.size(21.dp))
+            Icon(icon, contentDescription = null, tint = AppTheme.colors.onSurface, modifier = Modifier.size(22.dp))
         }
     }
 }
 
 @Composable
 private fun capabilityPresentation(capability: OnboardingCapability): Triple<String, ImageVector, Color> = when (capability) {
-    OnboardingCapability.CHAT -> Triple("Chat", AppIcons.Chat, AppTheme.brandColors.yellow)
-    OnboardingCapability.DICTATION -> Triple("Dictation", AppIcons.Create, AppTheme.brandColors.lilac)
-    OnboardingCapability.READ_ALOUD -> Triple("Read aloud", AppIcons.Play, AppTheme.brandColors.mint)
+    OnboardingCapability.CHAT -> Triple("Chat", AppIcons.Chat, AppTheme.colors.primary)
+    OnboardingCapability.DICTATION -> Triple("Dictation", AppIcons.Mic, AppTheme.colors.secondary)
+    OnboardingCapability.READ_ALOUD -> Triple("Read aloud", AppIcons.Speaker, AppTheme.colors.tertiary)
 }
 
 @Composable

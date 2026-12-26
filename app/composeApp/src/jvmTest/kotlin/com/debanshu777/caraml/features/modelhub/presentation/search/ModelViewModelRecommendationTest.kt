@@ -49,6 +49,7 @@ import com.debanshu777.caraml.core.recommendation.PersonalizedRecommendation
 import com.debanshu777.caraml.core.recommendation.QuantizationEvidence
 import com.debanshu777.caraml.core.recommendation.RecommendationCategory
 import com.debanshu777.caraml.core.recommendation.RecommendationProfile
+import com.debanshu777.caraml.core.recommendation.RiskTolerance
 import com.debanshu777.caraml.core.recommendation.RecommendationSortKey
 import com.debanshu777.caraml.core.recommendation.WorkloadConfig
 import com.debanshu777.caraml.core.recommendation.storage.InstalledEvidenceState
@@ -84,6 +85,8 @@ import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
 import com.debanshu777.caraml.core.download.diffusion.DIFFUSERS_BUNDLE_DB_FILENAME
 import com.debanshu777.caraml.sdk.discovery.huggingface.repository.HuggingFaceRepository
 import com.debanshu777.caraml.sdk.discovery.huggingface.usecase.GetModelConfigUseCase
+import com.debanshu777.caraml.sdk.discovery.huggingface.model.ModelSort
+import com.debanshu777.caraml.sdk.discovery.huggingface.model.ParameterRange
 import com.debanshu777.caraml.sdk.discovery.huggingface.usecase.GetModelDetailUseCase
 import com.debanshu777.caraml.sdk.discovery.huggingface.usecase.GetModelFileTreeUseCase
 import com.debanshu777.caraml.sdk.discovery.huggingface.usecase.GetModelPageUseCase
@@ -401,10 +404,17 @@ class ModelViewModelRecommendationTest {
                 val requestsBeforeReentry = networkRequests
                 val readsBeforeReentry = reads
 
+                vm.stopObservingDetail("org/other", ModelHubBrowseMode.LanguageModels)
+                runCurrent()
+                assertEquals(1, store.snapshots.subscriptionCount.value, "A departing route cannot stop its successor")
+                vm.stopObservingDetail("org/model", ModelHubBrowseMode.LanguageModels)
+                runCurrent()
+                assertEquals(0, store.snapshots.subscriptionCount.value)
                 manifest = null // Downloads removed the installed artifact while details was away.
                 vm.ensureDetail("org/model")
                 advanceUntilIdle()
 
+                assertEquals(1, store.snapshots.subscriptionCount.value)
                 assertFalse(vm.ggufFiles.value.single().isDownloaded)
                 assertNull(vm.ggufFiles.value.single().durableControl,
                     "A historical completed task must not keep the download action disabled")
@@ -2005,7 +2015,7 @@ class ModelViewModelRecommendationTest {
         )
         val dao = FakeLocalModelDao(mainModels = listOf(model))
         try {
-            ModelReadinessReconciler(LocalModelRepository(dao), storage).reconcile()
+            ModelReadinessReconciler(LocalModelRepository(dao), DownloadManager(storage)).reconcile()
 
             assertEquals(LocalModelEntity.STATUS_PARTIAL, dao.updatedStatuses[model.modelId])
         } finally {
@@ -2020,7 +2030,7 @@ class ModelViewModelRecommendationTest {
         val model = unknownDiffusionModel(storage, ModelType.IMAGE)
         val dao = FakeLocalModelDao(mainModels = listOf(model))
         try {
-            ModelReadinessReconciler(LocalModelRepository(dao), storage).reconcile()
+            ModelReadinessReconciler(LocalModelRepository(dao), DownloadManager(storage)).reconcile()
 
             assertEquals(LocalModelEntity.STATUS_PARTIAL, dao.updatedStatuses[model.modelId])
         } finally {
@@ -2057,7 +2067,7 @@ class ModelViewModelRecommendationTest {
                 .writeBytes("evil!".encodeToByteArray())
             val dao = FakeLocalModelDao(mainModels = listOf(model))
 
-            ModelReadinessReconciler(LocalModelRepository(dao), storage).reconcile()
+            ModelReadinessReconciler(LocalModelRepository(dao), DownloadManager(storage)).reconcile()
 
             assertEquals(LocalModelEntity.STATUS_PARTIAL, dao.updatedStatuses[model.modelId])
         } finally {
@@ -2083,7 +2093,7 @@ class ModelViewModelRecommendationTest {
             )
             val dao = FakeLocalModelDao(mainModels = listOf(model))
 
-            ModelReadinessReconciler(LocalModelRepository(dao), storage).reconcile()
+            ModelReadinessReconciler(LocalModelRepository(dao), DownloadManager(storage)).reconcile()
 
             assertEquals(LocalModelEntity.STATUS_READY, dao.updatedStatuses[model.modelId])
         } finally {
@@ -2100,7 +2110,7 @@ class ModelViewModelRecommendationTest {
         )
         val dao = FakeLocalModelDao(mainModels = listOf(model))
         try {
-            ModelReadinessReconciler(LocalModelRepository(dao), storage).reconcile()
+            ModelReadinessReconciler(LocalModelRepository(dao), DownloadManager(storage)).reconcile()
 
             assertEquals(LocalModelEntity.STATUS_READY, dao.updatedStatuses[model.modelId])
         } finally {
@@ -2273,7 +2283,10 @@ class ModelViewModelRecommendationTest {
             assertTrue(vm.results.value.canLoadMore)
             vm.loadNextPage()
             appendStarted.await()
-            vm.setLanguageModelFormat("onnx")
+            vm.applyDiscoverFilters(
+                ModelHubBrowseMode.LanguageModels, ModelOrdering.Server(ModelSort.TRENDING),
+                ParameterRange.ZERO, ParameterRange.SIX_B, "onnx",
+            )
             advanceUntilIdle()
             releaseAppend.complete(Unit)
             advanceUntilIdle()
@@ -2399,11 +2412,17 @@ class ModelViewModelRecommendationTest {
             val vm = viewModel(client, dispatcher)
             vm.loadModels()
             advanceUntilIdle()
-            vm.setModelOrdering(ModelOrdering.Personalized)
+            vm.applyDiscoverFilters(
+                ModelHubBrowseMode.LanguageModels, ModelOrdering.Personalized,
+                ParameterRange.ZERO, ParameterRange.SIX_B, "gguf",
+            )
             advanceUntilIdle()
             assertEquals(listOf<String?>("trending"), sorts)
 
-            vm.setModelOrdering(ModelOrdering.Server(com.debanshu777.caraml.sdk.discovery.huggingface.model.ModelSort.DOWNLOADS))
+            vm.applyDiscoverFilters(
+                ModelHubBrowseMode.LanguageModels, ModelOrdering.Server(ModelSort.DOWNLOADS),
+                ParameterRange.ZERO, ParameterRange.SIX_B, "gguf",
+            )
             advanceUntilIdle()
             assertEquals(listOf<String?>("trending", "downloads"), sorts)
             assertEquals(1, vm.results.value.models.size)
@@ -2554,6 +2573,41 @@ class ModelViewModelRecommendationTest {
     }
 
     @Test
+    fun downloadQueueSharesOneSubscriptionAndReleasesRowsAfterLastObserverLeaves() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val store = ObservingDownloadTaskStore()
+        val client = HttpClient(MockEngine { error("Queue observation must stay local") })
+        try {
+            val vm = viewModel(client, dispatcher,
+                downloadCoordinator = observingDownloadCoordinator(store, RecordingPlatformDownloadScheduler()))
+            runCurrent()
+            assertEquals(0, store.snapshots.subscriptionCount.value)
+            val search = backgroundScope.launch(dispatcher) { vm.downloadQueue.collect {} }
+            val downloads = backgroundScope.launch(dispatcher) { vm.downloadQueue.collect {} }
+            runCurrent()
+            assertEquals(1, store.snapshots.subscriptionCount.value)
+            search.cancel()
+            advanceTimeBy(5_001)
+            assertEquals(1, store.snapshots.subscriptionCount.value)
+            downloads.cancel()
+            advanceTimeBy(4_999)
+            assertEquals(1, store.snapshots.subscriptionCount.value)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(0, store.snapshots.subscriptionCount.value)
+            assertTrue(vm.downloadQueue.value.isEmpty())
+            val returned = backgroundScope.launch(dispatcher) { vm.downloadQueue.collect {} }
+            runCurrent()
+            assertEquals(1, store.snapshots.subscriptionCount.value)
+            returned.cancel()
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun globalDownloadQueueSurvivesSearchChangesAndControlsExactBatch() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -2582,6 +2636,7 @@ class ModelViewModelRecommendationTest {
             val vm = viewModel(client, dispatcher,
                 downloadCoordinator = observingDownloadCoordinator(store, scheduler))
             store.snapshots.value = listOf(snapshot)
+            val observer = backgroundScope.launch(dispatcher) { vm.downloadQueue.collect {} }
             vm.updateSearchQuery("one")
             vm.performSearch()
             advanceUntilIdle()
@@ -2589,6 +2644,11 @@ class ModelViewModelRecommendationTest {
             vm.performSearch()
             advanceUntilIdle()
             assertEquals(listOf("persistent-batch"), vm.downloadQueue.value.map { it.batchId })
+            observer.cancel()
+            advanceTimeBy(5_001)
+            assertTrue(vm.downloadQueue.value.isEmpty())
+            assertEquals(listOf(snapshot), store.snapshots.value)
+            assertEquals(listOf(snapshot), vm.downloadQueue.first { it.isNotEmpty() })
 
             vm.pauseDownload(snapshot.batchId, snapshot.artifacts.single().artifactId)
             advanceUntilIdle()
@@ -2626,7 +2686,7 @@ class ModelViewModelRecommendationTest {
             assertEquals(listOf("org/duplicate"), vm.results.value.models.map { it.id })
             assertTrue(vm.results.value.paginationStopped)
             assertFalse(vm.results.value.canLoadMore)
-            vm.restartCurrentQuery()
+            vm.loadModels()
             advanceUntilIdle()
             assertNull(vm.results.value.moreError)
             assertTrue(vm.results.value.hasMore)
@@ -2735,6 +2795,38 @@ class ModelViewModelRecommendationTest {
     }
 
     @Test
+    fun firstAssessmentUsesSavedProfileAndOnlyProfileEditsRerank() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val client = retainedInstallationClient(dispatcher)
+        try {
+            val settings = FakeSettingsRepository()
+            settings.updateSettings { it.copy(riskTolerance = RiskTolerance.CONSERVATIVE) }
+            val profiles = mutableListOf<RecommendationProfile>()
+            val vm = viewModel(
+                client, dispatcher,
+                settingsRepository = settings,
+                recommendationService = recommendationService(dispatcher, onPersonalize = { profiles += it }),
+            )
+            vm.ensureDetail("org/model")
+            awaitDetailCompletion(vm)
+            advanceUntilIdle()
+            assertTrue(profiles.isNotEmpty())
+            assertTrue(profiles.all { it.riskTolerance == RiskTolerance.CONSERVATIVE })
+            profiles.clear()
+            settings.updateSettings { it.copy(temperature = 0.7f) }
+            advanceUntilIdle()
+            assertTrue(profiles.isEmpty())
+            settings.updateSettings { it.copy(riskTolerance = RiskTolerance.EXPERIMENTAL) }
+            advanceUntilIdle()
+            assertEquals(RiskTolerance.EXPERIMENTAL, profiles.last().riskTolerance)
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun calibrationRevisionReassessesActiveDescriptorsWithoutAnotherNetworkRequest() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -2764,9 +2856,12 @@ class ModelViewModelRecommendationTest {
                 ),
                 calibrationSource = calibration,
             )
+            runCurrent()
+            assertEquals(0, calibration.revisions.subscriptionCount.value)
             viewModel.updateSearchQuery("calibration")
             viewModel.performSearch()
             advanceUntilIdle()
+            assertEquals(1, calibration.revisions.subscriptionCount.value)
             assertEquals(1, assessments)
             val requestsAfterInitial = requests
 
@@ -3155,6 +3250,7 @@ private fun recommendationService(
     descriptor: ModelDescriptor? = null,
     recommendationCategory: RecommendationCategory = RecommendationCategory.RECOMMENDED,
     recommendationStorageFit: FitBand? = null,
+    onPersonalize: (RecommendationProfile) -> Unit = {},
     variantSet: ((String) -> RepositoryVariantSet)? = null,
 ) = ModelRecommendationService(
     metadataSource = ModelMetadataSource { repositoryId, _ ->
@@ -3226,7 +3322,7 @@ private fun recommendationService(
             reasons = listOf(AssessmentReason.METADATA_VALIDATED),
             profile = profile,
             storageFit = recommendationStorageFit,
-        )
+        ).also { onPersonalize(profile) }
 
         override fun sortKey(
             descriptor: ModelDescriptor,

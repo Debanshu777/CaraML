@@ -137,6 +137,22 @@ actual class DiffusionRunner {
 
     private external fun nativeRelease(handle: Long)
     private external fun nativeCancelGeneration(handle: Long): Boolean
+    actual fun enableImagePreviews() {
+        if (nativeAvailable && handle != 0L) try {
+            nativeEnablePreviews(handle)
+        } catch (_: UnsatisfiedLinkError) {
+            // An older installed runtime can still generate the final image.
+        }
+    }
+
+    actual fun takeImagePreview(): ByteArray? = try {
+        if (nativeAvailable && handle != 0L) nativeTakePreview(handle) else null
+    } catch (_: UnsatisfiedLinkError) {
+        null
+    }
+
+    private external fun nativeEnablePreviews(handle: Long)
+    private external fun nativeTakePreview(handle: Long): ByteArray?
     private external fun nativeGetStepProgress(): IntArray
     private external fun nativeGetDiffusionModelMetadata(modelPath: String): DiffusionModelMetadata?
 }

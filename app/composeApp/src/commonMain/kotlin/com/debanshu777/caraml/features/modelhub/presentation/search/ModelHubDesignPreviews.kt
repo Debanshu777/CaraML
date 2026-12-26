@@ -24,8 +24,6 @@ import com.debanshu777.caraml.features.modelhub.presentation.search.components.M
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateView
 import com.debanshu777.caraml.features.modelhub.presentation.components.ModelRow
 import com.debanshu777.caraml.features.modelhub.presentation.components.discoveryModelRow
-import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelDownloadQueueRow
-import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelDownloadBatchControls
 import com.debanshu777.caraml.core.download.DownloadArtifactRequest
 import com.debanshu777.caraml.core.download.DownloadArtifactSnapshot
 import com.debanshu777.caraml.core.download.DownloadArtifactState
@@ -122,7 +120,7 @@ internal fun ModelHubDevicePreview(populated: Boolean) {
                                     mode = ModelHubBrowseMode.LanguageModels,
                                     ordering = ModelOrdering.Server(ModelSort.TRENDING),
                                     minParams = ParameterRange.ZERO, maxParams = ParameterRange.SIX_B,
-                                    onApply = { _, _, _, _ -> },
+                                    onApply = { _, _, _, _, _ -> },
                                 )
                             },
                         )

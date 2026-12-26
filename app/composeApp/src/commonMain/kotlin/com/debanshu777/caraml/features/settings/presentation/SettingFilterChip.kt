@@ -1,11 +1,13 @@
 package com.debanshu777.caraml.features.settings.presentation
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,17 +27,17 @@ internal fun SettingFilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = AppTheme.auroraColors
+    val colors = AppTheme.colors
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label) },
+        label = { Text(label, style = AppTheme.typography.labelLarge) },
         leadingIcon = if (selected) {
             {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    modifier = Modifier.testTag(selectedIndicatorTestTag),
+                    modifier = Modifier.size(16.dp).testTag(selectedIndicatorTestTag),
                 )
             }
         } else {
@@ -46,10 +48,13 @@ internal fun SettingFilterChip(
             .sizeIn(minWidth = AppTheme.spacing.spacing48, minHeight = AppTheme.spacing.spacing48)
             .semantics { role = Role.RadioButton },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colors.focusPrimary,
-            selectedLabelColor = colors.onFocusPrimary,
-            selectedLeadingIconColor = colors.onFocusPrimary,
+            containerColor = colors.surface.copy(alpha = if (AppTheme.softEffects) .52f else 1f),
+            selectedContainerColor = colors.primary.copy(alpha = .16f).compositeOver(colors.surface),
+            selectedLabelColor = colors.onSurface,
+            selectedLeadingIconColor = AppTheme.actionColor,
         ),
-        shape = AppTheme.shapes.small,
+        shape = AppTheme.shapes.medium,
+        border = BorderStroke(1.dp, if (selected && enabled) AppTheme.actionColor.copy(alpha = .52f)
+            else colors.onSurface.copy(alpha = .12f)),
     )
 }

@@ -22,6 +22,7 @@ import com.debanshu777.caraml.core.recommendation.CalibrationRunResult
 import com.debanshu777.caraml.core.recommendation.CalibrationSource
 import com.debanshu777.caraml.core.recommendation.NoCalibrationSource
 import com.debanshu777.caraml.core.recommendation.QuickCalibrationRunner
+import com.debanshu777.caraml.core.recommendation.RecommendationProfile
 import com.debanshu777.caraml.core.recommendation.WorkloadConfig
 import com.debanshu777.caraml.core.storage.component.ComponentRepository
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
@@ -32,6 +33,7 @@ import com.debanshu777.caraml.core.platform.DeviceHints
 import com.debanshu777.caraml.core.platform.HardwareProfile
 import com.debanshu777.caraml.core.platform.ResourceSnapshot
 import com.debanshu777.caraml.core.rating.parseSizeHintToBytes
+import com.debanshu777.caraml.core.rating.ui.formatBytesHuman
 import com.debanshu777.caraml.core.download.DownloadArtifactRequest
 import com.debanshu777.caraml.core.download.DownloadArtifactSnapshot
 import com.debanshu777.caraml.core.download.DownloadArtifactState
@@ -103,7 +105,6 @@ import okio.Path.Companion.toPath
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -120,13 +121,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
-import kotlin.math.round
 
 private const val MODELS_VOLUME = "models"
 private const val MAX_LOADED_MODELS = 256
 private val SUPPORTED_REMOTE_SORTS = setOf(
     ModelSort.TRENDING, ModelSort.DOWNLOADS, ModelSort.LIKES, ModelSort.CREATED, ModelSort.MODIFIED,
 )
+
+internal fun downloadFailureMessage(
+    error: Exception,
+    fallback: String = "Download failed. Please check your connection and try again.",
+): String = when (error) {
+    is InsufficientStorageException -> {
+        val required = formatBytesHuman(error.requiredBytes)
+        val available = formatBytesHuman(error.availableBytes)
+        "Not enough storage space. Need $required but only $available is available."
+    }
+    is IncompleteDownloadException -> "Download was interrupted and the file is incomplete. Please try again."
+    is ArtifactFileAccessException -> "Model storage is unavailable. Please check storage access and try again."
+    else -> fallback
+}
 
 internal data class RelevantDownloadTask(
     val batch: DownloadBatchSnapshot,
@@ -461,7 +475,6 @@ data class InstallBundleUiState(
     /** Total bytes that will be newly downloaded (skips already-downloaded items). */
     val totalNewDownloadBytes: Long = 0L,
     val isInstalling: Boolean = false,
-    val installError: String? = null,
     /** True when main model weight + all required components are present on disk. */
     val isReady: Boolean = false,
     /** True for self-contained models that need no extra component downloads. */
@@ -552,19 +565,19 @@ class ModelViewModel(
     private val downloadAdmissionPolicy = DownloadAdmissionPolicy()
     private val downloadStorageEstimator = DownloadStorageEstimator()
     private val downloadEvidenceFactory = DownloadEvidenceFactory(PersistedModelEvidenceCodec())
-    private val settings = settingsRepository.getSettings()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, com.debanshu777.caraml.core.settings.AppSettings())
+    private var recommendationProfile = RecommendationProfile()
     val recentlyViewedModels: StateFlow<List<RecentlyViewedModel>> = settingsRepository.getRecentlyViewedModels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _recommendedModels = MutableStateFlow<List<RecommendedModelUiState>>(emptyList())
     val recommendedModels: StateFlow<List<RecommendedModelUiState>> = _recommendedModels.asStateFlow()
 
-    private val _recommendationOrdering = MutableStateFlow(RecommendationOrdering.SERVER)
-    val recommendationOrdering: StateFlow<RecommendationOrdering> = _recommendationOrdering.asStateFlow()
-
     private val _modelOrdering = MutableStateFlow<ModelOrdering>(ModelOrdering.Server(ModelSort.TRENDING))
-    val modelOrdering: StateFlow<ModelOrdering> = _modelOrdering.asStateFlow()
+    private val recommendationOrdering: RecommendationOrdering
+        get() = when (_modelOrdering.value) {
+            ModelOrdering.Personalized -> RecommendationOrdering.PERSONALIZED
+            is ModelOrdering.Server -> RecommendationOrdering.SERVER
+        }
 
     private var recommendationSession: RecommendationQuerySession? = null
     private var recommendationJob: Job? = null
@@ -581,40 +594,6 @@ class ModelViewModel(
 
     private val _quickCalibration = MutableStateFlow(QuickCalibrationUiState())
     val quickCalibration: StateFlow<QuickCalibrationUiState> = _quickCalibration.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            settings.map { it.recommendationProfile }
-                .distinctUntilChanged()
-                .drop(1)
-                .collectLatest { profile ->
-                    recommendationSession?.let { session ->
-                        try {
-                            recommendationService.rerank(session, profile)
-                        } catch (_: QuerySupersededCancellationException) {
-                            // A new query owns recommendation state now; keep observing profile changes.
-                        }
-                    }
-                }
-        }
-        viewModelScope.launch {
-            calibrationSource.revisionUpdates()
-                .distinctUntilChanged()
-                .drop(1)
-                .collectLatest {
-                    recommendationSession?.let { session ->
-                        try {
-                            recommendationService.reassessCached(
-                                session,
-                                settings.value.recommendationProfile,
-                            )
-                        } catch (_: QuerySupersededCancellationException) {
-                            // A newer query owns recommendation state.
-                        }
-                    }
-                }
-        }
-    }
 
     private val deviceInfoRefresh = MutableStateFlow(0L)
 
@@ -659,14 +638,7 @@ class ModelViewModel(
     private val _languageModelFormat = MutableStateFlow("gguf")
     val languageModelFormat: StateFlow<String> = _languageModelFormat.asStateFlow()
 
-    fun setLanguageModelFormat(format: String) {
-        require(format in setOf("gguf", "onnx"))
-        if (_languageModelFormat.value == format) return
-        _languageModelFormat.value = format
-        startPageQuery(_results.value.key?.committedSearch)
-    }
-
-    private val sdCppCatalog = loadSdCppCuratedCatalog()
+    private val sdCppCatalog by lazy { loadSdCppCuratedCatalog() }
 
     private val _listParams = MutableStateFlow(
         ListModelsParams(
@@ -721,11 +693,14 @@ class ModelViewModel(
     fun clearDownloadControlError() {
         _downloadControlError.value = null
     }
-    private val _downloadBatches = MutableStateFlow<List<DownloadBatchSnapshot>>(emptyList())
-    val downloadQueue: StateFlow<List<DownloadBatchSnapshot>> = downloadCoordinator.observeQueue()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    private val _actionableDownloadControls =
-        MutableStateFlow<Map<Pair<String, String>, DurableDownloadControlUiState>>(emptyMap())
+    private var downloadBatches = emptyList<DownloadBatchSnapshot>()
+    // A short grace period bridges route transitions. Transfers belong to the coordinator.
+    private val whileVisible = SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0)
+    val downloadQueue = downloadCoordinator.observeQueue()
+        .stateIn(viewModelScope, whileVisible, emptyList())
+    val downloadedVariantCounts = localModelRepository.getAllDownloadedFiles()
+        .downloadedVariantCounts(componentRepository, downloadManager, storagePathProvider)
+        .stateIn(viewModelScope, whileVisible, emptyMap())
     private var downloadObservationJob: Job? = null
     private val refreshedCompletedBatchIds = mutableSetOf<String>()
 
@@ -738,12 +713,6 @@ class ModelViewModel(
     val setupComponents: StateFlow<List<SetupComponentUiState>> = _setupComponents.asStateFlow()
     private var exactSetupComponentMetadata: Map<SdCppComponent, DownloadMetadataDTO> = emptyMap()
     private val _validatedBundleReady = MutableStateFlow(false)
-
-    private val _isDownloadingSetupComponents = MutableStateFlow(false)
-    val isDownloadingSetupComponents: StateFlow<Boolean> = _isDownloadingSetupComponents.asStateFlow()
-
-    private val _setupDownloadError = MutableStateFlow<String?>(null)
-    val setupDownloadError: StateFlow<String?> = _setupDownloadError.asStateFlow()
 
     /** The variant path currently selected by the user in the install bundle card. */
     private val _selectedVariantPath = MutableStateFlow<String?>(null)
@@ -759,16 +728,16 @@ class ModelViewModel(
         _ggufFiles,
         _setupComponents,
         _isDownloading,
-        _downloadError,
+        _validatedBundleReady,
         _selectedVariantPath,
-    ) { ggufFiles, setupComponents, isInstalling, installError, selectedPath ->
+    ) { ggufFiles, setupComponents, isInstalling, validatedBundleReady, selectedPath ->
         val modelId = _modelDetail.value?.let { it.modelId ?: it.id } ?: ""
         val setup = if (modelId.isNotBlank()) getModelSetup(modelId) else null
         val isSelfContained = setup?.selfContained ?: (setupComponents.isEmpty())
 
         val mainModelDownloaded = ggufFiles.any { it.isDownloaded }
-        val allRequiredComponentsReady = setupComponents.filter { it.required }.all { it.isDownloaded }
-        val isReady = mainModelDownloaded && (isSelfContained || allRequiredComponentsReady)
+        val allRequiredComponentsReady = setupComponents.all { !it.required || it.isDownloaded }
+        val isReady = validatedBundleReady && mainModelDownloaded && (isSelfContained || allRequiredComponentsReady)
 
         val variantBytes = if (mainModelDownloaded) 0L else {
             val sel = selectedPath?.let { p -> ggufFiles.find { it.path == p && !it.isDownloaded } }
@@ -777,7 +746,7 @@ class ModelViewModel(
         }
         val componentBytes = setupComponents
             .filter { !it.isDownloaded && it.required }
-            .sumOf { it.sizeHint?.let { h -> parseSizeHint(h) } ?: 0L }
+            .sumOf { it.sizeHint?.let(::parseSizeHintToBytes) ?: 0L }
 
         InstallBundleUiState(
             variants = ggufFiles,
@@ -785,15 +754,12 @@ class ModelViewModel(
             components = setupComponents,
             totalNewDownloadBytes = variantBytes + componentBytes,
             isInstalling = isInstalling,
-            installError = installError,
             isReady = isReady,
             isSelfContained = isSelfContained,
             durableControl = selectedPath
                 ?.let { path -> ggufFiles.singleOrNull { it.path == path } }
                 ?.durableControl,
         )
-    }.combine(_validatedBundleReady) { bundle, validatedBundleReady ->
-        bundle.copy(isReady = bundle.isReady && validatedBundleReady)
     }.combine(_installProgress) { bundle, progress ->
         bundle.copy(
             overallProgress = progress.fraction,
@@ -815,36 +781,24 @@ class ModelViewModel(
         }
 
     fun setBrowseMode(mode: ModelHubBrowseMode) {
-        val previous = _browseMode.value
-        if (previous != mode) invalidateModelRequests()
+        if (_browseMode.value == mode) return
+        searchDebounceJob?.cancel()
+        lastAutoRequestedCursor = null
         _browseMode.value = mode
-        when (mode) {
-            ModelHubBrowseMode.LanguageModels -> {
-                if (previous != ModelHubBrowseMode.LanguageModels) {
-                    loadModels()
-                }
-            }
-
-            ModelHubBrowseMode.DiffusionImage -> {
-                resetSearchStateForCuratedHub()
-                val response = sdCppCatalog.image.toListModelsResponse()
-                _results.value = ModelHubResultsState(
-                    key = ModelQueryKey(mode, null, _listParams.value.sort, _listParams.value.minParams, _listParams.value.maxParams),
-                    models = response.models.orEmpty().filterNotNull().take(MAX_LOADED_MODELS),
-                )
-                startRecommendations(response.models.orEmpty().filterNotNull(), defaultRecommendationWorkload(mode))
-            }
-
-            ModelHubBrowseMode.DiffusionVideo -> {
-                resetSearchStateForCuratedHub()
-                val response = sdCppCatalog.video.toVideoListModelsResponse()
-                _results.value = ModelHubResultsState(
-                    key = ModelQueryKey(mode, null, _listParams.value.sort, _listParams.value.minParams, _listParams.value.maxParams),
-                    models = response.models.orEmpty().filterNotNull().take(MAX_LOADED_MODELS),
-                )
-                startRecommendations(response.models.orEmpty().filterNotNull(), defaultRecommendationWorkload(mode))
-            }
+        val catalog = when (mode) {
+            ModelHubBrowseMode.LanguageModels -> return loadModels()
+            ModelHubBrowseMode.DiffusionImage -> sdCppCatalog.image.toListModelsResponse()
+            ModelHubBrowseMode.DiffusionVideo -> sdCppCatalog.video.toVideoListModelsResponse()
         }
+        beginModelRequest()
+        _searchQuery.value = ""
+        val params = _listParams.value
+        val models = catalog.models.orEmpty().filterNotNull()
+        _results.value = ModelHubResultsState(
+            key = ModelQueryKey(mode, null, params.sort, params.minParams, params.maxParams),
+            models = models.take(MAX_LOADED_MODELS),
+        )
+        startRecommendations(models, defaultRecommendationWorkload(mode))
     }
 
     /** Starts the first Discover query when that surface first becomes visible. */
@@ -860,8 +814,6 @@ class ModelViewModel(
         if (_browseMode.value != ModelHubBrowseMode.LanguageModels) return
         startPageQuery(_results.value.key?.committedSearch)
     }
-
-    fun restartCurrentQuery() = loadModels()
 
     private fun startPageQuery(committedSearch: String?) {
         val params = _listParams.value
@@ -933,7 +885,7 @@ class ModelViewModel(
                                             recommendationService.appendCandidates(session, added)
                                             while (ownsModelRequest(owner) && recommendationSession === session &&
                                                 session.evaluatedCount < minOf(session.candidates.size, 96)) {
-                                                recommendationService.evaluateMore(session, settings.value.recommendationProfile)
+                                                recommendationService.evaluateMore(session, recommendationProfile)
                                             }
                                         } catch (_: QuerySupersededCancellationException) {
                                             // A newer query owns the recommendation session.
@@ -999,39 +951,6 @@ class ModelViewModel(
         DataError.Network.Unknown -> "Unable to load models. Please try again."
     }
 
-    fun updateParams(
-        sort: ModelSort? = null,
-        minParams: ParameterRange? = null,
-        maxParams: ParameterRange? = null
-    ) {
-        if (_browseMode.value != ModelHubBrowseMode.LanguageModels) return
-        val current = _listParams.value
-        val newMin = minParams ?: current.minParams
-        val newMax = maxParams ?: current.maxParams
-        val adjustedMax = if (newMax.ordinal < newMin.ordinal) newMin else newMax
-        _listParams.update {
-            it.copy(
-                sort = sort ?: it.sort,
-                minParams = newMin,
-                maxParams = adjustedMax
-            )
-        }
-    }
-
-    fun setParameterFilters(minParams: ParameterRange, maxParams: ParameterRange) {
-        if (_browseMode.value != ModelHubBrowseMode.LanguageModels) return
-        val before = _listParams.value
-        updateParams(minParams = minParams, maxParams = maxParams)
-        if (_listParams.value != before) loadModels()
-    }
-
-    fun applyDiscoverFilters(
-        mode: ModelHubBrowseMode,
-        ordering: ModelOrdering,
-        minParams: ParameterRange,
-        maxParams: ParameterRange,
-    ) = applyDiscoverFilters(mode, ordering, minParams, maxParams, _languageModelFormat.value)
-
     /** Applies all panel selections before triggering at most one catalog refresh. */
     fun applyDiscoverFilters(
         mode: ModelHubBrowseMode,
@@ -1050,14 +969,18 @@ class ModelViewModel(
             is ModelOrdering.Server -> if (ordering.value in SUPPORTED_REMOTE_SORTS) ordering else ModelOrdering.Server(ModelSort.TRENDING)
         }
         _listParams.value = priorParams.copy(
-            sort = (safeOrdering as? ModelOrdering.Server)?.value ?: priorParams.sort,
+            sort = safeOrdering.serverSortOrNull() ?: priorParams.sort,
             minParams = minParams,
             maxParams = if (maxParams.ordinal < minParams.ordinal) minParams else maxParams,
         )
         _modelOrdering.value = safeOrdering
-        setRecommendationOrdering(if (safeOrdering is ModelOrdering.Personalized) RecommendationOrdering.PERSONALIZED else RecommendationOrdering.SERVER)
-        if (mode != priorMode) setBrowseMode(mode)
-        else if (mode == ModelHubBrowseMode.LanguageModels && (_listParams.value != priorParams || formatChanged)) loadModels()
+        when {
+            mode != priorMode -> setBrowseMode(mode)
+            mode == ModelHubBrowseMode.LanguageModels && (_listParams.value != priorParams || formatChanged) -> loadModels()
+            else -> recommendationSession?.let { session ->
+                viewModelScope.launch { recommendationService.setOrdering(session, recommendationOrdering) }
+            }
+        }
     }
 
     fun resetDiscoverFilters() {
@@ -1102,6 +1025,7 @@ class ModelViewModel(
         if (!hasDetailRequest(modelId, hubBrowseMode)) {
             loadDetail(modelId, hubBrowseMode)
         } else {
+            if (downloadObservationJob?.isActive != true) observeDurableDownloads(modelId)
             if (!recommendingForDetail) {
                 // Search and details share this ViewModel; resume the detail assessment without
                 // refetching metadata, files, or the revision-pinned README.
@@ -1124,7 +1048,7 @@ class ModelViewModel(
                         preserveSelectedVariant = true,
                     )
                     if (refreshed) {
-                        projectDurableDownloadState(_downloadBatches.value)
+                        projectDurableDownloadState(downloadBatches)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -1134,6 +1058,15 @@ class ModelViewModel(
                 }
             }
         }
+    }
+
+    internal fun stopObservingDetail(modelId: String, hubBrowseMode: ModelHubBrowseMode) {
+        // The previous entry can finish its exit after a new detail has started.
+        if (!hasDetailRequest(modelId, hubBrowseMode)) return
+        downloadObservationJob?.cancel()
+        downloadObservationJob = null
+        installationRefreshJob?.cancel()
+        downloadBatches = emptyList()
     }
 
     fun loadDetail(
@@ -1157,6 +1090,9 @@ class ModelViewModel(
         _validatedBundleReady.value = false
         _selectedVariantPath.value = null
         detailBrowseMode = hubBrowseMode
+        refreshedCompletedBatchIds.clear()
+        downloadBatches = emptyList()
+        projectDurableDownloadState(downloadBatches)
         observeDurableDownloads(modelId)
         startRecommendations(
             models = listOf(ListModelsResponse.Model(id = modelId)),
@@ -1229,8 +1165,8 @@ class ModelViewModel(
                                 _selectedVariantPath.update { _ggufFiles.value.firstOrNull()?.path }
                                 loadSetupComponentsForModel(modelId)
                             }
-                            projectDurableDownloadState(_downloadBatches.value)
-                            refreshNewlyCompletedBatches(modelId, _downloadBatches.value)
+                            projectDurableDownloadState(downloadBatches)
+                            refreshNewlyCompletedBatches(modelId, downloadBatches)
                         }
                         is Result.Error -> {
                             _detailError.value = "Could not load the model files. Please try again."
@@ -1272,7 +1208,7 @@ class ModelViewModel(
     /** Called when the user taps a different quantization variant in the detail page. */
     fun selectVariant(path: String) {
         _selectedVariantPath.update { path }
-        projectDurableDownloadState(_downloadBatches.value)
+        projectDurableDownloadState(downloadBatches)
     }
 
     /**
@@ -1383,26 +1319,10 @@ class ModelViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InsufficientStorageException) {
-                val required = formatBytes(e.requiredBytes)
-                val available = formatBytes(e.availableBytes)
-                _downloadError.update {
-                    "Not enough storage space. Need $required but only $available is available."
-                }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-                _setupComponents.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: IncompleteDownloadException) {
-                _downloadError.update { "Download was interrupted and the file is incomplete. Please try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-                _setupComponents.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: ArtifactFileAccessException) {
-                _downloadError.update { "Model storage is unavailable. Please check storage access and try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-                _setupComponents.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: Exception) {
-                _downloadError.update { "Install failed. Please check your connection and try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-                _setupComponents.update { list -> list.map { it.copy(progress = null) } }
+            } catch (e: Exception) {
+                _downloadError.value = downloadFailureMessage(e, "Install failed. Please check your connection and try again.")
+                _ggufFiles.update { files -> files.map { it.copy(progress = null) } }
+                _setupComponents.update { components -> components.map { it.copy(progress = null) } }
             } finally {
                 _activeDownloadArtifact.value = null
                 if (!enqueued) {
@@ -1498,10 +1418,8 @@ class ModelViewModel(
                 enqueued = true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InsufficientStorageException) {
-                _downloadError.value = "Not enough storage space. Need ${formatBytes(e.requiredBytes)} but only ${formatBytes(e.availableBytes)} is available."
-            } catch (_: Exception) {
-                _downloadError.value = "Download failed. Please check your connection and try again."
+            } catch (e: Exception) {
+                _downloadError.value = downloadFailureMessage(e)
             } finally {
                 if (!enqueued) _isDownloading.update { false }
             }
@@ -1552,22 +1470,9 @@ class ModelViewModel(
                 enqueued = true
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InsufficientStorageException) {
-                val required = formatBytes(e.requiredBytes)
-                val available = formatBytes(e.availableBytes)
-                _downloadError.update {
-                    "Not enough storage space. Need $required but only $available is available."
-                }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: IncompleteDownloadException) {
-                _downloadError.update { "Download was interrupted and the file is incomplete. Please try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: ArtifactFileAccessException) {
-                _downloadError.update { "Model storage is unavailable. Please check storage access and try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
-            } catch (_: Exception) {
-                _downloadError.update { "Download failed. Please check your connection and try again." }
-                _ggufFiles.update { list -> list.map { it.copy(progress = null) } }
+            } catch (e: Exception) {
+                _downloadError.value = downloadFailureMessage(e)
+                _ggufFiles.update { files -> files.map { it.copy(progress = null) } }
             } finally {
                 _activeDownloadArtifact.value = null
                 if (!enqueued) _isDownloading.update { false }
@@ -1622,12 +1527,9 @@ class ModelViewModel(
 
     private fun observeDurableDownloads(modelId: String) {
         downloadObservationJob?.cancel()
-        refreshedCompletedBatchIds.clear()
-        _downloadBatches.value = emptyList()
-        projectDurableDownloadState(emptyList())
         downloadObservationJob = viewModelScope.launch {
             downloadCoordinator.observeForModel(modelId).collectLatest { batches ->
-                _downloadBatches.value = batches
+                downloadBatches = batches
                 // Explicit reinstall reuses immutable batch IDs; its next completion needs new evidence.
                 refreshedCompletedBatchIds.retainAll(
                     batches.filter { it.state == DownloadBatchState.COMPLETED }.map { it.batchId }.toSet(),
@@ -1706,13 +1608,11 @@ class ModelViewModel(
 
         _ggufFiles.update { files ->
             files.map { file ->
-                val task = file.artifact?.let { artifact ->
-                    selectionsByArtifact[artifact]?.task
-                }
-                val control = file.artifact?.let(selectionsByArtifact::get)?.toControlUiState()
+                val selection = file.artifact?.let(selectionsByArtifact::get)
+                val control = selection?.toControlUiState()
                     ?.takeUnless { it.artifactState == DownloadArtifactState.COMPLETED && !file.isDownloaded }
                 file.copy(
-                    progress = task?.takeIf {
+                    progress = selection?.task?.takeIf {
                         it.state == DownloadArtifactState.RUNNING && it.expectedBytes > 0L
                     }?.let {
                         it.bytesReceived.toFloat() * 100f / it.expectedBytes.toFloat()
@@ -1720,15 +1620,6 @@ class ModelViewModel(
                     durableControl = control,
                 )
             }
-        }
-        val projectedControls = when (detailBrowseMode) {
-            ModelHubBrowseMode.LanguageModels -> selectionsByArtifact.values
-            ModelHubBrowseMode.DiffusionImage,
-            ModelHubBrowseMode.DiffusionVideo,
-            -> listOfNotNull(selectedTask)
-        }.map(RelevantDownloadTask::toControlUiState)
-        _actionableDownloadControls.value = projectedControls.associateBy { control ->
-            control.batchId to control.artifactId
         }
         _setupComponents.update { components ->
             components.map { component ->
@@ -1924,7 +1815,7 @@ class ModelViewModel(
         val refreshed = recommendationService.refreshForAdmission(
             session,
             state,
-            settings.value.recommendationProfile,
+            recommendationProfile,
         ) ?: return DownloadAdmission.Blocked(com.debanshu777.caraml.core.recommendation.AssessmentReason.RESOURCE_READING_UNAVAILABLE)
         ensureCurrentDetail()
         _recommendedModels.update { current ->
@@ -2055,10 +1946,6 @@ class ModelViewModel(
         _downloadError.update { null }
     }
 
-    fun clearDetailError() {
-        _detailError.update { null }
-    }
-
     fun updateSearchQuery(query: String) {
         if (_browseMode.value != ModelHubBrowseMode.LanguageModels) return
         if (_searchQuery.value == query) return
@@ -2098,8 +1985,6 @@ class ModelViewModel(
         startPageQuery(committed)
     }
 
-    fun submitSearch() = performSearch()
-
     fun clearSearch() {
         if (_browseMode.value != ModelHubBrowseMode.LanguageModels) return
         searchDebounceJob?.cancel()
@@ -2109,35 +1994,11 @@ class ModelViewModel(
         startPageQuery(null)
     }
 
-    fun setRecommendationOrdering(ordering: RecommendationOrdering) {
-        _recommendationOrdering.value = ordering
-        recommendationSession?.let { session ->
-            viewModelScope.launch { recommendationService.setOrdering(session, ordering) }
-        }
-    }
-
-    fun setModelOrdering(ordering: ModelOrdering) {
-        when (ordering) {
-            ModelOrdering.Personalized -> {
-                _modelOrdering.value = ordering
-                setRecommendationOrdering(RecommendationOrdering.PERSONALIZED)
-            }
-            is ModelOrdering.Server -> {
-                if (ordering.value !in SUPPORTED_REMOTE_SORTS) return
-                val changed = _results.value.key?.remoteSort != ordering.value
-                _modelOrdering.value = ordering
-                updateParams(sort = ordering.value)
-                setRecommendationOrdering(RecommendationOrdering.SERVER)
-                if (changed) loadModels()
-            }
-        }
-    }
-
     fun loadMoreRecommendations() {
         recommendationSession?.let { session ->
             if (session.evaluatedCount >= 96 || session.evaluatedCount >= session.candidates.size) return
             viewModelScope.launch {
-                recommendationService.evaluateMore(session, settings.value.recommendationProfile)
+                recommendationService.evaluateMore(session, recommendationProfile)
             }
         }
     }
@@ -2156,14 +2017,26 @@ class ModelViewModel(
         recommendationSession = session
         _recommendedModels.value = session.state.value
         recommendationJob = viewModelScope.launch {
-            coroutineScope {
-                launch { session.state.collectLatest { _recommendedModels.value = it } }
-                launch {
-                    recommendationService.setOrdering(session, _recommendationOrdering.value)
-                    recommendationService.evaluateInitial(session, settings.value.recommendationProfile)
-                    recommendationService.rerank(session, settings.value.recommendationProfile)
+            launch { session.state.collect { _recommendedModels.value = it } }
+            launch {
+                calibrationSource.revisionUpdates().distinctUntilChanged().drop(1).collectLatest {
+                    recommendationService.reassessCached(session, recommendationProfile)
                 }
             }
+            recommendationService.setOrdering(session, recommendationOrdering)
+            // Finish the initial assessment before processing edits to the saved profile.
+            var initial = true
+            settingsRepository.getSettings().map { it.recommendationProfile }
+                .distinctUntilChanged()
+                .collect { profile ->
+                    recommendationProfile = profile
+                    if (initial) {
+                        recommendationService.evaluateInitial(session, profile)
+                        initial = false
+                    } else {
+                        recommendationService.rerank(session, profile)
+                    }
+                }
         }
     }
 
@@ -2188,34 +2061,12 @@ class ModelViewModel(
         return owner
     }
 
-    private fun invalidateModelRequests() {
-        searchDebounceJob?.cancel()
-        lastAutoRequestedCursor = null
-        activeModelRequestOwner = Any()
-        modelPager = null
-        listRequestJob?.cancel()
-        listRequestJob = null
-        clearRecommendations()
-    }
-
     private fun ownsModelRequest(owner: Any): Boolean = activeModelRequestOwner === owner
-
-    private fun resetSearchStateForCuratedHub() {
-        searchDebounceJob?.cancel()
-        _searchQuery.update { "" }
-    }
 
     override fun onCleared() {
         super.onCleared()
-        listRequestJob?.cancel()
-        recommendationJob?.cancel()
-        recommendationAppendJob?.cancel()
-        calibrationJob?.cancel()
+        // ViewModel owns its child jobs. The recommendation engine owns a separate session.
         recommendationSession?.cancel()
-        listRequestJob = null
-        recommendationJob = null
-        calibrationJob = null
-        recommendationSession = null
     }
 
     fun runQuickCalibration(allowUnknownPower: Boolean = false) {
@@ -2493,27 +2344,4 @@ class ModelViewModel(
         )
     }
 
-    private fun parseSizeHint(sizeHint: String): Long? = parseSizeHintToBytes(sizeHint)
-
-    fun clearSetupDownloadError() {
-        _setupDownloadError.update { null }
-    }
-
-    private fun formatBytes(bytes: Long): String {
-        if (bytes <= 0L) return "0 B"
-        val units = listOf("B", "KB", "MB", "GB", "TB")
-        var value = bytes.toDouble()
-        var unitIndex = 0
-        while (value >= 1024.0 && unitIndex < units.lastIndex) {
-            value /= 1024.0
-            unitIndex++
-        }
-        val display = if (value >= 100 || unitIndex == 0) {
-            value.toInt().toString()
-        } else {
-            val rounded = round(value * 10.0) / 10.0
-            if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
-        }
-        return "$display ${units[unitIndex]}"
-    }
 }

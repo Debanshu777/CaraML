@@ -36,14 +36,15 @@ fun RecentlyViewedModelsSection(
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
     ) {
         Text("Recently viewed", style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurface, modifier = Modifier.semantics { heading() })
-        recent.chunked(2).forEach { row ->
+        val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f) 1 else 2
+        recent.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8)) {
                 row.forEach { entry ->
                     Surface(
                         onClick = { onOpen(entry) },
                         modifier = Modifier.weight(1f).heightIn(min = AppTheme.spacing.spacing48),
                         shape = AppTheme.shapes.small,
-                        color = AppTheme.colors.surfaceContainerLowest.copy(alpha = 0.8f),
+                        color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .65f else 1f),
                         border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
                     ) {
                         Column(
@@ -56,7 +57,7 @@ fun RecentlyViewedModelsSection(
                                 style = AppTheme.typography.labelLarge,
                                 color = AppTheme.colors.onSurface,
                                 overflow = TextOverflow.Ellipsis,
-                                maxLines = 1,
+                                maxLines = 2,
                             )
                             Text(
                                 entry.author ?: entry.modelId.substringBefore('/'),
@@ -68,7 +69,7 @@ fun RecentlyViewedModelsSection(
                         }
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < columns && recent.size > 1) Spacer(Modifier.weight(1f))
             }
         }
     }

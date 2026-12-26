@@ -33,6 +33,7 @@ import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownTable
 import com.mikepenz.markdown.compose.elements.MarkdownTableHeader
@@ -44,7 +45,15 @@ import org.intellij.markdown.ast.ASTNode
 
 /** Shared by live and completed replies; preserve Markdown semantics while making content usable. */
 @Composable
-internal fun chatMarkdownComponents(): MarkdownComponents = markdownComponents(
+internal fun chatMarkdownComponents(animateTail: Boolean = false): MarkdownComponents = markdownComponents(
+    paragraph = { model ->
+        // Keep block and inline image measurement and accessibility with the stock renderer.
+        if (animateTail && model.node.endOffset >= model.content.length - 1 &&
+            !model.content.contains("![")
+        ) {
+            StreamingParagraph(model)
+        } else MarkdownParagraph(model.content, model.node, style = model.typography.paragraph)
+    },
     checkbox = { model -> MarkdownCheckBox(model.content, model.node, model.typography.text) },
     table = { model ->
         MarkdownTable(

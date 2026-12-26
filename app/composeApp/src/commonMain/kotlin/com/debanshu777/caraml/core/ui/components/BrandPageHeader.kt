@@ -68,7 +68,7 @@ fun BrandPageHeader(
     }
 }
 
-/** Shared raised navigation action with a stable 48dp touch target. */
+/** Shared navigation action with a stable 48dp touch target. */
 @Composable
 fun BrandNavigationButton(
     onClick: () -> Unit,

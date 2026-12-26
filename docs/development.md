@@ -59,6 +59,21 @@ before publication, and direct session close retry after a failed native release
 
 ## Model Hub migration checks
 
+Exercise filter changes through `ModelViewModel.applyDiscoverFilters`, the same
+entry point used by the sheet. `ModelViewModelRecommendationTest` covers local
+sorting, remote sorting and a change of format while a page is loading.
+`ModelDownloadQueueUiTest` checks recovery messages and byte formatting.
+`GenerateMediaUseCaseTest` checks that switching models resets generation defaults.
+
+`ModelViewModelRecommendationTest` uses virtual time and subscription counts to
+check that two viewers share a queue, the last viewer releases it after five
+seconds, and returning reads the persisted batch again. It also checks that a
+departing detail entry cannot disconnect the current model, that resuming checks
+local files without repeating remote requests, and that calibration observation
+starts with a query. The first assessment uses the saved profile. Unrelated
+settings edits leave the ranking alone. On a device, open Models, visit Downloads, return, then
+open the same model twice and check that its variants are still available.
+
 `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept a square `size: Dp` with a 36 dp default. Callers can pass `size = 48.dp`, including a value derived from Compose state; ordinary parent layout constraints still apply. Avatar artwork fills the frame, while initial typography and the 12 dp corner radius keep their existing sizes. For this component, run `./gradlew :app:composeApp:jvmTest --tests '*ModelAuthorAvatarUiTest*'` to check default-frame parity, SVG decoding, and loading/error fallbacks.
 
 The discovery tests exercise `/models-json` request mapping, bounded envelopes, mixed gating, unknown parameter counts, avatar URLs and query-bound continuation. App tests cover paging retries, deduplication, query changes, server totals and recommendation enrichment from sparse search rows. Use `:model-discovery:jvmTest` and focused `:app:composeApp:jvmTest` filters while iterating, then `verifyProject`. Avatar rendering also needs Android, iOS and desktop checks, including SVG and network failure fallback; JVM assertions alone do not establish device rendering.
@@ -103,11 +118,34 @@ Model Hub scroll content releases the responsive pane’s trailing gutter throug
 
 ### Model search hierarchy verification
 
-Shared `BrandIconButton` uses icon-specific tokens for a 1dp contour, 2dp depth, and inset face inside the stable 48dp target. Navigation, Downloads, Filters, and search-clear use the same component. `BrandButton` keeps its existing size and depth tokens. Both sizes share the solid ink shadow and theme-aware rim: ink in light mode, the shared outline variant in dark mode. Dark button shadows are black; light-mode shadows retain brand ink. Toolbar glyphs retain 48dp touch targets, with smaller search/filter glyphs and long-press or hover tooltips. The active-filter dot keeps the exact group count in semantics and the tooltip. Recent history uses four compact cards and a separate results heading. Validate with `:app:androidApp:assembleDebug` and `:app:composeApp:jvmTest`, then inspect the physical-device capture in the demo guide.
+`BrandIconButton` reserves a 48 dp target around the rounded face. Check the 22 dp menu, Downloads, Filters and Clear icons, visible keyboard focus and press feedback with reduced motion. The filter dot includes its group count in semantics and the tooltip. Verify that the model title, avatar and metrics stay together when a row gains a repair action.
 
 ### Dark surface hierarchy
 
-`withBrandSurfaces` defines a monotonic dark elevation scale from the page background through low cards, panels, and floating surfaces. `AuroraColors` reduces dark ambient wash intensity so it does not compete with raised containers. Shared button faces use the high container role, borders use the outline variant, and depth stays dark. Search uses the shared surface role. Device panels use neutral raised containers in dark mode, with subtle borders and contrast-safe action icons. Brand illustrations and selected pastel tabs retain their intentional accent colours. Theme tests verify increasing surface luminance and readable primary/secondary text across every elevation, alongside the existing accent-seed contrast checks.
+`withBrandSurfaces` defines the dark elevation scale. Model initials and the active destination blend a theme color over an opaque surface. Check the storage gauge against its text, including the unavailable state, and verify that the device page keeps both horizontal gutters.
+
+## Screen review
+
+Exercise **Hide oversized** with an unknown estimate, a tight fit and an empty filtered page. Check **Copy model ID**, then use **Device → Manage downloads → Select**. Back should cancel selection without removing a file. Use **Sections** in Settings to jump to Runtime and return to General. The relevant JVM fixtures are `ModelDetailsWorkbenchUiTest`, `ModelDetailsRouteUiTest`, `ModelHubProductionBranchUiTest`, `ModelHubVisualEvidenceTest`, `BrandSidebarVisualEvidenceTest` and `SettingsGalleryTest`. Compare [separate device traces](benchmarks.md#navigation-scrolling-and-search) for each interaction.
+
+After dismissing the Models keyboard, open and close the drawer by touch. The query should stay visible and the keyboard should stay closed. Repeat with a hardware keyboard. Dismissing the drawer without switching destinations should return keyboard focus to the original control. `SidebarNavigationUiTest` checks both input modes. Use `ShellGutterContractUiTest` to check widths when the app hosts the pane and `ResponsiveContentPaneUiTest` for a standalone pane.
+
+Use the root `DESIGN.md` for visual decisions. Set `CARAML_VISUAL_EVIDENCE_DIR` to a fresh directory to save rendered Compose windows from the JVM tests.
+
+```bash
+CARAML_VISUAL_EVIDENCE_DIR="$PWD/build/screen-review" ./gradlew :app:composeApp:jvmTest --rerun \
+  --tests '*SettingsGalleryTest' --tests '*ChatWindowUiTest' \
+  --tests '*BrandSidebarVisualEvidenceTest' --tests '*ModelHubProductionBranchUiTest' \
+  --tests '*ModelHubVisualEvidenceTest' --tests '*ModelDetailsRouteUiTest'
+```
+
+Use `models-390.png` and `models-1100.png` for current search navigation. The older Discover and Library fixture exercises isolated rows. The gallery tests use local sample data and do not install models. Check the selected tab, last scrollable action, 200% text, and dark and light surfaces. Review motion and keyboard behavior separately on a device.
+
+The shared background should stop updating after its entrance on Models, Downloads, Your device and Settings. The creative workspace pauses its loop while the editor has focus, even if the keyboard closes. Check the [Pixel measurements](benchmarks.md#app-screen-rendering) separately from the deterministic UI tests.
+
+Run `ChatBrandInteractionUiTest` to exercise setup, both starter sets, replacement before editing, preservation on mode changes and explicit send. On a phone in portrait, choose **Space noodles** and check that the entire prompt wraps above the keyboard. Close the keyboard with Back and verify that the text is still readable. The first edit should remove **Change idea**. Use `ChatLandscapeImeUiTest` to check the short-window toolbar and the [starter interaction trace](benchmarks.md#starter-and-keyboard-traces) to inspect frame timing.
+
+When changing Downloads, verify that search narrows visible totals without losing selected files. A null selection means browsing. An empty set means selection mode is still open. Check that failed removals remain selected. Collect transfer progress in the queue and observe the pending count for the header. Changing progress alone should leave filtering and pagination untouched. The file and bundle checks in `ModelDetailsAuroraUiTest` cover animated values, immediate reduced-motion updates and indeterminate progress.
 
 ## Compact details verification
 
@@ -185,9 +223,23 @@ Earlier verification also passed the ONNX Apple simulator suite and a separate `
 
 ## Composer and reply control regressions
 
-Run `./gradlew :app:composeApp:jvmTest --tests '*ComposerReflowUiTest' --tests '*ChatWindowUiTest' --tests '*ChatLandscapeImeUiTest' --tests '*Chat*UiTest' --tests '*CreateWorkbenchUiTest' --tests '*BrandChatVisualEvidenceTest'` after changing chat controls. The component matrix renders production `ChatInputBar` and `MessageBubble` under `CaraMLTheme`, in light/dark, at 320/376dp and 100/200% text. It covers initial/conversation, idle/recording/transcribing, and read-aloud idle/playing/paused/preparing states. It checks 48dp targets, non-overlap, a single toolbar line, full model accessibility identity, Send naming, playback callbacks and default-visible metrics. `ChatWindowUiTest` renders the complete current `ChatScreenContent`, including header, messages, recovery, speech controls and composer. It covers empty/answer/generating/error screens, enlarged Pal/title non-overlap, and a short 400dp viewport. All speech callbacks are fixtures: no microphone or inference operation occurs.
+Run `./gradlew :app:composeApp:jvmTest --tests '*ComposerReflowUiTest' --tests '*ChatWindowUiTest' --tests '*ChatLandscapeImeUiTest' --tests '*Chat*UiTest' --tests '*CreateWorkbenchUiTest' --tests '*BrandChatVisualEvidenceTest'` after changing chat controls. The component matrix renders production `ChatInputBar` and `MessageBubble` under `CaraMLTheme`, in light/dark, at 320/376dp and 100/200% text. It covers initial/conversation, idle/recording/transcribing, and read-aloud idle/playing/paused/preparing states. It checks 48dp targets, non-overlap, a single toolbar line, full model accessibility identity, Send naming, playback callbacks and the compact metrics disclosure. `ChatWindowUiTest` renders the complete current `ChatScreenContent`, including header, messages, recovery, speech controls and composer. It covers empty/answer/generating/error screens, enlarged Pal/title non-overlap, and a short 400dp viewport. All speech callbacks are fixtures: no microphone or inference operation occurs.
 
 Set `CARAML_VISUAL_EVIDENCE_DIR` to an absolute output directory before running the tests to save PNGs. Inspect both full screens and the 320dp/200% recording/playback components; passing semantic assertions alone does not establish visual quality. Full Android capture additionally requires `:app:androidApp:assembleDebug`, a data-preserving installation, and a device with a 320dp viewport and 200% text. Record and restore the device's density and font settings. The short JVM viewport is a constrained-layout check, not an Android keyboard simulation. Keep native keyboard, TalkBack, VoiceOver and speech-runtime validation distinct from component evidence; see [capture notes](demo.md#composer-and-reply-controls).
+
+The route restoration case waits for the model card data and the selectable tab to be present together before performing the first click.
+
+Run `./gradlew :app:composeApp:jvmTest --tests '*NavigationTransitionPolicyTest' --tests '*AdaptiveNavigationUiTest' --tests '*ModelDetailsTransitionUiTest' --tests '*ModelDetailsRouteUiTest'` to check the primary and detail transitions. Primary pages enter over 260 ms and exit over 160 ms with up to 32dp of travel. Back reverses the motion. Reduced motion uses a 90 ms fade.
+
+`ChatReplyRegressionUiTest` checks that the live chart updates at 200% text without moving Stop and that the dialog closes when statistics disappear. `ChatGenerationUiTest` saves `chat-writing.png`, `chat-complete.png` and `chat-markdown.png` with fixture measurements. Check that Copy code and Copy reply are distinct and that the count opens details. For the media paths run `./gradlew :app:composeApp:jvmTest --tests '*GenerateMediaUseCaseTest' --tests '*GeneratedMediaStoreTest'` to cover parameter selection, video conversion and transactional file handling.
+
+`ChatGenerationUiTest` checks editor travel on first send, thinking, writing, stable reply position, next-draft editing and Stop. It samples the edges of the rendered screen to check that the background moves without moving the editor, stays still with reduced motion, changes with the accent and becomes plain with Soft effects disabled. It also checks the placeholder, preview and final image with a generated test pattern. For an optional native check, set `CARAML_NATIVE_PARITY=true`, `CARAML_PREVIEW_MODEL` to a local SD-Turbo GGUF and `CARAML_VISUAL_EVIDENCE_DIR` to a fresh absolute directory. Run `./gradlew :nativeEngine:testDiffusionRunnerNativeDesktop :plugin-diffusion:jvmTest --tests '*DiffusionPreviewParityTest'`. The test emits one PNG per observed projection plus the final output. Set `CARAML_PREVIEW_FRAMES` to that directory when rerunning the app test with `--rerun` to render those frames in the Compose fixture. For a timed capture, also set `CARAML_CAPTURE_REVEAL=true` to save the idle welcome under `ambient/`, the image sequence under `reveal/` and a sample text conversation under `chat-motion/`. Text, step labels and timing in these replays are fixtures. The production app keeps previews in memory.
+
+For a repeatable device check with a debug APK, open the shell-only chat fixture. The writing and completed states use sample token counts. Change `writing` to `completed` for the final chart and bold text. The fixture does not load a model. The benchmark scroll activity supplies its simulated chunks through the same deferred stream read.
+
+```bash
+adb shell am start -n com.debanshu777.caraml/.audit.BrandUiAuditActivity --es state writing --es theme dark --ez reducedMotion false
+```
 
 ### Native chat keyboard bounds
 
@@ -222,7 +274,7 @@ Two findings remain: initial empty-chat rotation switches navigation shells and 
 
 ## Chat Markdown regressions
 
-`ChatMarkdownStreamingUiTest` exercises the production message bubble with a growing heading, strong emphasis and an incomplete code fence, then completion. It also replaces cumulative content to check that the old document is discarded, and verifies that a heading marker inside a code fence remains literal code. The incremental state receives only the newly appended suffix; a non-prefix replacement creates a fresh document. Live and finished output share the Markdown rendering path.
+`ChatMarkdownStreamingUiTest` exercises the production message bubble with a growing heading, strong emphasis and an incomplete code fence, then completion. A motion-enabled case splits a bold delimiter across updates and checks the rendered bold, italic, monospace and URL spans during streaming and after completion. It also replaces cumulative content to check that the old document is discarded, and verifies that a heading marker inside a code fence remains literal code. The incremental state receives only the newly appended suffix; a non-prefix replacement creates a fresh document. Live and finished output share the Markdown rendering path.
 
 `ChatMarkdownComponentsUiTest` checks wrapped table cells through text-layout overflow results, exact code copying including indentation, horizontal reachability of long code lines, and 48dp Copy targets at normal/enlarged text. Copy cases include nested list/quote fences, structural versus intentional indentation, tabs and LF/CRLF blank lines. A cumulative replacement resets the complete parser and renderer subtree together to discard cached AST offsets. Use known-valid fixtures to distinguish renderer defects from a model placing its entire answer inside a code fence.
 

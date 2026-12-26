@@ -1,5 +1,8 @@
 package com.debanshu777.caraml.features.settings.presentation
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.debanshu777.caraml.core.ui.components.BrandButton
@@ -11,28 +14,42 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import com.debanshu777.caraml.core.ui.icons.AppIcons
+import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +64,6 @@ import com.debanshu777.caraml.core.theme.ThemeViewModel
 import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
 import com.debanshu777.caraml.core.ui.components.BrandPageHeader
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
-import com.debanshu777.caraml.core.ui.layout.ResponsiveContentPane
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.QuickCalibrationDialog
 import com.debanshu777.caraml.features.modelhub.presentation.search.profileUiState
 import org.koin.compose.koinInject
@@ -64,12 +80,12 @@ fun SettingsScreen(
     onOpenOnboardingSetup: () -> Unit = {},
     onboardingSetupReady: Boolean? = null,
 ) {
-    val settings by viewModel.settings.collectAsState()
-    val settingsLoaded by viewModel.settingsLoaded.collectAsState()
-    val profile by viewModel.effectiveRecommendationProfile.collectAsState()
-    val profileSaving by viewModel.isRecommendationProfileSaving.collectAsState()
-    val profileError by viewModel.recommendationProfileError.collectAsState()
-    val quickCalibration by viewModel.quickCalibration.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
+    val profile by viewModel.effectiveRecommendationProfile.collectAsStateWithLifecycle()
+    val profileSaving by viewModel.isRecommendationProfileSaving.collectAsStateWithLifecycle()
+    val profileError by viewModel.recommendationProfileError.collectAsStateWithLifecycle()
+    val quickCalibration by viewModel.quickCalibration.collectAsStateWithLifecycle()
     var calibrationDialogVisible by remember { mutableStateOf(false) }
     val profileUiState = profileUiState(
         settings = settings,
@@ -77,36 +93,57 @@ fun SettingsScreen(
         settingsLoaded = settingsLoaded,
     )
     val spacing = AppTheme.spacing
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val motion = LocalAuroraMotionPolicy.current
+    // Positions are relative to one column inside the scroller. Scroll never changes them.
+    val positions = remember { mutableMapOf<SettingsSection, Int>() }
+    fun Modifier.anchor(section: SettingsSection) = onPlaced {
+        positions[section] = it.positionInParent().y.roundToInt()
+    }
 
     FrostedPageScaffold(
         kind = AppContentKind.Settings,
         modifier = modifier,
-        header = { BrandPageHeader(title = "Settings") },
+        contentHandlesIme = true,
+        header = {
+            BrandPageHeader(title = "Settings") {
+                SettingsSections(profileUiState.isAvailable) { section ->
+                    focus.clearFocus()
+                    val offset = positions[section] ?: return@SettingsSections
+                    val target = offset - (positions[SettingsSection.General] ?: 0)
+                    scope.launch {
+                        if (motion.spatialTransitionsEnabled) scroll.animateScrollTo(target)
+                        else scroll.scrollTo(target)
+                    }
+                }
+            }
+        },
     ) { paddingValues ->
+        Box(Modifier.fillMaxSize().imePadding().testTag("settings-scroll").verticalScroll(scroll)) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("settings-scroll")
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
                     .padding(paddingValues)
                     .padding(top = spacing.spacing16, bottom = spacing.spacing48),
                 verticalArrangement = Arrangement.spacedBy(spacing.spacing24),
             ) {
-                Column {
+                Column(Modifier.anchor(SettingsSection.General)) {
                     if (onboardingSetupReady != null) {
                         SettingsPreferenceRow(
                             title = "Local AI setup",
                             description = if (onboardingSetupReady) {
-                                "Chat is ready. Add or manage optional dictation and read-aloud models."
+                                "Chat is ready. Add dictation or read aloud."
                             } else {
-                                "Install offline chat and choose optional speech models."
+                                "Choose what to download for offline chat and speech."
                             },
                         ) {
                             BrandButton(
                                 style = BrandButtonStyle.Secondary,
                                 onClick = onOpenOnboardingSetup,
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings-onboarding-setup"),
-                            ) { Text(if (onboardingSetupReady) "Manage onboarding models" else "Set up local AI") }
+                            ) { Text(if (onboardingSetupReady) "Manage" else "Set up local AI") }
                         }
                         SettingsRowDivider("settings-divider-onboarding-setup")
                     }
@@ -128,12 +165,13 @@ fun SettingsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .anchor(SettingsSection.Recommendations)
                             .testTag("settings-section-recommendations"),
                     ) {
                         SettingsSectionHeader(
                             title = "Recommendations",
                             supportingText =
-                                "Choose how CaraML balances device headroom, speed, and quality.",
+                                "Choose which models CaraML should recommend for this device.",
                         )
                         RecommendationProfileSection(
                             profile = profile,
@@ -159,6 +197,7 @@ fun SettingsScreen(
                 }
 
                 GenerationSettingsSection(
+                    modifier = Modifier.anchor(SettingsSection.Generation),
                     settings = settings,
                     onSystemPromptChange = viewModel::updateSystemPrompt,
                     onTemperatureChange = viewModel::updateTemperature,
@@ -167,12 +206,13 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .anchor(SettingsSection.Runtime)
                         .testTag("settings-section-runtime"),
                 ) {
                     SettingsSectionHeader(
                         title = "Runtime",
                         supportingText =
-                            "Tune the local inference engine for this device.",
+                            "Control how models use memory and graphics hardware.",
                     )
                     KvCacheSection(
                         selected = settings.kvQuantPreset,
@@ -184,6 +224,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
     }
 
     if (calibrationDialogVisible) {
@@ -200,6 +241,34 @@ fun SettingsScreen(
     }
 }
 
+private enum class SettingsSection { General, Recommendations, Generation, Runtime }
+
+@Composable
+private fun SettingsSections(showRecommendations: Boolean, onChoose: (SettingsSection) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+                .semantics { contentDescription = "Jump to section" },
+        ) {
+            if (LocalDensity.current.fontScale < 1.5f) Text("Sections", color = AppTheme.actionColor)
+            Icon(AppIcons.ChevronDown, null, Modifier.size(22.dp), tint = AppTheme.actionColor)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            SettingsSection.entries.forEach { section ->
+                if (section != SettingsSection.Recommendations || showRecommendations) {
+                    DropdownMenuItem(
+                        text = { Text(section.name) },
+                        modifier = Modifier.testTag("settings-jump-${section.name}"),
+                        onClick = { expanded = false; onChoose(section) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SettingsSectionHeader(
     title: String,
@@ -212,13 +281,14 @@ internal fun SettingsSectionHeader(
     ) {
         Text(
             text = title,
-            style = AppTheme.typography.sectionTitle,
+            style = AppTheme.typography.brandTitle,
             color = AppTheme.colors.onSurface,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = supportingText,
             style = AppTheme.typography.bodySmall,
-            color = AppTheme.colors.onSurface,
+            color = AppTheme.colors.onSurfaceVariant,
         )
     }
 }
@@ -233,7 +303,7 @@ internal fun SettingsRowDivider(
             .fillMaxWidth()
             .testTag(tag),
         thickness = AppTheme.dimensions.size1,
-        color = AppTheme.auroraColors.divider,
+        color = AppTheme.colors.onSurface.copy(alpha = .12f),
     )
 }
 
@@ -248,7 +318,7 @@ private fun CalibrationSetting(
             .fillMaxWidth()
             .testTag("settings-calibration-group"),
         shape = AppTheme.shapes.medium,
-        color = AppTheme.colors.surfaceContainerLow,
+        color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .64f else 1f),
     ) {
         Column(
             modifier = Modifier.padding(spacing.spacing16),
@@ -302,7 +372,7 @@ private fun GenerationSettingsSection(
                 style = AppTheme.typography.headingSmall,
             )
             Text(
-                text = "These instructions are applied when a new conversation begins.",
+                text = "Tell the model how to respond in new chats.",
                 style = AppTheme.typography.bodySmall,
                 color = AppTheme.colors.onSurface,
             )
@@ -310,6 +380,15 @@ private fun GenerationSettingsSection(
                 value = settings.systemPrompt,
                 onValueChange = onSystemPromptChange,
                 label = { Text("Instructions") },
+                shape = AppTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = AppTheme.colors.surface,
+                    unfocusedContainerColor = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .64f else 1f),
+                    unfocusedBorderColor = AppTheme.colors.onSurface.copy(alpha = .16f),
+                    focusedBorderColor = AppTheme.actionColor,
+                    focusedLabelColor = AppTheme.actionColor,
+                    cursorColor = AppTheme.actionColor,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = AppTheme.dimensions.size140),
@@ -352,11 +431,16 @@ private fun GenerationSettingsSection(
                     onValueChange = onTemperatureChange,
                     valueRange = 0f..2f,
                     steps = 19,
+                    colors = SliderDefaults.colors(
+                        inactiveTrackColor = AppTheme.colors.onSurface.copy(alpha = .1f),
+                        inactiveTickColor = AppTheme.colors.onSurface.copy(alpha = .28f),
+                        activeTickColor = AppTheme.colors.onPrimary.copy(alpha = .52f),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             Text(
-                text = "0 is deterministic; 2 explores more varied responses.",
+                text = "Lower values give more predictable replies. Higher values add variety.",
                 style = AppTheme.typography.bodySmall,
                 color = AppTheme.colors.onSurface,
             )

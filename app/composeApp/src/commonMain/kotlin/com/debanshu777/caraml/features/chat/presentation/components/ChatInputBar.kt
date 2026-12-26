@@ -11,7 +11,6 @@ import com.debanshu777.caraml.core.ui.components.LocalCompactImeLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.RowScope
@@ -26,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +35,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
-import com.debanshu777.caraml.core.ui.components.CommandSurface
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.core.ui.modelDisplayName
 import com.debanshu777.caraml.core.ui.modelPickerLabel
@@ -202,7 +198,8 @@ fun ChatInputBar(
     inputFocusRequester: FocusRequester? = null,
     onInputAttachmentChanged: (Boolean) -> Unit = {},
     onInputFocusChanged: (Boolean) -> Unit = {},
-    liveStats: LiveGenerationStats? = null,
+    liveStats: () -> LiveGenerationStats? = { null },
+    backdrop: dev.chrisbanes.haze.HazeState? = null,
 ) {
     val compactIme = LocalCompactImeLayout.current
     val currentOnInputAttachmentChanged by rememberUpdatedState(onInputAttachmentChanged)
@@ -232,22 +229,22 @@ fun ChatInputBar(
     val sheetState = rememberModalBottomSheetState()
 
     val placeholderText = when (generationMode) {
-        GenerationMode.Text -> if (isConversation) "Message…" else "A tiny astronaut opens a noodle shop…"
-        GenerationMode.Image -> "A tiny noodle shop on the moon, in clay…"
-        GenerationMode.Video -> "A tiny astronaut flips a noodle in slow motion…"
+        GenerationMode.Text -> if (isConversation) "Message…" else "Ask anything or paste text…"
+        GenerationMode.Image -> "Describe an image…"
+        GenerationMode.Video -> "Describe a scene in motion…"
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth(),
     ) {
-        CommandSurface(
+        ChatEditorSurface(
+            backdrop = backdrop,
             focused = isFocused,
             active = isGenerating,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("create-command"),
-            contentPadding = PaddingValues(AppTheme.dimensions.size0),
         ) {
             // Keep a single field node while switching row/column measurement. Replacing
             // the field on rotation would disconnect focus and the native input session.
@@ -279,13 +276,13 @@ fun ChatInputBar(
                         updateDraft(value.text)
                         onDraftSelectionChange?.invoke(value.selection)
                     },
-                    textStyle = AppTheme.typography.bodyLarge.copy(color = AppTheme.colors.onSurface),
+                    textStyle = AppTheme.typography.conversationBody.copy(color = AppTheme.colors.onSurface),
                     decorationBox = { innerField ->
                         Box {
                             if (inputText.isEmpty()) Text(
                                 if (compactIme) "Message…" else placeholderText,
-                                color = AppTheme.colors.onSurfaceVariant,
-                                style = AppTheme.typography.bodyLarge,
+                                color = AppTheme.colors.onSurface.copy(alpha = .74f),
+                                style = AppTheme.typography.conversationBody,
                                 maxLines = if (compactIme) 1 else 4,
                             )
                             innerField()
@@ -294,7 +291,6 @@ fun ChatInputBar(
                     singleLine = singleLineSession,
                     minLines = 1,
                     maxLines = if (singleLineSession) 1 else 4,
-                    enabled = !isGenerating,
                     cursorBrush = SolidColor(AppTheme.colors.primary),
                 )
                 ConversationComposerControls(

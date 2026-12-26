@@ -94,7 +94,7 @@ class AuroraColorsTest {
     fun surfaceLevelsKeepApprovedBackdropTransparency() {
         assertEquals(1f, AuroraSurfaceLevel.Canvas.containerAlpha)
         assertEquals(0.76f, AuroraSurfaceLevel.Recessed.containerAlpha)
-        assertEquals(0.82f, AuroraSurfaceLevel.Pane.containerAlpha)
+        assertEquals(0.65f, AuroraSurfaceLevel.Pane.containerAlpha)
         assertEquals(0.94f, AuroraSurfaceLevel.Floating.containerAlpha)
     }
 
@@ -143,9 +143,9 @@ class AuroraColorsTest {
         assertEquals(FontFamily.Serif, typography.heroTitle.fontFamily)
         assertEquals(FontFamily.Serif, typography.sidebarWordmark25.fontFamily)
         assertEquals(FontFamily.Serif, typography.brandTitle.fontFamily)
-        assertEquals(FontFamily.SansSerif, typography.pageTitle.fontFamily)
+        assertEquals(FontFamily.Serif, typography.pageTitle.fontFamily)
         assertEquals(30.sp, typography.heroTitleCompact.fontSize)
-        assertEquals(24.sp, typography.pageTitle.fontSize)
+        assertEquals(25.sp, typography.pageTitle.fontSize)
         assertEquals(32.sp, typography.pageTitle.lineHeight)
         assertEquals(18.sp, typography.itemTitle.fontSize)
         assertEquals(24.sp, typography.itemTitle.lineHeight)

@@ -112,6 +112,9 @@ PYTHON
 
 ## Recent Changes
 
+- Use [the native Perfetto configuration](chat-interaction.pbtxt) for separate [drawer, Downloads, scrolling and keyboard recordings](../../docs/benchmarks.md#navigation-scrolling-and-search). Capture screenshots outside the measured interval.
+
+- [chat-interaction.pbtxt](chat-interaction.pbtxt) records eight seconds of frame, scheduler and window activity for the starter prompt check. See the [capture procedure and results](../../docs/benchmarks.md#starter-and-keyboard-traces). Keep system traces local because they can include unrelated process and window metadata.
 - The [Vulkan study](cpp-study/vulkan.md) records the first prompt and private cache state. Offline checks reconstruct the old and upgraded replies from token IDs.
 - The [engine upgrade study](cpp-study/upstream.md) can compare two different pinned engine labels. Output checks, model hashes, placement and thermal gates still apply. The isolated APK also exposes the diffusion benchmark.
 - The [inference command](cpp-study/inference.md) checks full token streams, model placement and thermals across fresh processes. Dedicated diagnostics compare Android graphics memory with native Vulkan allocations.

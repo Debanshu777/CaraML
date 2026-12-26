@@ -10,6 +10,16 @@ Run `java -version` and `./gradlew --version`. Use a full JDK 21, not a JRE, and
 
 Set `ANDROID_HOME` or put `sdk.dir=/your/actual/sdk/path` in untracked `local.properties`. Install the versions in [Build and run](getting-started.md). An Android configuration error can appear during a desktop build because the full project includes Android modules.
 
+If `checkDebugAarMetadata` reports a minimum compile SDK for Compose, install Android SDK Platform 37.2 alongside 37.0 and sync Gradle. Both app modules read the major and minor compile SDK from the catalog. This does not require a newer device.
+
+## Android cannot find a bundled font
+
+Keep `androidResources.enable = true` in the shared module’s Android target. Check the packaged APK for `assets/composeResources/` entries, including the Source Serif 4 and DM Sans files. Generated Kotlin accessors alone do not confirm the APK contains the font data.
+
+## Image generation shows the illustrated sky
+
+A projection can be absent when a model has no supported latent color mapping, a step completes between polls or the app is using an older native library. The final image can still succeed. Check the reported steps and wait for decoding. If the preview looks blocky, Soft effects can be disabled or native blur may be unavailable. The saved PNG is independent of the preview filter.
+
 ## Chat moves offscreen when the Android keyboard opens
 
 Install a current build and check that the merged `MainActivity` manifest retains `android:windowSoftInputMode="adjustResize"`. The edge-to-edge Compose scaffold already reserves IME space; allowing native window panning can move controls above the status bar at large text sizes. Recheck at 320dp and 200% text with the keyboard fully open. See the [native keyboard capture check](development.md#native-chat-keyboard-bounds).
@@ -71,9 +81,9 @@ If admission reports insufficient memory, try a smaller model or shorter context
 
 ## Onboarding setup needs attention
 
-If **Dictate** or **Read aloud** is missing, open **Settings → Manage onboarding models** and select that option. Wait until its row says **Ready**. Chat works independently.
+If **Dictate** or **Read aloud** is missing, open **Settings → Local AI setup → Manage** and select that option. Wait until its row says **Ready**. Chat works independently.
 
-If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Manage onboarding models** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
+If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Local AI setup → Manage** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 

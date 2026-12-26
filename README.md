@@ -31,7 +31,7 @@ Stream chat replies and generate images on Android, iOS and desktop. On mobile, 
 
 **209.2 MiB for chat · 343.8 MiB with both speech options · Works offline after setup**
 
-On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Manage onboarding models**. Choose **Maybe later** to skip setup entirely.
+On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Local AI setup → Manage**. Choose **Maybe later** to skip setup entirely.
 
 | Feature | Model | Download | Pixel 9 result |
 | --- | --- | ---: | --- |
@@ -81,7 +81,7 @@ The video is edited for readability; measured performance lives in the [benchmar
 
 ## Get started
 
-CaraML is currently distributed as source. Set up **JDK 21**, the Android SDK, CMake, and a C/C++ compiler using the [platform setup guide](docs/getting-started.md), then:
+CaraML is currently distributed as source. Set up **JDK 21**, Android SDK platforms **37.0 and 37.2**, CMake, and a C/C++ compiler using the [platform setup guide](docs/getting-started.md), then:
 
 ```bash
 git clone https://github.com/Debanshu777/CaraML.git
@@ -165,6 +165,11 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
+- Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).
+
+- [Illustrated starters](docs/demo.md#current-chat-screens) let you try a prompt, shuffle ideas and edit before sending. The light behind the editor pauses while you write. [Pixel 9 interaction traces](docs/benchmarks.md#starter-and-keyboard-traces) cover this flow.
+- [CaraML’s design principles](DESIGN.md) now guide every workspace. Setup, Models, Downloads, Device and Settings share chat’s background, type and controls. [Review the screens](docs/demo.md#current-app-screens) and [Pixel 9 frame measurements](docs/benchmarks.md#app-screen-rendering).
 - [Pixel 9 Vulkan chat](docs/benchmarks.md#vulkan-graph-replay-and-shader-reuse) used 151 MiB less peak process memory in a 96-token reply. With compiled shaders cached, median time from engine initialization to the first token fell from 3.50 to 2.18 seconds across four pairs. First use still compiles shaders.
 - Updated [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/tree/b13719) and [stable-diffusion.cpp master-1307](https://github.com/leejet/stable-diffusion.cpp/tree/master-1307-0a45f1e). Chat templates treat control markers in user text literally. Both engines share GGML and use [on-demand Vulkan shader compilation](docs/getting-started.md) on supported Android devices. See the [Pixel 9 tradeoffs](docs/benchmarks.md#native-engine-upgrade).
 - Before the engine upgrade, on Pixel 9 with the default LFM2.5 model, [Vulkan chat](docs/benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) used 60 MiB less peak process memory in a 2,048-token context. Short follow-ups were faster in four paired runs. Full reply times were mixed.

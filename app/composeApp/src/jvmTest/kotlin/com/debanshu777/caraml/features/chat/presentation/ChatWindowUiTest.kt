@@ -2,6 +2,7 @@
 
 package com.debanshu777.caraml.features.chat.presentation
 
+import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -44,7 +45,16 @@ class ChatWindowUiTest {
         }
     }
 
-    private fun renderWindow(theme: ThemeMode, scale: Float, width: Int, height: Int, state: String) = runComposeUiTest {
+    @Test
+    fun mediaModesKeepTheirOwnPromptsAndControls() {
+        renderWindow(ThemeMode.LIGHT, 1f, 376, 740, "empty", GenerationMode.Image)
+        renderWindow(ThemeMode.DARK, 1f, 376, 740, "empty", GenerationMode.Video)
+    }
+
+    private fun renderWindow(
+        theme: ThemeMode, scale: Float, width: Int, height: Int, state: String,
+        mode: GenerationMode = GenerationMode.Text,
+    ) = runComposeUiTest {
         val model = LocalModelEntity(id = 1, modelId = "caraml/starter-chat",
             filename = "SmolLM2-135M-Instruct-Q4_K_M.gguf", localPath = "/fixture/model.gguf",
             sizeBytes = 105454432, downloadedAt = 0, author = "bartowski", libraryName = null,
@@ -72,10 +82,11 @@ class ChatWindowUiTest {
                                         },
                                         inferenceMetrics = if (state == "answer") InferenceMetrics(100.0, 42, 4200) else null),
                                 ),
-                                isGenerating = state == "generating", selectedModel = model,
-                                topModels = persistentListOf(model),
+                                isGenerating = state == "generating", generationMode = mode,
+                                selectedModel = model.takeIf { mode == GenerationMode.Text },
+                                topModels = if (mode == GenerationMode.Text) persistentListOf(model) else persistentListOf(),
                             ),
-                            streamingState = if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState(),
+                            streamingState = { if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState() },
                             onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                             speechService = speech,
                             modifier = Modifier.fillMaxSize(),
@@ -100,13 +111,22 @@ class ChatWindowUiTest {
             onNodeWithTag("chat-send").assertIsDisplayed()
             val toolbar = onNodeWithTag("chat-composer-actions").fetchSemanticsNode().boundsInRoot
             assertTrue(toolbar.height <= 56f)
+            if (state == "answer" && height == 400) {
+                val body = onNodeWithTag("chat-assistant-reply-answer").fetchSemanticsNode().boundsInRoot
+                val composer = onNodeWithTag("create-command").fetchSemanticsNode().boundsInRoot
+                val viewport = onNodeWithTag("chat-message-list").fetchSemanticsNode().boundsInRoot
+                assertTrue(body.top >= viewport.top && body.bottom <= composer.top && body.height > 0f)
+            }
             if (state == "answer" && height == 740) {
                 onNodeWithTag("chat-reply-metrics").assertIsDisplayed()
                 onNodeWithContentDescription("Read aloud").assertIsDisplayed()
             }
             if (state == "error") onNodeWithText("Couldn’t finish this reply").assertExists()
         }
-        saveModelHubEvidence("window-${theme.name.lowercase()}-$width-$height-$scale-$state.png")
+        if (mode != GenerationMode.Text) {
+            onNodeWithText(if (mode == GenerationMode.Image) "Describe an image…" else "Describe a scene in motion…").assertExists()
+            saveModelHubEvidence("create-$mode.png")
+        } else saveModelHubEvidence("window-${theme.name.lowercase()}-$width-$height-$scale-$state.png")
     }
 
     internal class RenderOnlySpeech : SpeechService {
