@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -246,6 +247,49 @@ class AdaptiveNavigationUiTest {
             assertEquals(1, backStack.size)
             assertEquals(AppScreen.Search, backStack.last())
         }
+    }
+
+    @Test
+    fun compactDrawerCommitsSelectionBeforeComposingTheNextPage() = runComposeUiTest {
+        val backStack = NavBackStack<NavKey>(AppScreen.Home)
+        var composedModels = false
+        mainClock.autoAdvance = false
+
+        setContent {
+            MaterialTheme {
+                AppDrawerShell(
+                    modifier = Modifier.requiredSize(width = 420.dp, height = 720.dp),
+                    backStack = backStack,
+                ) {
+                    NavigationTransitionDisplay(
+                        modifier = Modifier.fillMaxSize(),
+                        backStack = backStack,
+                        motionPolicy = LocalAuroraMotionPolicy.current,
+                        detailOffsetPx = 16,
+                        entryDecorators = emptyList(),
+                        entryProvider = { key ->
+                            NavEntry(key) { route ->
+                                if (route == AppScreen.Search) SideEffect { composedModels = true }
+                                CaraMLPrimaryTopBar(title = route.routeLabel())
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        onNodeWithContentDescription("Open navigation menu").performClick()
+        mainClock.advanceTimeBy(600)
+        onNodeWithContentDescription("Models").performClick()
+        mainClock.advanceTimeBy(90)
+        runOnIdle {
+            assertEquals(listOf<NavKey>(AppScreen.Search), backStack.toList())
+            assertTrue(!composedModels, "The moving preview must not measure the catalog")
+        }
+
+        mainClock.advanceTimeBy(600)
+        onNodeWithText("Models route").assertIsDisplayed()
+        onAllNodesWithText("Create route").assertCountEquals(0)
     }
 
     @Test

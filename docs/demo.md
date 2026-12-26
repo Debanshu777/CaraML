@@ -60,7 +60,7 @@ In Models, expand the priority beside the device suggestion. Capture the model n
 
 To verify workspace isolation, edit a starter in Chat, switch to Images and write a different prompt. Returning to Chat should restore the first draft and cursor.
 
-These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. In Device, **Manage downloads** opens the files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
+These shared Compose renders use sample models and device readings. Setup explains what each voice option does. Models shows **Hide oversized** when it has a memory verdict to filter. On a phone, choose **Models** in the Chat drawer. The Chat preview slides back into place before the catalog appears. After you dismiss the search keyboard, opening and closing the drawer by touch keeps it closed. In Device, **Manage downloads** opens the files behind the storage reading. In Settings, use **Sections** to jump directly to Generation or Runtime.
 
 ![Local AI setup and optional speech downloads](assets/screenshots/app-setup.png){ width="240" }
 ![Model search with the Downloads action and filter control](assets/screenshots/app-models.png){ width="240" }

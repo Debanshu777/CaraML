@@ -92,6 +92,8 @@ All six recordings passed the error, data loss, buffer overwrite and low-memory 
 
 ### Final Pixel 9 check
 
+This is the #42 integration build. The [compact drawer comparison](#compact-drawer-handoff) below measures the subsequent navigation change.
+
 On 27 December 2026 we installed the updated R8 benchmark APK over the first integration build. The original chat and its edited branch both appeared after relaunch. Models showed the low-memory guidance with the saved priority, 30 loaded results and one recent entry. APK SHA-256 was `751d3e1598ad268b7bb21d64cc9efd51a8e7724cc1d6daa9ea266930afbf2130`.
 
 | Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
@@ -104,6 +106,37 @@ On 27 December 2026 we installed the updated R8 benchmark APK over the first int
 | Repeat Models ↔ Downloads | 441 | 0 | 1 | 3.25 | 35.49 |
 
 All six Perfetto recordings passed the trace health checks. The keyboard trace contained four paired start and end events. Two late frames on the first drawer visit spent 16.19 and 19.67 ms in Compose measurement and layout. The late frame on return spent 21.71 ms there. Navigation still drops frames on this device. The traces show where to investigate further, but do not establish a speedup across devices or catalog states.
+
+### Compact drawer handoff
+
+On 27 December 2026 we repeated scenario 1 below on the same Pixel 9. The baseline is [#42](https://github.com/Debanshu777/CaraML/pull/42) at `a250c388`. Both builds used R8, normal motion, soft effects, a local SmolLM2 135M chat and a live catalog with 30 loaded results and one recent entry. We kept app data. Each first visit followed an install and launch. For each repeat we returned from Models to Chat, reopened the drawer and recorded the same eight-second interaction.
+
+| Install and visit | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| APK only, #42 first | 423 | 3 | 2 | 6.79 | 26.78 |
+| APK only, #42 return | 386 | 2 | 1 | 6.97 | 36.91 |
+| APK only, updated first | 258 | 1 | 4 | 5.55 | 28.09 |
+| APK only, updated return | 226 | 0 | 1 | 4.69 | 36.3 |
+| APK only, updated second return | 224 | 1 | 2 | 4.24 | 46.58 |
+| Profile, #42 first | 425 | 2 | 2 | 7.23 | 19.40 |
+| Profile, #42 return | 384 | 1 | 1 | 7.03 | 21.16 |
+| Profile, updated first | 260 | 0 | 1 | 3.87 | 21.41 |
+| Profile, updated return | 226 | 1 | 2 | 5.07 | 18.82 |
+| Profile, updated second return | 224 | 0 | 2 | 4.73 | 21.43 |
+
+Across the four matching first visits and returns, dropped frames fell from 8 to 2. Missed app deadlines rose from 6 to 8. All four p95 times fell. The two additional returns on the updated build had one more drop and four missed deadlines between them. The six updated traces contain 1,418 matched callbacks. The drawer no longer measures the catalog while its preview is moving, but opening Models still has a visible risk of stutter. On the profiled return, a drop followed an 18.82 ms callback with 14.96 ms of Compose measurement and layout. The slowest APK-only return spent 39.83 of 46.58 ms in that work.
+
+All ten recordings passed the trace error, loss, overwrite and low-memory kill checks. Counting all app surface records independently gave the same drop and deadline totals. The shorter close and paused backdrop produce fewer frames, so frame totals are not a throughput measure. The live catalog, caches and device scheduling can vary. This small comparison does not isolate the effect of the profile or predict results on other devices.
+
+For the APK-only runs, install the benchmark APK with `adb install -r` and check for `verify` in the package compilation status. For the profile runs, build the benchmark variant and [install the APK with matching dex metadata](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure) from the same build. Use the variant’s output metadata to select the device’s API range. The Pixel reported `speed-profile` and `install-dm` for both profiled installs. The additional post-startup rules live in `app/androidApp/src/main/baselineProfiles/drawer-navigation.txt`, separate from the generated launcher profile.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| #42 original APK | `751d3e1598ad268b7bb21d64cc9efd51a8e7724cc1d6daa9ea266930afbf2130` |
+| #42 rebuilt APK for profile comparison | `797cfb2ef25145f1ef3f261cdfae47775f291c2feb6fdc25095743c8b4edca1d` |
+| #42 matching dex metadata | `122f7e51d4301a2cd85acece195ab7fb79753950dec7d836f50e5348fc30b815` |
+| Updated APK for both installs | `706e60bfa68279ed42383408afafdeecf0e9f0c20fbca24cbed8acfa2f07ab98` |
+| Updated dex metadata | `14bafa07dfb11aeea647aff6e2e25975de5d5c7bcde01181a62d306ab38936ee` |
 
 ### Reproduce the four interactions
 

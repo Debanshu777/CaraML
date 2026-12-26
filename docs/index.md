@@ -51,7 +51,7 @@ Inference runs locally after model download. Browsing and downloading require a 
 
 - Chat, Images and Videos each keep their own draft and conversation while the app is running.
 
-- **Finding a model** starts in [Models](models.md#find-and-manage-models). Hide oversized results, copy the exact repository ID from details, and manage saved files from the storage reading in Device. In Settings, **Sections** jumps to a group of controls.
+- **Finding a model** starts in [Models](models.md#find-and-manage-models). On compact screens, open the Chat menu and select **Models**. The catalog opens as the menu finishes closing. Hide oversized results, copy the exact repository ID from details, and manage saved files from the storage reading in Device. In Settings, **Sections** jumps to a group of controls.
 
 - **Streaming chat** uses separate thinking and writing cues, a frosted editor and compact token counts. Markdown replies use Source Serif 4, wrap table cells and keep code in monospace with its own Copy action. [See the chat screens](demo.md#current-chat-screens).
 - **Model management** includes paged Hugging Face search, match counts, author avatars, recent visits, and installed-variant counts. The Downloads page combines the durable transfer queue and searchable local models. Supported queue upgrades preserve records and checkpoints; unsafe legacy work stays quarantined. Installed models open their matching workspace, and ONNX removal respects shared companion files.

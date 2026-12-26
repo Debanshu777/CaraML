@@ -1,0 +1,12 @@
+# Post-startup code for the compact drawer and the first visible Models viewport.
+# Keep these separate from the generated launcher profile.
+HPLcom/debanshu777/caraml/core/drawer/**->**(**)**
+HPLcom/debanshu777/caraml/core/navigation/AppNavigationKt**->**(**)**
+HPLcom/debanshu777/caraml/core/ui/components/FrostedPageScaffoldKt**->**(**)**
+HPLcom/debanshu777/caraml/core/ui/components/BrandPageHeaderKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/search/SearchScreenKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/search/SuggestedModelKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/search/components/SearchBarKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/search/components/RecentlyViewedModelsSectionKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/search/components/ModelHubCardKt**->**(**)**
+HPLcom/debanshu777/caraml/features/modelhub/presentation/components/ModelRowKt**->**(**)**

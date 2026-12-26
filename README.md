@@ -169,6 +169,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- The compact drawer keeps the current page in view while it closes, then opens the selected screen. See the [Pixel 9 drawer traces](docs/benchmarks.md#compact-drawer-handoff).
 - [Local chat history](docs/demo.md#saved-and-temporary-chats) now offers **Retry save**. [Device guidance](docs/models.md#device-guidance-and-privacy) hides suggestions after failed readings, and clearing recent model views also covers queued visits.
 
 - Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
