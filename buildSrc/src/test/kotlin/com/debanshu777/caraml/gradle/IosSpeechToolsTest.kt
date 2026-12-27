@@ -16,6 +16,13 @@ class IosSpeechToolsTest {
     fun cleanup() = SpeechBuildSupport.deleteTree(root)
 
     @Test
+    fun `lipo receives the archive before the architecture list on Xcode 16`() {
+        val archive = root.resolve("speech files/libcaraml_sherpa_apple.a")
+        val command = IosSpeechTools.verifyArm64Command(archive)
+        assertEquals(listOf("xcrun", "lipo", archive.toString(), "-verify_arch", "arm64"), command)
+    }
+
+    @Test
     fun `IDE PATH without Homebrew still finds installed CMake`() {
         val cmake = tool("homebrew/bin/cmake")
         assertEquals(cmake.toRealPath().toString(), resolve("cmake", fallbacks = listOf(cmake.parent)))

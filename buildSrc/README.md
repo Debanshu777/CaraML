@@ -6,4 +6,4 @@ The first build fetches pinned inputs. For IDE builds without shell tools on PAT
 
 ## Recent Changes
 
-- Added native speech preparation with verified downloads, separate target workspaces and iOS tool discovery.
+- The speech task now passes its archive before `-verify_arch arm64` so Xcode 16 checks the correct file. The command test covers paths with spaces.

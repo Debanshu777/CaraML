@@ -9,6 +9,10 @@ import java.nio.file.Path
 
 /** Resolve tools only when iOS speech tasks execute; unrelated configuration needs no iOS tools. */
 object IosSpeechTools {
+    // Xcode 16 treats every argument after -verify_arch as an architecture name.
+    internal fun verifyArm64Command(archive: Path) =
+        listOf("xcrun", "lipo", archive.toString(), "-verify_arch", "arm64")
+
     fun executable(providers: ProviderFactory, name: String): Provider<String> {
         val variable = name.uppercase()
         return providers.gradleProperty("${variable}_PATH")
