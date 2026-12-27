@@ -62,11 +62,13 @@ import com.debanshu777.caraml.core.drawer.LocalGenerationModeController
 import com.debanshu777.caraml.core.navigation.AppScreen
 import com.debanshu777.caraml.core.platform.BackendKind
 import com.debanshu777.caraml.core.platform.MemoryTopology
+import com.debanshu777.caraml.core.recommendation.DiffusionMode
 import com.debanshu777.caraml.core.recommendation.KvCacheType
 import com.debanshu777.caraml.core.recommendation.LlmRunPlan
 import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.core.recommendation.ObservationModelIdentity
 import com.debanshu777.caraml.core.recommendation.RunPlanCompromise
+import com.debanshu777.caraml.core.recommendation.task6DiffusionPlan
 import com.debanshu777.caraml.core.recommendation.task6LlmDescriptor
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.theme.CaraMLTheme
@@ -913,6 +915,12 @@ class CreateWorkbenchUiTest {
                 )
                 assertEquals(3, modelHubNavigations)
             }
+
+            val video = request.copy(plan = task6DiffusionPlan(
+                mode = DiffusionMode.VIDEO, width = 512, height = 320, frames = 8, requiresUserAcceptance = true,
+            ))
+            show(ChatUiState.LoadActionRequired(PendingLoadAction.ConfirmRisk(video, binding.copy(mode = GenerationMode.Video))))
+            onNodeWithText("512 × 320 pixels and 8 frames", substring = true).performScrollTo().assertIsDisplayed()
 
             show(ChatUiState.LoadActionRequired(PendingLoadAction.ConfirmRisk(request, binding)))
             onNodeWithText("Continue").performScrollTo().assertIsDisplayed().performClick()

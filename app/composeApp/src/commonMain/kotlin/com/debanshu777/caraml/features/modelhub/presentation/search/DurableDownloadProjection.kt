@@ -5,7 +5,6 @@ import com.debanshu777.caraml.core.download.DownloadArtifactSnapshot
 import com.debanshu777.caraml.core.download.DownloadArtifactState
 import com.debanshu777.caraml.core.download.DownloadBatchSnapshot
 import com.debanshu777.caraml.core.download.DownloadBatchState
-import com.debanshu777.caraml.core.download.DownloadUserIntent
 import com.debanshu777.caraml.core.download.downloadArtifactTaskId
 import com.debanshu777.caraml.core.download.transfer.DownloadArtifactIdentity
 
@@ -28,7 +27,7 @@ private fun RelevantDownloadTask.toControlUiState(): DurableDownloadControlUiSta
         artifactId = task.artifactId,
         batchState = batch.state,
         artifactState = task.state,
-        cancellationPending = batch.userIntent == DownloadUserIntent.CANCEL,
+        cancellationPending = batch.cancellationCleanupPending,
     )
 
 internal fun relevantDownloadControl(

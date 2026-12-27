@@ -91,7 +91,7 @@ The first Vulkan build fetches SHA-256-pinned Shaderc, glslang, SPIRV-Tools and 
 
 A fresh Android or iOS install opens **Set up local AI**. The default is **209.2 MiB** for LFM2.5 350M QAD chat. At a steady 10 Mbit/s that transfer takes about 2 minutes 55 seconds before network overhead and verification. Choose **Dictation** (+98.8 MiB) or **Read aloud** (+35.8 MiB) independently. Both start unchecked. The button shows the selected download size. [Compare storage requirements](models.md#android-and-ios-onboarding-models) and [Pixel 9 results](benchmarks.md#small-chat-models-on-pixel-9).
 
-Gradle builds sherpa-onnx for the selected target. Android shares the text plugin’s ONNX Runtime. iOS uses the same Apple runtime archive as text inference and requires Xcode, CMake, Ninja and Python 3 for Apple ONNX preparation. Existing verified downloads are reusable. [Speech checks](development.md#offline-speech-verification)
+Gradle builds sherpa-onnx for the selected target. Android shares the text plugin’s ONNX Runtime. iOS uses the same Apple runtime archive as text inference and requires Xcode, CMake, Ninja, curl and Python 3. Run the first Apple build online so Gradle can cache the pinned Microsoft.ML.OnnxRuntime package from NuGet. A cached CocoaPods zip alone cannot supply this build. [Speech checks](development.md#offline-speech-verification)
 
 For iOS IDE builds, set `-PCMAKE_PATH` and `-PNINJA_PATH` to absolute executable paths if automatic discovery fails. [Speech build recovery](troubleshooting.md#speech-runtime-preparation-fails)
 

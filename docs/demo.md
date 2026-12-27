@@ -44,7 +44,7 @@ On Android and iOS, choose **Install models** for the default chat model. Dictat
 
 ### Current chat screens
 
-Open **Chat** and type a question or tap an illustrated starter. **Shuffle** gives you three more ideas. Edit the prompt before you send it. Each workspace keeps its own draft when you switch modes.
+Open **Chat** and type a question or tap an illustrated starter. **Shuffle** gives you three more ideas. Edit the prompt before you send it. Each workspace keeps its own draft when you switch modes. On narrow screens with enlarged text, the first exchange uses the shorter **Chat** heading beside the Incognito switch.
 
 <div class="screen-gallery cols-3" markdown="1">
 
@@ -153,7 +153,9 @@ Open the navigation menu and expand **Recent chats**. Choose a title to return t
 
 </div>
 
-Open **All chats** beside Settings to search titles, messages, summaries and tags. A row’s menu lets you pin it, edit the title, update a summary or tags, view connections or delete it. Open the pencil beside a prompt to try a different question in a separate branch. The earlier turns are copied when the edited turn finishes. Deleting the original leaves the branch intact.
+Open **All chats** beside Settings to search titles, messages, summaries and tags. A row’s menu lets you pin it, edit the title, update a summary or tags, view connections or delete it.
+
+Tap the pencil beside a prompt to **Edit in a new chat**. Finish any unsent draft or pending dictation first. The earlier turns are copied when the edited turn finishes. Deleting the original leaves the branch intact. Stopping a reply after it starts displaying an answer keeps its **Source chat** link when one was used.
 
 **Regular chats** save locally in plain text. You can reopen text without a model loaded. Completed media stays with its chat. If a save fails, keep the conversation open and choose **Retry save**. Reopening a long chat restores its transcript, but the next prompt includes only a bounded excerpt.
 

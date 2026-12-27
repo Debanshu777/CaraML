@@ -112,6 +112,7 @@ PYTHON
 
 ## Recent Changes
 
+- The onboarding upgrade test uses Settings when Chat hides the setup shortcut. The controller waits for the composer after automatic load selection.
 - The [Pixel 9 continuation measurements](../../docs/benchmarks.md#automatic-reply-continuation) cover real model output, two successive resets, Stop and app frame deadlines. The scrolling fixture below uses synthetic text.
 
 - The [Models and Downloads benchmark](#models-and-downloads) measures two round trips on the production navigation stack, including the first visit to Downloads. The opt-in journey works with an empty catalog.
@@ -227,6 +228,8 @@ independent, and leave R8 off until its separate native/reflection validation pa
 ## Run
 
 ### Onboarding model journey
+
+On restart or upgrade, the test accepts an open setup page, uses the Chat shortcut if present, or opens **Settings → Voice & dictation → Manage**. The `chatHandoff` and `offlineReady` events now record `optimizationNoticeVisible` in place of `usedSaferPlan`. A false value can mean the notice had already disappeared. Use the engine diagnostics to confirm which plan ran.
 
 Use an unlocked USB device with room for the onboarding pack. The runner builds and installs the non-debuggable `.benchmark` APK, clears that benchmark package's data, and restores the original radio settings at the end. The normal CaraML package can remain installed. The upgrade and repair scenarios require separate runs.
 

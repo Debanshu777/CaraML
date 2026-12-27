@@ -97,8 +97,7 @@ private class AppleOnnxTextRuntime : OnnxTextRuntime {
             val codec = checkNotNull(tokenizer)
             require(maxNewTokens in 1..4096)
             val prompt = tokenize(messages)
-            require(prompt.isNotEmpty() && prompt.size < contextLimit) { "Conversation exceeds the ONNX context limit" }
-            val maximum = minOf(maxNewTokens, contextLimit - prompt.size)
+            val maximum = onnxGenerationLimit(prompt.size, contextLimit, maxNewTokens)
             val cache = caraml_onnx_has_cache(handle) == 1
             val generated = ArrayList<Int>()
             var text = ""

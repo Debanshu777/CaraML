@@ -29,6 +29,15 @@ data class OnnxChatMessage(val role: String, val content: String)
 data class OnnxToken(val id: Int, val text: String)
 enum class OnnxStopReason { NONE, EOS, TOKEN_LIMIT, CONTEXT_LIMIT, CANCELLED, ERROR }
 
+/** The formatted prompt left no room for output. No generation has started. */
+class OnnxPromptContextFullException : IllegalArgumentException("Conversation exceeds the ONNX context limit")
+
+internal fun onnxGenerationLimit(promptTokens: Int, contextLimit: Int, maxNewTokens: Int): Int {
+    require(promptTokens > 0) { "The ONNX prompt contains no tokens" }
+    if (promptTokens >= contextLimit) throw OnnxPromptContextFullException()
+    return minOf(maxNewTokens, contextLimit - promptTokens)
+}
+
 interface OnnxTextRuntime {
     val supported: Boolean
     val engineVersion: String
@@ -38,7 +47,11 @@ interface OnnxTextRuntime {
     val runtimeDescription: String
     suspend fun load(modelPath: String, config: OnnxRuntimeConfig)
     fun tokenize(messages: List<OnnxChatMessage>): IntArray
-    /** Starts a fresh KV cache for the supplied conversation. Native output tensors stay native. */
+    /**
+     * Starts a fresh KV cache for the supplied conversation. Native output tensors stay native.
+     * Collection throws [OnnxPromptContextFullException] before emitting any token if the prompt
+     * fills the context. A reply that fills the context ends with [OnnxStopReason.CONTEXT_LIMIT].
+     */
     fun generate(messages: List<OnnxChatMessage>, maxNewTokens: Int = 128): Flow<OnnxToken>
     fun cancel()
     suspend fun unload()

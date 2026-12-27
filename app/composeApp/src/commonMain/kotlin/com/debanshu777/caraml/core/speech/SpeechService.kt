@@ -1,7 +1,32 @@
 package com.debanshu777.caraml.core.speech
 
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
+
+/** Cancel microphone setup even before the platform has a recorder to stop. */
+internal class RecordingStart {
+    private val pending = MutableStateFlow<Job?>(null)
+
+    suspend fun run(prepare: suspend () -> Unit, capture: suspend () -> Unit) = coroutineScope {
+        val job = coroutineContext.job
+        if (!pending.compareAndSet(null, job)) return@coroutineScope
+        try {
+            prepare()
+            job.ensureActive()
+            capture()
+        } finally {
+            pending.compareAndSet(job, null)
+        }
+    }
+
+    fun cancel() {
+        pending.value?.cancel()
+    }
+}
 
 /** Runtime state for foreground dictation and local read-aloud. */
 sealed interface SpeechState {

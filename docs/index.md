@@ -50,7 +50,7 @@ Browse and download from Hugging Face while online. Some models require a token 
 ## What works today
 
 - **Write and listen.** Replies stream as formatted text. Tap the token count for speed or the ring for context usage. Long replies can [resume in place](demo.md#composer-and-reply-controls) after the window fills.
-- **Find an earlier conversation.** Open **All chats** to search titles, messages, summaries and tags. The [knowledge graph](demo.md#knowledge-graph) groups conversations by topic. When a saved note informs a reply, **Source chat** opens the original.
+- **Find an earlier conversation.** Open **All chats** to search titles, messages, summaries and tags. The [knowledge graph](demo.md#knowledge-graph) groups conversations by topic. When a saved note informs a reply, **Source chat** opens the original, even if you stopped the reply partway through.
 - **Choose what stays on the device.** Regular chats save locally in plain text. [Incognito](demo.md#saved-and-temporary-chats) keeps the current conversation out of history and cross-chat recall. **Settings → Privacy & inference** controls recent model views and performance measurements separately.
 - **Create an image.** Pick a compatible [diffusion model](models.md#diffusion-models) and start with a suggested prompt or write your own. Chat, Images and Videos keep separate drafts. Video generation remains experimental.
 

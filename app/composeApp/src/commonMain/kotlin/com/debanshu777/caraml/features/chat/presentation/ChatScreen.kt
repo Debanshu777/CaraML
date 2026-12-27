@@ -106,6 +106,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -324,37 +326,46 @@ fun ChatScreenContent(
     var capturedDraft by remember(conversationKey) { mutableStateOf("") }
     var capturedSelection by remember(conversationKey) { mutableStateOf(TextRange.Zero) }
     val workspaceScope = key(conversationKey) { rememberCoroutineScope() }
+    var recordingStart by remember(speechService, conversationKey) { mutableStateOf<Job?>(null) }
+    fun insertDictation(transcript: String, selection: TextRange) {
+        val start = selection.min.coerceIn(0, draft.length)
+        val end = selection.max.coerceIn(start, draft.length)
+        starterDraft = null
+        draft = draft.replaceRange(start, end, transcript)
+        selectionStart = start + transcript.length
+        selectionEnd = selectionStart
+        pendingTranscript = null
+    }
+    fun cancelDictation() {
+        recordingStart?.cancel()
+        speechService?.cancelRecording()
+    }
     val dictateAction: (() -> Unit)? = if (dictationReady && speechService?.isAvailable == true && generationMode == GenerationMode.Text) {
         {
-            workspaceScope.launch {
-                when (speechState) {
-                    SpeechState.Recording -> {
-                        val owner = conversationKey
-                        val transcript = speechService.stopRecording().orEmpty().trim()
-                        if (transcript.isNotEmpty() && activeConversationKey == owner) {
-                            if (draft == capturedDraft && selectionStart == capturedSelection.start && selectionEnd == capturedSelection.end) {
-                                val start = capturedSelection.min.coerceIn(0, draft.length)
-                                val end = capturedSelection.max.coerceIn(start, draft.length)
-                                starterDraft = null
-                                draft = draft.replaceRange(start, end, transcript)
-                                selectionStart = start + transcript.length
-                                selectionEnd = selectionStart
-                            } else pendingTranscript = transcript
-                        }
-                    }
-                    SpeechState.Transcribing -> speechService.cancelRecording()
-                    else -> {
-                        if (speechState is SpeechState.Preparing || speechState is SpeechState.Playing || speechState is SpeechState.Paused) {
-                            speechService.stopPlayback()
-                        }
-                        capturedDraft = draft
-                        capturedSelection = TextRange(selectionStart.coerceIn(0, draft.length), selectionEnd.coerceIn(0, draft.length))
-                        val granted = requestMicrophonePermission() && speechService.ensureRecordingPermission()
-                        microphonePermissionDenied = !granted
-                        if (granted && activeConversationKey == conversationKey) speechService.startRecording()
+            when (speechState) {
+                SpeechState.Recording -> workspaceScope.launch {
+                    val owner = conversationKey
+                    val transcript = speechService.stopRecording().orEmpty().trim()
+                    if (transcript.isNotEmpty() && activeConversationKey == owner) {
+                        if (draft == capturedDraft && selectionStart == capturedSelection.start && selectionEnd == capturedSelection.end) {
+                            insertDictation(transcript, capturedSelection)
+                        } else pendingTranscript = transcript
                     }
                 }
+                SpeechState.Transcribing -> cancelDictation()
+                else -> if (recordingStart?.isActive != true) recordingStart = workspaceScope.launch {
+                    if (speechState is SpeechState.Preparing || speechState is SpeechState.Playing || speechState is SpeechState.Paused) {
+                        speechService.stopPlayback()
+                    }
+                    capturedDraft = draft
+                    capturedSelection = TextRange(selectionStart.coerceIn(0, draft.length), selectionEnd.coerceIn(0, draft.length))
+                    val granted = requestMicrophonePermission() && speechService.ensureRecordingPermission()
+                    ensureActive()
+                    microphonePermissionDenied = !granted
+                    if (granted && activeConversationKey == conversationKey) speechService.startRecording()
+                }
             }
+            Unit
         }
     } else null
     val dictationLabel = when (speechState) {
@@ -376,7 +387,7 @@ fun ChatScreenContent(
     }
     val speakReply: ((String, String) -> Unit)? = if (readAloudReady && speechService?.isAvailable == true) ({ id, text ->
         workspaceScope.launch {
-            if (speechState == SpeechState.Recording || speechState == SpeechState.Transcribing) speechService.cancelRecording()
+            if (recordingStart?.isActive == true || speechState == SpeechState.Recording || speechState == SpeechState.Transcribing) cancelDictation()
             speechService.speak(id, text)
         }
         Unit
@@ -384,26 +395,17 @@ fun ChatScreenContent(
     if (speechService != null) {
         DisposableEffect(speechService, conversationKey) {
             onDispose {
-                speechService.cancelRecording()
+                cancelDictation()
                 speechService.stopPlayback()
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-            speechService.cancelRecording()
+            cancelDictation()
             speechService.stopPlayback()
         }
     }
     val insertPendingTranscript: () -> Unit = {
-        val transcript = pendingTranscript
-        if (transcript != null) {
-            val start = selectionStart.coerceIn(0, draft.length)
-            val end = selectionEnd.coerceIn(start, draft.length)
-            starterDraft = null
-            draft = draft.replaceRange(start, end, transcript)
-            selectionStart = start + transcript.length
-            selectionEnd = selectionStart
-            pendingTranscript = null
-        }
+        pendingTranscript?.let { insertDictation(it, TextRange(selectionStart, selectionEnd)) }
     }
     val inputFocusRequester = remember { FocusRequester() }
     var inputAttached by remember { mutableStateOf(false) }
@@ -502,7 +504,7 @@ fun ChatScreenContent(
                     }
                 },
                 onDictate = dictateAction.takeUnless { historyBusy },
-                onCancelDictation = { speechService?.cancelRecording() },
+                onCancelDictation = ::cancelDictation,
                 dictationLabel = dictationLabel,
                 dictationStatus = dictationStatus,
                 pendingTranscript = pendingTranscript,
@@ -519,24 +521,25 @@ fun ChatScreenContent(
     val historyEnabled = !historyBusy && ready?.isGenerating != true &&
         speechState != SpeechState.Recording && speechState != SpeechState.Transcribing
     var showDraftNotice by remember(conversationKey) { mutableStateOf(false) }
-    val openSource: ((String) -> Unit)? = if (isText && activeConversation?.temporary != true && onOpenSource != null) {
+    fun guardDraft(action: ((String) -> Unit)?): ((String) -> Unit)? = action?.let { navigate ->
         { id ->
             // Opening another chat in the same mode replaces its editor, including pending dictation.
             if (draft.isNotEmpty() || pendingTranscript != null) {
                 showDraftNotice = true
             } else {
                 focusManager.clearFocus()
-                onOpenSource(id)
+                navigate(id)
             }
         }
-    } else null
+    }
+    val openSource = guardDraft(onOpenSource.takeIf { isText && activeConversation?.temporary != true })
     if (showDraftNotice) {
         AlertDialog(
             onDismissRequest = { showDraftNotice = false },
             title = { Text("Finish your draft first") },
             text = {
-                Text(if (pendingTranscript != null) "Insert your dictation and finish your draft before opening the source chat."
-                    else "Send or clear your draft before opening the source chat.")
+                Text(if (pendingTranscript != null) "Insert your dictation and finish your draft before switching chats."
+                    else "Send or clear your draft before switching chats.")
             },
             confirmButton = { TextButton(onClick = { showDraftNotice = false }) { Text("Back to chat") } },
         )
@@ -574,12 +577,13 @@ fun ChatScreenContent(
         contentHandlesIme = ready != null && !hasConversation,
         header = {
             val firstPrompt = if (messageCount > 2) messages.firstOrNull { it.role == MessageRole.User }?.text else null
-            val title = remember(firstPrompt, generationMode, hasConversation) {
-                firstPrompt?.take(96)?.lineSequence()?.firstOrNull(String::isNotBlank)
-                    ?: if (hasConversation && isText) "Conversation" else generationDestinationTitle(generationMode)
-            }
             val compact = LocalAppNavigationLayout.current == AppNavigationLayout.ModalSidebar
             val largeText = density.fontScale >= 1.5f
+            val compactTitle = compact && largeText && showPrivacySwitch
+            val title = remember(firstPrompt, generationMode, hasConversation, compactTitle) {
+                firstPrompt?.take(96)?.lineSequence()?.firstOrNull(String::isNotBlank)
+                    ?: if (hasConversation && isText && !compactTitle) "Conversation" else generationDestinationTitle(generationMode)
+            }
             val actions: @Composable RowScope.() -> Unit = {
                 if (!hasConversation && ready != null && !ready.isGenerating) {
                     if (starterDraft != null && starterDraft == draft && pendingTranscript == null &&
@@ -616,7 +620,7 @@ fun ChatScreenContent(
             }
             // Give the welcome actions their own line before they squeeze out the
             // destination. A live conversation keeps a single row for reading space.
-            val separateActions = compact && largeText && showPrivacySwitch && !hasConversation
+            val separateActions = compactTitle && !hasConversation
             BrandPageHeader(
                 title = title,
                 titleMaxLines = if (hasConversation) 1 else 2,
@@ -663,8 +667,10 @@ fun ChatScreenContent(
                     if (!followTurn) {
                         // Earlier Markdown rows can grow enough to push the latest reply
                         // out of composition. Keep its start visible until the reader scrolls.
+                        // An accessibility jump can start and finish between snapshots.
+                        val initialFirst = listState.firstVisibleItemIndex
                         snapshotFlow { if (listState.isScrollInProgress) null else listState.layoutInfo }
-                            .takeWhile { it != null }
+                            .takeWhile { it != null && listState.firstVisibleItemIndex >= initialFirst }
                             .collect {
                                 if (listState.canScrollForward && listState.firstVisibleItemIndex < anchor) {
                                     listState.requestScrollToItem(anchor)
@@ -690,7 +696,7 @@ fun ChatScreenContent(
                     messages = messages,
                     listState = listState,
                     anchorToEnd = followTurn,
-                    onBranch = onBranch.takeIf { ready != null },
+                    onBranch = guardDraft(onBranch.takeIf { ready != null }),
                     onOpenSource = openSource,
                     canSwitchChats = historyEnabled,
                     streamingState = streamingState,

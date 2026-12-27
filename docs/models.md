@@ -35,6 +35,8 @@ Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Wit
 
 ## Chat and speech controls
 
+Leaving the app cancels a pending microphone request or recording. Return to Chat and tap **Dictate** again to start. If you edit the draft during transcription, **Insert transcript** replaces your current selection.
+
 Model selection, speech and Send or Stop share a compact toolbar. A named icon represents the model when space is tight. The microphone starts dictation. Recording exposes Stop recording and Discard, while transcription offers Cancel. A speaker reads the reply, changing to Pause or Resume with a separate Stop playback action.
 
 See [both token indicators in the app tour](demo.md#understand-the-two-token-counts). Tap the token count during or after a reply to show the count and measured speed (`tok/s`) underneath. The count includes reasoning. During generation the ring beside Stop tracks context usage when a positive limit is available. Tap it to see used / total tokens. The ring fills at the limit. A missing speed or limit stays unavailable until the model reports it.
@@ -91,7 +93,7 @@ Hugging Face separates [model-card metadata from its prose](https://huggingface.
 
 ## Device guidance and privacy
 
-When the selected model needs safer settings, CaraML can try one alternative for that same installation. A brief **Optimized model settings for your device** notice confirms success. No other model is downloaded. A plan that still needs confirmation or a retry after a suspected crash waits for your choice. If memory is insufficient, free memory or choose a smaller model.
+When the selected model needs safer settings, CaraML can try one alternative for that same installation. A brief **Optimized model settings for your device** notice confirms success. No other model is downloaded. A lower resolution, fewer video frames, a risky load or a retry after a suspected crash requires your confirmation. If memory is insufficient, free memory or choose a smaller model.
 
 The Models suggestion compares language models in the loaded results. Choose **Quick replies**, **Balanced** or **More context** to change how assessed results rank while browsing. **Use saved** restores your profile. The choice leaves your safety margin and saved settings alone.
 
@@ -134,6 +136,8 @@ Image generation can take considerably longer and use more memory than a short c
 Downloads can remove selected partial or damaged installations even when payloads are missing or fail checksum validation. Shared files and other installed variants remain protected. File cleanup uses contained, non-symlink paths; it never recursively removes a repository root. If a legacy directory or damaged metadata cannot establish which bytes belong to the selected record, the catalog entry is removed with a cleanup warning and those bytes are retained.
 
 ## Download cancellation
+
+Once cancellation cleanup finishes, you can install the bundle again from Details.
 
 If a download fails on the details page, check the message before retrying.
 For a storage warning, compare the required and available space. If storage is

@@ -414,6 +414,7 @@ class ChatGenerationUiTest {
                                     ChatMessage("prompt", MessageRole.User, "What is dark matter?"),
                                     ChatMessage("answer", MessageRole.Assistant, ""),
                                 ), selectedModel = model, isGenerating = true),
+                                activeConversation = ActiveConversation("dark-matter"), onNewChat = {}, onBranch = {},
                                 streamingState = { StreamingState(streamingMessageId = "answer",
                                     streamingText = "We can see its pull on stars.", liveStats = stats) },
                                 onSelectModel = {}, onSendMessage = {}, onCancelGeneration = { stopped = true },
@@ -682,6 +683,7 @@ class ChatGenerationUiTest {
                     Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) {
                         ChatScreenContent(
                             uiState = ChatUiState.Ready(messages = messages, selectedModel = model),
+                            activeConversation = ActiveConversation("sunrise"), onNewChat = {}, onBranch = {},
                             onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {},
                             onNavigateToSearch = {}, modifier = Modifier.fillMaxSize(),
                         )
@@ -693,6 +695,8 @@ class ChatGenerationUiTest {
             onAllNodesWithTag("chat-code-text").fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithText("A gentler sunrise").assertIsDisplayed()
+        onNodeWithText("Incognito").assertIsDisplayed()
+        onNodeWithContentDescription("Edit in a new chat").assertIsDisplayed()
         onNodeWithContentDescription("Copy code").assertIsDisplayed()
         onNodeWithContentDescription("Copy reply").assertIsDisplayed()
         onNodeWithText("87 tokens").assertIsDisplayed()
@@ -972,6 +976,7 @@ class ChatGenerationUiTest {
                                 )),
                                 selectedModel = model, isGenerating = started && !complete,
                             ),
+                            activeConversation = ActiveConversation("gardener"), onNewChat = {}, onBranch = {},
                             streamingState = {
                                 if (!started || complete) StreamingState() else StreamingState(
                                     streamingMessageId = "a", streamingText = text, streamingThinkingText = thoughts,

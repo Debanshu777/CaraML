@@ -39,21 +39,101 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
+import com.debanshu777.caraml.core.speech.SpeechService
 import com.debanshu777.caraml.core.speech.SpeechState
+import com.debanshu777.caraml.core.speech.UnavailableSpeechService
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ConversationScreenUiTest {
     private val prompt = ChatMessage("prompt", MessageRole.User, "A moonlit lake")
+
+    @Test
+    fun backgroundingWhilePermissionIsPendingPreventsALateRecording() = runComposeUiTest {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        val permission = CompletableDeferred<Boolean>()
+        var requests = 0
+        var captures = 0
+        val service = object : SpeechService by UnavailableSpeechService() {
+            override val isAvailable = true
+            override suspend fun ensureRecordingPermission() = true
+            override suspend fun startRecording() { captures++ }
+        }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                Screen {
+                    ChatScreenContent(
+                        uiState = ChatUiState.Ready(),
+                        speechService = service,
+                        requestMicrophonePermission = { requests++; permission.await() },
+                        onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                    )
+                }
+            }
+        }
+        onNodeWithTag("chat-dictate").performClick().performClick()
+        runOnIdle {
+            assertEquals(1, requests)
+            owner.lifecycle.currentState = Lifecycle.State.CREATED
+            permission.complete(true)
+        }
+        runOnIdle {
+            assertEquals(0, captures)
+            owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        }
+        onNodeWithTag("chat-dictate").performClick()
+        runOnIdle { assertEquals(1, captures) }
+    }
+
+    @Test
+    fun pendingDictationUsesBothEndsOfABackwardsSelection() = runComposeUiTest {
+        var speech by mutableStateOf<SpeechState>(SpeechState.Idle)
+        val service = object : SpeechService by UnavailableSpeechService() {
+            override val isAvailable = true
+            override suspend fun ensureRecordingPermission() = true
+            override suspend fun startRecording() { speech = SpeechState.Recording }
+            override suspend fun stopRecording(): String {
+                speech = SpeechState.Idle
+                return "sunlit"
+            }
+        }
+        setContent {
+            Screen {
+                ChatScreenContent(
+                    uiState = ChatUiState.Ready(),
+                    speechService = service, speechState = speech, requestMicrophonePermission = { true },
+                    onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                )
+            }
+        }
+        val editor = onNode(hasSetTextAction())
+        editor.performTextInput("A moonlit lake")
+        onNodeWithTag("chat-dictate").performClick()
+        editor.performClick().performSemanticsAction(SemanticsActions.SetSelection) { it(9, 2, false) }
+        editor.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(9, 2)))
+        onNodeWithTag("chat-dictation-stop").performClick()
+        editor.assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(9, 2)))
+        onNodeWithTag("chat-insert-transcript").performClick()
+        editor.assertTextContains("A sunlit lake")
+    }
 
     @Test
     fun sourceChatOpensOnlyTheCitedReplyAndProtectsTheDraft() = runComposeUiTest {
@@ -398,6 +478,12 @@ class ConversationScreenUiTest {
         onNodeWithContentDescription("Edit in a new chat").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, prompt.text))
         runOnIdle { generating = false }
+        onNode(hasSetTextAction()).performTextInput("My private draft")
+        onNodeWithContentDescription("Edit in a new chat").performClick()
+        onNodeWithText("Finish your draft first").assertIsDisplayed()
+        onNodeWithText("Back to chat").performClick()
+        runOnIdle { assertEquals(null, branchId) }
+        onNode(hasSetTextAction()).assertTextContains("My private draft").performTextReplacement("")
         onNodeWithContentDescription("Edit in a new chat").performClick()
         runOnIdle { assertEquals(prompt.id, branchId) }
         onNodeWithText("Incognito").assertIsDisplayed()

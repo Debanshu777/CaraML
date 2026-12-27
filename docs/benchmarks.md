@@ -753,6 +753,8 @@ The [nine-file comparison](#small-chat-models-on-pixel-9) uses smaller 4-bit fil
 
 ## Android onboarding setup and offline journey
 
+The upgrade test opens **Settings → Voice & dictation → Manage** when Chat hides its setup shortcut. At handoff and offline startup, `optimizationNoticeVisible` records whether accessibility observed the brief load notice. It replaces `usedSaferPlan`. A missed notice leaves the actual plan unknown.
+
 The speech fixture initializes the text ONNX Runtime before running Whisper and Kitten on verified files. The packaging check expects one shared runtime and one sherpa-onnx JNI library in each ABI. [Verification procedure](development.md#offline-speech-verification)
 
 Run `python3 benchmarks/run.py android onboarding --serial SERIAL --trials 3 --reference "Give one short fact about the Moon"` with an unlocked USB device. Speak the reference when the runner reports that recording has started. On macOS, use `--fixture /path/to/utterance.wav` to play a local speech fixture through the host's speaker.

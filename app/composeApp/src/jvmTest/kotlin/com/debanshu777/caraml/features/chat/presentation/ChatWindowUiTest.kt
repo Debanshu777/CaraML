@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.FocusModeController
@@ -89,7 +91,7 @@ class ChatWindowUiTest {
                             streamingState = { if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState() },
                             onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                             activeConversation = ActiveConversation("window-$mode", mode = mode),
-                            onNewChat = {},
+                            onNewChat = {}, onBranch = {},
                             speechService = speech,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -115,6 +117,11 @@ class ChatWindowUiTest {
             assertFalse(title.overlaps(pal), "The empty-state illustration must not overlap the title")
             onNodeWithText("psst. tap me.").assertDoesNotExist()
         } else {
+            if (scale == 2f) {
+                val results = mutableListOf<TextLayoutResult>()
+                onNodeWithText("Chat").assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                assertFalse(results.single().isLineEllipsized(0), "Chat heading truncated at ${width}dp")
+            }
             onNodeWithTag("chat-send").assertIsDisplayed()
             val toolbar = onNodeWithTag("chat-composer-actions").fetchSemanticsNode().boundsInRoot
             assertTrue(toolbar.height <= 56f)

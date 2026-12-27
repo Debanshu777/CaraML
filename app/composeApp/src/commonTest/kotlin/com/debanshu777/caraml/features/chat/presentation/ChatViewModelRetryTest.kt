@@ -81,6 +81,34 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelRetryTest {
     @Test
+    fun stoppingARecalledAnswerKeepsTheSourceWhenReopened() = runTest {
+        val rows = RecordingHistory()
+        val history = object : ChatHistoryDao by rows {
+            override suspend fun recall(query: String, excludeId: String) =
+                ChatRecall("source", "Rover notes", "The rover project codename is Juniper.")
+        }
+        withRecallModel({ history }) { vm, inference ->
+            val id = vm.conversations.active.value.id
+            inference.response = flow {
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "Juniper"))
+                awaitCancellation()
+            }
+            vm.sendMessage("What is our rover called?")
+            vm.streamingState.first { it.streamingText == "Juniper" }
+            vm.cancelGeneration()
+            advanceUntilIdle()
+            assertEquals("source", rows.messages(id).last().sourceChatId)
+            vm.newConversation(false)
+            vm.openConversation(id)
+            advanceUntilIdle()
+            val reply = vm.transcript.value.last()
+            assertEquals(MessageDelivery.Stopped, reply.delivery)
+            assertEquals("Juniper", reply.text)
+            assertEquals("source", reply.sourceChatId)
+        }
+    }
+
+    @Test
     fun recalledFactsReachOnlyTheModelAndTheVisibleAnswerLinksToItsSource() = runTest {
         val rows = RecordingHistory()
         val question = "  What is the rover project codename?  "
@@ -444,13 +472,16 @@ class ChatViewModelRetryTest {
             val persistedInventory = CompletableDeferred<Unit>()
             val releaseFinished = CompletableDeferred<Unit>()
             val model = textModel()
-            val request = loadRequest(model, "unused", BackendKind.CPU)
+            val request = loadRequest(model, "first", BackendKind.CPU)
             val inference = RecordingInferenceRepository(request)
-            val resolver = RecordingResolver(ArrayDeque())
+            val resolver = RecordingResolver(ArrayDeque(listOf(InstalledModelLoadResolution.Ready(request))))
+            val installed = CompletableDeferred<Unit>()
             val dao = object : LocalModelDao by StaticLocalModelDao(model) {
                 override fun getAllDownloadedFiles(): Flow<List<LocalModelEntity>> = flow {
                     persistedInventory.await()
                     emit(emptyList())
+                    installed.await()
+                    emit(listOf(model))
                 }
             }
             val localModels = LocalModelRepository(dao)
@@ -479,8 +510,15 @@ class ChatViewModelRetryTest {
             advanceUntilIdle()
             assertIs<ChatUiState.NoModels>(viewModel.uiState.value)
             assertTrue(viewModel.inventoryInitialized.value, "A persisted empty inventory is a valid ready state")
+            viewModel.onAppBackgrounded()
+            advanceUntilIdle()
+            installed.complete(Unit)
+            advanceUntilIdle()
             assertEquals(0, resolver.calls)
             assertTrue(inference.loadedAssessmentKeys.isEmpty())
+            viewModel.onAppForegrounded()
+            advanceUntilIdle()
+            assertEquals(listOf("first"), inference.loadedAssessmentKeys)
         } finally {
             Dispatchers.resetMain()
         }

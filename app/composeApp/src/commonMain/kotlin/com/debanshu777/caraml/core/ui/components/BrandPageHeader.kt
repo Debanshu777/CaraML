@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,11 +37,12 @@ fun BrandPageHeader(
     navigationContentDescription: String = "Open navigation menu",
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val tight = titleMaxLines == 1 && LocalDensity.current.fontScale >= 1.5f
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
+        horizontalArrangement = Arrangement.spacedBy(if (tight) AppTheme.spacing.spacing4 else AppTheme.spacing.spacing12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (navigationAction != null) {

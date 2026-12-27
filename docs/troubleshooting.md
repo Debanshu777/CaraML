@@ -26,6 +26,8 @@ Install a current build and check that the merged `MainActivity` manifest retain
 
 ## Speech runtime preparation fails
 
+If `prepareOnnxIosSimulatorArm64` or `prepareOnnxIosArm64` reports a missing package, allow HTTPS access to `api.nuget.org` and run the task once without `--offline`. For a hash mismatch, remove only the affected `.nupkg` in `build/onnx-apple-runtime` and retry. Keep certificate and checksum verification enabled. Each target produces its own headers and runtime for the speech bridge.
+
 Speech native preparation is implemented as Gradle tasks and does not need Python. Android requires the configured NDK and CMake packages; iOS requires Xcode, CMake and Ninja. The tasks download only pinned archives, check SHA-256 before use, and can run offline after those archives and the Android ONNX Runtime AAR are cached. The separate plugin-onnx Apple runtime archive task still invokes its Python helper on iOS.
 
 For Android, install NDK 28.2.13676358 and CMake 3.31.1 in the selected SDK. Run `./gradlew :plugin-speech:prepareAndroidSherpa` online once to populate the native source and dependency caches.

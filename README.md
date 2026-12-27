@@ -38,7 +38,7 @@ These are the shared Compose screens with sample conversations. Select any image
 
 Expand **Recent chats** to resume a conversation in its original mode. Open **All chats** beside Settings to [search, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats) or [explore topics in the knowledge graph](docs/demo.md#knowledge-graph). When an answer draws on a saved conversation, **Source chat** opens the original. Chat text is stored locally as plain text by default. Turn on **Incognito** in the app bar for a temporary conversation.
 
-Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
+Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Leaving the app cancels microphone setup and recording. Browse Hugging Face while online, then use downloaded models without a connection.
 
 Tap a reply’s token count for speed, or the ring beside **Stop** for the current context usage. When a long answer fills the window, CaraML makes room and continues in the same message up to twice. [How continuation works](docs/models.md#chat-and-speech-controls) · [Pixel 9 results](docs/benchmarks.md#automatic-reply-continuation)
 
@@ -163,6 +163,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
 - The [dark-mode app tour](docs/demo.md) follows the current screens from setup to search, cross-chat recall and topic branches. Historical recordings have a [separate archive](docs/capture-archive.md).
 - When a reply fills the context, CaraML [continues in the same message](docs/demo.md#composer-and-reply-controls) automatically, up to twice. Stop stays available throughout. See the [Pixel measurements](docs/benchmarks.md#automatic-reply-continuation).
 - The [Mali GPU priority patch](libraries/patches/README.md#android-vulkan-queue-priority) now applies on Windows checkouts with CRLF line endings.

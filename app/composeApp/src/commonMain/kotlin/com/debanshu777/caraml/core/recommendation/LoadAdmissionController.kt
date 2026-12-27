@@ -187,7 +187,8 @@ class LoadAdmissionController(
             } ?: LoadAdmission.Blocked(request, LoadAdmissionReason.NO_SAFE_CONFIGURATION)
         }
 
-        if (recommendation.category == RecommendationCategory.RISKY &&
+        val requiresAcceptance = (request.plan as? DiffusionRunPlan)?.requiresUserAcceptance == true
+        if ((recommendation.category == RecommendationCategory.RISKY || requiresAcceptance) &&
             !acknowledgement.isValidFor(request, recommendation.assessmentKey, clock())
         ) {
             return LoadAdmission.ConfirmationRequired(request)

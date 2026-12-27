@@ -227,7 +227,10 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
-- The [app tour](../../docs/demo.md) uses dark-mode captures, including a mixed-media **All chats** example. The privacy instructions match its delete action.
+- Chat tracks pending microphone requests and draft ownership across conversation changes. A stopped reply saves its source only if it has visible text. Restoring context checks for room before accepting a nonempty exchange.
+- Media plans that reduce output size require confirmation. Browse priority changes tolerate a failed device refresh, and bundle controls follow the durable cleanup flag.
+- On iOS, speech requests microphone access through `AVAudioApplication` and releases the audio session after use. Each target consumes the matching runtime and headers from `:plugin-onnx`. See [build recovery](../../docs/troubleshooting.md#speech-runtime-preparation-fails).
+- The [app tour](../../docs/demo.md) shows the Incognito switch and prompt edit controls in dark mode. A shorter heading leaves room for the switch at 200% text size on compact screens.
 - Restored transcripts keep the latest reply visible while earlier Markdown rows grow. The 200% text regression checks the initial layout and a four-line draft. The low-memory test waits for the cancelled worker to release its model.
 - One generation job owns context recovery, retains the reply ID and saves one answer across up to two automatic restarts. Between turns, the model can summarize the context.
 - The [graph](../../docs/demo.md#knowledge-graph) groups saved conversations by topic. Selecting a branch shows full titles and links to follow-ups. Incognito stays outside the saved library.

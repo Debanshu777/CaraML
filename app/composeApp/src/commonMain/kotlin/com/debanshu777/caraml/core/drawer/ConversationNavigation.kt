@@ -35,8 +35,9 @@ internal class ConversationNavigation(
     private val drafts = mutableMapOf<GenerationMode, String>()
 
     fun noteDraft(mode: GenerationMode, id: String?, present: Boolean) {
-        if (id == null) return
-        if (present) drafts[mode] = id else if (drafts[mode] == id) drafts.remove(mode)
+        val active = history.active.value
+        if (id != active.id || mode != active.mode) return
+        if (present) drafts[mode] = active.id else drafts.remove(mode)
     }
 
     private data class Destination(

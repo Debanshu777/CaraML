@@ -115,6 +115,7 @@ class RunPlanOptimizerTest {
         assertEquals(selectedPlan.plan.stableKey, selected.plan?.stableKey)
         assertEquals(RecommendationCategory.RECOMMENDED, selected.category)
         assertEquals(Confidence.HIGH, selected.safetyConfidence)
+        assertEquals(null, selected.fallbackPlanAssessment, "A risky runner-up cannot borrow the winner's rating")
     }
 
     @Test
@@ -129,6 +130,7 @@ class RunPlanOptimizerTest {
         )
 
         assertEquals(first.plan.stableKey, selected.plan?.stableKey)
+        assertEquals(second.plan.stableKey, selected.fallbackPlanAssessment?.plan?.stableKey)
         assertEquals(0, selected.candidateIndex)
     }
 

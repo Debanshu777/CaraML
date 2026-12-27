@@ -18,9 +18,11 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+The JVM, desktop packaging and native preflight jobs allow 75 minutes for cold native builds. CI sets `CMAKE_BUILD_PARALLEL_LEVEL` to three for JVM and Linux parity and two for the desktop matrix and Apple preflight. All existing target, fixture and packaging checks still run. A cancelled job can mean the runner never started or that it exceeded the time limit. Check its annotations before retrying.
+
 When editing files in `libraries/patches/llama.cpp`, preserve the leading space on empty context lines. Git can tolerate a missing marker in an LF checkout and reject the same patch as corrupt with CRLF. Run `./gradlew :nativeEngine:preparePatchedLlamaSource` to apply the series to a fresh copy when a patch changes. For patch 0016 we checked forward and reverse application on LF and CRLF copies of the pinned Vulkan source and compared the results ignoring line endings.
 
-The CPU repack check runs as a standalone CTest project in `nativeEngine/build/cpu-repack`. Use `python3 nativeEngine/src/nativeTest/scripts/cpu_repack_equivalence_test.py --sanitize` for the optional ASan and UBSan build. It retains the generated source and binary in the separate `sanitize` build directory.
+The CPU repack check runs as a standalone CTest project in `nativeEngine/build/cpu-repack`. Assertions must be enabled, all 6,532 comparisons must run and the executable must exit successfully. Use `python3 nativeEngine/src/nativeTest/scripts/cpu_repack_equivalence_test.py --sanitize` for the optional ASan and UBSan build. Undefined behavior stops the test. Generated files stay in the separate `sanitize` directory.
 
 For the stacked chat and device changes, run `./gradlew verifyProject :app:androidApp:assembleDebug :app:composeApp:compileKotlinIosSimulatorArm64`. Build the isolated R8 app and navigation test controller with `./gradlew :app:androidApp:assembleBenchmark :benchmarks:android:assembleBenchmark -PbenchmarkR8=true`. Use the [Pixel interaction checks](benchmarks.md#chat-library-and-device-guidance) separately from the host-side suite.
 
@@ -34,7 +36,9 @@ The shared `FrostedPageScaffold` draws the app bar over scrollable content. Keep
 
 `ChatViewModelQuarantineRetryTest`, `ChatViewModelRetryTest` and `CreateWorkbenchUiTest` exercise the single automatic fallback, explicit retries and the success notice. A second alternative must stop the load instead of starting a retry loop.
 
-The chat lifecycle tests cover a short background visit, release after the grace period, pressure during generation, pending admission, and switching between creation modes. Verify that returning to Chat restores the previous text exchange without inserting a media prompt.
+The chat lifecycle tests cover a short background visit, release after the grace period, an install that finishes while parked, pressure during generation, pending admission and switching between creation modes. Verify that returning to Chat restores the previous text exchange without inserting a media prompt.
+
+`RecordingStartTest` and `ConversationScreenUiTest` exercise duplicate taps, backgrounding during permission checks, reversed text selections and editing a prompt with a draft. Check real capture and playback separately on mobile. `ChatWindowUiTest` checks the first exchange’s heading at 200% text size on 320 and 376 dp screens. `AdaptiveNavigationUiTest` changes the window width while the compact drawer closes. `ChatViewModelRetryTest` stops and reopens a recalled answer. The ONNX fixture suites verify that only a full prompt triggers the context recovery path.
 
 After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.
 

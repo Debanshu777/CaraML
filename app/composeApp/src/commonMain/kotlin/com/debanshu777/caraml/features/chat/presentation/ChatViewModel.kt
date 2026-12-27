@@ -311,10 +311,17 @@ class ChatViewModel(
             if (!underPressure) delay(60_000L)
             modelLoadJob?.join()
             generationJob?.join()
-            val ready = _internal.value as? InternalChatState.ReadyCore ?: return@launch
-            if (ready.isGenerating || generationJob?.isActive == true || modelLoadJob?.isActive == true) return@launch
-            _internal.value = InternalChatState.Parked
-            startRunnerTeardown(RunnerTeardownKey.BackgroundIdle)
+            if (generationJob?.isActive == true || modelLoadJob?.isActive == true) return@launch
+            when (val state = _internal.value) {
+                // A download can finish long after the app went into the background.
+                InternalChatState.NoModels, is InternalChatState.NoModelsForMode ->
+                    _internal.value = InternalChatState.Parked
+                is InternalChatState.ReadyCore -> if (!state.isGenerating) {
+                    _internal.value = InternalChatState.Parked
+                    startRunnerTeardown(RunnerTeardownKey.BackgroundIdle)
+                }
+                else -> Unit // Preserve pending load decisions and errors.
+            }
         }
     }
 
@@ -985,7 +992,7 @@ class ChatViewModel(
                 }
                 suspend fun generate(prompt: String) = generateResponse(prompt, ::compact) { thinking, output, stats ->
                     if (numbers == null) {
-                        updateStreamingState(assistantMessage.id, thinking, output, stats)
+                        updateStreamingState(assistantMessage.id, thinking, output, stats, source?.id)
                     } else {
                         // Never flash an unchecked number or expose it to read-aloud during decoding.
                         pendingAnswer = output
@@ -1097,11 +1104,13 @@ class ChatViewModel(
         thinkingText: String,
         outputText: String,
         liveStats: LiveGenerationStats,
+        sourceChatId: String? = null,
     ) {
         _streamingState.update { current ->
             if (current.streamingMessageId != assistantMessageId) current else current.copy(
                 streamingText = outputText,
                 streamingThinkingText = thinkingText,
+                sourceChatId = sourceChatId,
                 liveStats = liveStats,
             )
         }
@@ -1183,6 +1192,7 @@ class ChatViewModel(
                 text = stream.streamingText,
                 thinking = stream.streamingThinkingText.takeIf(String::isNotBlank),
                 delivery = MessageDelivery.Stopped,
+                sourceChatId = stream.sourceChatId.takeIf { stream.streamingText.isNotBlank() },
             )
         }
         _streamingState.compareAndSet(stream, StreamingState())

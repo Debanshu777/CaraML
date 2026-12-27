@@ -166,7 +166,7 @@ ChatViewModel
             → stable-diffusion.cpp (C++)
 ```
 
-A model load can try one alternative proposed by the admission checks for the same installation. The alternate request passes through admission again without inherited risk approval or another backend alternative. Both loads share a cancellation boundary. Only the winning attempt can publish a success notice, and dismissal is scoped to its generation.
+A model load can try one alternative proposed by the admission checks for the same installation. The optimizer excludes risky runners-up because only the winning plan carries a risk rating. The alternate request passes through admission again without inherited approval or another backend alternative. A reduction in resolution or frame count requires acknowledgement of that exact plan. Both loads share a cancellation boundary. Only the winning attempt can publish a success notice, and dismissal is scoped to its generation.
 
 Settings shows **Voice & dictation** when the host provides the setup action. It does not observe download progress or depend on a particular starter chat model.
 
@@ -184,7 +184,7 @@ Only the reserved assistant row observes the current turn’s text. Text prefill
 
 `ManageContextUseCase` marks a reset pending before switching to `Dispatchers.IO`. Transcript construction, summary collection and restoring the native context run together there. The caller clears the flag only on success. A cancelled or failed reset still requires a retry before sending.
 
-Before a turn, the runner checks its 85% threshold. The latest exchange keeps up to 768 characters of the request and the last 1,280 of the answer. If either is clipped, the between-turn summary includes the latest exchange too. Empty or failed summaries fall back to bounded visible text. A rejected or still crowded reset retries with shorter excerpts. A follow-up rejected during prefill can compact the existing transcript and retry once if no preparation already ran. Recall keeps its separate plain-prompt fallback.
+Before a turn, the runner checks its 85% threshold. The latest exchange keeps up to 768 characters of the request and the last 1,280 of the answer. If either is clipped, the between-turn summary includes the latest exchange too. Empty or failed summaries fall back to bounded visible text. A rejected or still crowded reset or nonempty restore retries with a shorter excerpt when available. Both GGUF and ONNX can signal that a follow-up exceeded the window before decoding. If no preparation already ran, Chat can compact the existing transcript and retry once. Recall keeps its separate plain-prompt fallback.
 
 During a reply, `GenerateResponseUseCase` handles a context stop with visible text. The view model supplies the current request and partial answer to `ManageContextUseCase`. It uses excerpts of up to four older messages and the latest exchange, avoiding a separate summary decode. An internal continuation instruction reaches the runner only. The same job, row and Stop action cover up to two restarts. Each segment has a fresh parser and timing sample. A parser resync replaces only that segment. Live speed reflects the current segment, while final speed uses the sum of decode intervals and excludes compaction. History receives one terminal reply. A failed reset, a rejected request or a continuation with no new text leaves manual recovery available. The model may still repeat individual phrases. Unverified numeric lookups do not feed the next window.
 

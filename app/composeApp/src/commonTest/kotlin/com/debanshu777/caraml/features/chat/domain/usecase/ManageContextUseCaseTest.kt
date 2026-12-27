@@ -140,6 +140,27 @@ class ManageContextUseCaseTest {
     }
 
     @Test
+    fun acceptedRestoreStillNeedsSpaceForTheNextTurn() = runTest {
+        val messages = listOf(
+            ChatMessage(role = MessageRole.User, text = "question"),
+            ChatMessage(role = MessageRole.Assistant, text = "answer"),
+        )
+        val config = ChatConfig(fallbackSummaryCharLimit = 3)
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, true)), fullResets = 1)
+        val useCase = ManageContextUseCase(repository, config)
+        assertEquals(ContextResetResult.Success, useCase.restore(messages))
+        assertEquals(2, repository.resetCalls)
+        assertEquals("User: que\nAssistant: ans", repository.exchange)
+        assertFalse(useCase.needsReset())
+
+        val full = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, true)), fullResets = 2)
+        val blocked = ManageContextUseCase(full, config)
+        assertEquals(ContextResetResult.Failure, blocked.restore(messages))
+        assertEquals(2, full.resetCalls)
+        assertTrue(blocked.needsReset())
+    }
+
+    @Test
     fun rejectedRestoreStaysPendingAndNeverRetriesWithAnEmptyConversation() = runTest {
         val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(false, false, true)))
         val useCase = ManageContextUseCase(repository, ChatConfig(fallbackSummaryCharLimit = 3))

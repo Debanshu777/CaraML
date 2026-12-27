@@ -28,6 +28,7 @@ The setup column combines one chat download with 134.6 MiB of speech files. Matc
 
 ## Recent Changes
 
+- The [Android onboarding journey](android/README.md#onboarding-model-journey) can reopen setup through Settings after both speech models are ready. It records whether the optimization notice was visible at handoff.
 - The [automatic continuation study](../docs/benchmarks.md#automatic-reply-continuation) separates context reset time, the pause to the next token and missed frame deadlines. It includes the model, prompts, repeat behavior and trace limitations.
 
 - The Android controller measures two Models and Downloads round trips through the live UI. See the [Android benchmark guide](android/README.md).

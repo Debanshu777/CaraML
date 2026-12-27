@@ -63,6 +63,7 @@ class IosOfflineSpeechService(
     private val mutableState = MutableStateFlow<SpeechState>(SpeechState.Idle)
     override val state: StateFlow<SpeechState> = mutableState.asStateFlow()
     private val capture: COpaquePointer? = caraml_audio_capture_create()
+    private val recordingStart = RecordingStart()
     override val isAvailable: Boolean get() = capture != null
     private val operationMutex = Mutex()
     private var player: COpaquePointer? = null
@@ -84,17 +85,22 @@ class IosOfflineSpeechService(
     }
 
     override suspend fun startRecording() {
+        if (mutableState.value == SpeechState.Recording || mutableState.value == SpeechState.Transcribing) return
         try {
-            check(isAvailable) { "Offline speech is unavailable" }
-            ensureDictationAvailable()
-            check(ensureRecordingPermission()) { "Microphone permission is required" }
-            stopPlayback()
-            check(capture != null && caraml_audio_capture_start(capture) == 1) {
-                "Microphone capture could not be started"
+            recordingStart.run(prepare = {
+                check(isAvailable) { "Offline speech is unavailable" }
+                ensureDictationAvailable()
+                check(ensureRecordingPermission()) { "Microphone permission is required" }
+            }) {
+                stopPlayback()
+                check(capture != null && caraml_audio_capture_start(capture) == 1) {
+                    "Microphone capture could not be started"
+                }
+                cancelled = false
+                mutableState.value = SpeechState.Recording
             }
-            cancelled = false
-            mutableState.value = SpeechState.Recording
         } catch (cancelled: CancellationException) {
+            if (mutableState.value == SpeechState.Recording) cancelRecording()
             throw cancelled
         } catch (error: Exception) {
             mutableState.value = SpeechState.Error(error.message ?: "Dictation is unavailable")
@@ -132,6 +138,7 @@ class IosOfflineSpeechService(
     }
 
     override fun cancelRecording() {
+        recordingStart.cancel()
         cancelled = true
         if (mutableState.value == SpeechState.Recording) {
             memScoped {
@@ -146,14 +153,15 @@ class IosOfflineSpeechService(
     }
 
     override suspend fun speak(messageId: String, text: String) {
+        cancelRecording()
         stopPlayback()
         val generation = playbackGeneration
         operationMutex.withLock {
             if (generation != playbackGeneration) return
-            val cleanText = normalizeForSpeech(text).take(MAX_SYNTHESIS_CHARACTERS)
-            require(cleanText.isNotBlank()) { "There is no text to read aloud" }
             mutableState.value = SpeechState.Preparing(messageId)
             try {
+                val cleanText = normalizeForSpeech(text).take(MAX_SYNTHESIS_CHARACTERS)
+                require(cleanText.isNotBlank()) { "There is no text to read aloud" }
                 val root = requireNotNull(readAloudRoot()) { "Install the local read-aloud voice first" }
                 if (generation != playbackGeneration) return
                 val pcm = withContext(Dispatchers.Default) { synthesize(root, cleanText) }

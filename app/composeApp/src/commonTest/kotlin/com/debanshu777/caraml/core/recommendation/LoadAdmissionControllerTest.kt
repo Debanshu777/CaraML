@@ -18,6 +18,24 @@ import kotlin.test.assertTrue
 
 class LoadAdmissionControllerTest {
     @Test
+    fun reducedMediaRequiresAcceptanceEvenWhenTheWinningPlanIsUsable() = runTest {
+        for (mode in listOf(DiffusionMode.IMAGE, DiffusionMode.VIDEO)) {
+            val original = task6DiffusionPlan(mode)
+            val reduced = task6DiffusionPlan(
+                mode, width = 256, height = 256,
+                frames = if (mode == DiffusionMode.VIDEO) 4 else 1,
+                requiresUserAcceptance = true,
+            )
+            val controller = controller { _, _ -> recommendation(RecommendationCategory.USABLE, original, reduced) }
+            val offered = request().copy(plan = reduced)
+            assertIs<LoadAdmission.ConfirmationRequired>(controller.evaluate(offered, null))
+            val consent = RiskAcknowledgement(ASSESSMENT_KEY, reduced.stableKey, 10_000L)
+            assertIs<LoadAdmission.Ready>(controller.evaluate(offered, consent))
+            assertIs<LoadAdmission.Ready>(controller.evaluate(request().copy(plan = original), null))
+        }
+    }
+
+    @Test
     fun assistantModelCannotBeAdmittedWithoutItsTargetContext() = runTest {
         val controller = controller(preflight = { NativeLoadPreflight.RequiresTargetModel }) { _, _ ->
             recommendation(RecommendationCategory.RECOMMENDED, requestedPlan)

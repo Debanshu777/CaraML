@@ -45,7 +45,9 @@ class ManageContextUseCase(
         val recent = exchanges.joinToString("\n") { (answer, question) ->
             "User: ${question.text.excerpt(REQUEST_CHARS)}\nAssistant: ${answer.text.excerpt(ANSWER_CHARS)}"
         }
-        var restored = inferenceRepository.resetContextWithSummary("", recent)
+        // A runner can accept the transcript while leaving too little space for the next turn.
+        var restored = if (exchanges.isEmpty()) inferenceRepository.resetContextWithSummary("", "")
+            else install("", recent)
         // A smaller model may reject the previous model's context. Keep both sides of the
         // latest exchange and never silently replace a nonempty conversation with a blank one.
         if (!restored && exchanges.isNotEmpty() && config.fallbackSummaryCharLimit > 0) {
@@ -55,7 +57,7 @@ class ManageContextUseCase(
             val reply = answer.text.excerpt(limit)
             val shorter = "User: $prompt\nAssistant: $reply"
             if (prompt.isNotBlank() && reply.isNotBlank() && shorter.length < recent.length) {
-                restored = inferenceRepository.resetContextWithSummary("", shorter)
+                restored = install("", shorter)
             }
         }
         resetPending = !restored

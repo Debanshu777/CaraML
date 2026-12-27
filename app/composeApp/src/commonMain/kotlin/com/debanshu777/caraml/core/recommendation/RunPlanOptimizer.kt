@@ -112,16 +112,16 @@ class RunPlanOptimizer(
             listOf(AssessmentReason.MEMORY_BOUNDS_UNKNOWN),
         )
         val fallback = ordered.drop(1).firstOrNull {
-            it.planAssessment != null && it.category in runnableCategories
+            // The recommendation carries only the winner's risk category.
+            it.planAssessment != null && it.category in automaticFallbackCategories
         }?.planAssessment
         return selected.withFallback(fallback)
     }
 
     private companion object {
-        val runnableCategories = setOf(
+        val automaticFallbackCategories = setOf(
             RecommendationCategory.RECOMMENDED,
             RecommendationCategory.USABLE,
-            RecommendationCategory.RISKY,
         )
         val selectedPlanComparator =
             compareBy<SelectedPlan> { RecommendationPolicyV1.categoryRank.getValue(it.category) }

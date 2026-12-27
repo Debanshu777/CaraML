@@ -67,7 +67,7 @@ The [app tour](demo.md), [home page](index.md) and repository README share the s
   --tests '*ChatGenerationUiTest'
 ```
 
-Open the PNGs in `build/app-tour/` and check labels, bottom controls and the selected topic before copying them. The chat window tests also cover light mode and large text. Use the dark, 100% examples for the public tour. Keep real conversations and personal device information out of the gallery.
+Open the PNGs in `build/app-tour/` and check labels, bottom controls and the selected topic before copying them. Check that chat fixtures supply an active conversation, the Incognito switch and the pencil beside a prompt, including during generation when these controls are disabled. The chat window tests also cover light mode and large text. Use the dark, 100% examples for the public tour. Keep real conversations and personal device information out of the gallery.
 
 | Test output, without the `.png` extension | Published filename, without the `.png` extension |
 | --- | --- |

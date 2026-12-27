@@ -258,6 +258,11 @@ fun ChatInputBar(
                             top = if (inline) 4.dp else 12.dp, bottom = if (inline) 4.dp else 12.dp)
                         .then(inputFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                         .onFocusChanged {
+                            // BasicTextField collapses its selection on blur. Keep the last
+                            // edited range when focus moves to a dictation control.
+                            if (isFocused && !it.isFocused && onDictate != null && draftSelection?.collapsed == false) {
+                                onDraftSelectionChange?.invoke(draftSelection)
+                            }
                             isFocused = it.isFocused
                             currentOnInputFocusChanged(it.isFocused)
                         }

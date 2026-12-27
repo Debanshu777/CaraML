@@ -10,6 +10,12 @@ class OnnxRuntimeTest {
     private fun fixture() = File(checkNotNull(javaClass.getResource("/tiny-onnx/model.onnx")).toURI())
     private fun prompt(text: String) = listOf(OnnxChatMessage("user", text))
 
+    @Test fun emptyPromptIsNotAContextOverflow() {
+        val empty = assertFailsWith<IllegalArgumentException> { onnxGenerationLimit(0, 512, 1) }
+        assertFalse(empty is OnnxPromptContextFullException)
+        assertFailsWith<OnnxPromptContextFullException> { onnxGenerationLimit(513, 512, 1) }
+    }
+
     @Test fun emptyLogitsAreRejectedAndTheRuntimeCanReload() = runBlocking {
         val engine = createOnnxTextRuntime()
         try {
@@ -36,7 +42,9 @@ class OnnxRuntimeTest {
             engine.generate(prompt("`"), 100).onEach { engine.cancel() }.toList()
             assertEquals(OnnxStopReason.CANCELLED, engine.stopReason)
             assertEquals("a", engine.generate(prompt("`"), 1).toList().single().text)
-            assertFailsWith<IllegalArgumentException> { engine.generate(prompt("a".repeat(512)), 1).toList() }
+            assertFailsWith<OnnxPromptContextFullException> { engine.generate(prompt("a".repeat(512)), 1).toList() }
+            assertEquals("a", engine.generate(prompt("x".repeat(510) + "`"), 2).toList().single().text)
+            assertEquals(OnnxStopReason.CONTEXT_LIMIT, engine.stopReason)
             engine.unload()
             assertEquals(0, engine.contextLimit)
             assertEquals(0, engine.contextUsed)
