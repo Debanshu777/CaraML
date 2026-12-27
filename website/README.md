@@ -40,4 +40,4 @@ Open [the assembled site](http://127.0.0.1:8765/CaraML/). The tests start their 
 
 ## Recent Changes
 
-The product page now builds with Next.js and GSAP. The model catalog, phone tour, comparison, example graph, privacy switch and download calculator have browser checks in the Pages pipeline. The native app build is unchanged.
+The product page now builds with Next.js and GSAP. The Pages tests measure the phone’s progress between the rendered frames, check its arrival and reverse the scroll after a resize. They also cover the model catalog, comparison, example graph, privacy switch and download calculator.

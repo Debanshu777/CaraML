@@ -166,7 +166,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- The standalone [Next.js website](website/README.md) uses GSAP for its phone tour and model browser. GitHub Pages builds and tests it alongside the [searchable guides](docs/docs.md).
+- The standalone [Next.js website](website/README.md) uses GSAP for its phone tour and model browser. The Pages workflow checks the phone’s motion and the [searchable guides](docs/docs.md) in Chromium and WebKit before publishing.
 - Download tests now wait for the client to record partial transfers before the test server continues.
 - The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.

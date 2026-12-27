@@ -26,8 +26,32 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
   await page.goto("./");
   await expect(page.locator("html")).toHaveClass(/kinetic/);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "0");
-  await page.evaluate(() => scrollTo({ top: 340, behavior: "instant" }));
-  await expect.poll(() => page.locator(".flight").evaluate(el => el.getBoundingClientRect().x)).toBeLessThan(740);
+  // Let WebKit finish its initial navigation and the phone's CSS entrance
+  // before measuring the two frames. Their positions depend on the viewport.
+  const flight = page.locator(".flight");
+  await flight.evaluate(async el => {
+    await document.fonts.ready;
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+  });
+  const halfway = await page.locator("#features").evaluate(el =>
+    (el.getBoundingClientRect().top + scrollY - document.querySelector(".masthead")!.clientHeight) / 2
+  );
+  await page.evaluate(top => scrollTo({ top, behavior: "instant" }), halfway);
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBeCloseTo(halfway, -1);
+  await expect.poll(() => flight.evaluate(el => {
+    function centerX(node: Element) {
+      const rect = node.getBoundingClientRect();
+      return rect.left + rect.width / 2;
+    }
+    const start = centerX(document.querySelector(".showcase")!);
+    const end = centerX(document.querySelector(".dock")!);
+    const progress = (centerX(el) - start) / (end - start);
+    return Math.abs(progress - 0.5);
+  }), { message: "The phone should be between its two frames at mid-scroll" }).toBeLessThan(0.25);
+  await expect(flight).toBeInViewport();
+  await center(page, ".gallery");
+  await expect(page.locator(".tour")).toHaveClass(/landed/);
+  await expect(flight).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
   await center(page, ".gallery");
   await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
@@ -35,7 +59,8 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("[data-preview=images]")).toHaveAttribute("aria-current", "true");
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-  await expect(page.locator(".flight")).toBeVisible();
+  await expect(flight).toBeVisible();
+  await expect(flight).toBeInViewport();
   await page.getByRole("button", { name: "Pause animations" }).click();
   await expect(page.locator("html")).not.toHaveClass(/kinetic/);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
