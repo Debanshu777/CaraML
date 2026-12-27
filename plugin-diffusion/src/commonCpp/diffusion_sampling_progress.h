@@ -1,19 +1,30 @@
 #pragma once
 
+#include "stable-diffusion.h"
+
 #include <atomic>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 #include <utility>
 
 namespace caraml::diffusion {
 
-// sd.cpp shares one callback between tensor loading, sampling, and VAE tiles.
-// Publish a coherent pair; image requests filter to their sampling budget.
+// Only the upstream sampling stage reaches this counter. Publish a coherent
+// pair and keep image requests within their admitted sampling budget.
 class SamplingProgress {
 public:
     void begin(int steps, bool exact_step_budget = true) {
         expected_steps_ = steps;
         exact_step_budget_ = exact_step_budget;
         state_.store(0, std::memory_order_relaxed);
+    }
+
+    void observe_event(const sd_generation_progress_t *event) {
+        if (!event || !event->stage || std::strcmp(event->stage, "sampling") != 0 ||
+            event->completed < 0 || event->total <= 0 || event->completed > event->total ||
+            event->total > std::numeric_limits<int>::max()) return;
+        observe(static_cast<int>(event->completed), static_cast<int>(event->total));
     }
 
     void observe(int step, int total) {

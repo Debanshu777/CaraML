@@ -2,7 +2,6 @@ package com.debanshu777.caraml.core.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -39,7 +38,7 @@ import kotlinx.coroutines.launch
 
 enum class BrandButtonStyle { Primary, Secondary, Destructive }
 
-/** A raised action with one shared silhouette, stationary hitbox, and policy-aware press feedback. */
+/** An action with one shared silhouette, stationary hitbox, and policy-aware press feedback. */
 @Composable
 fun BrandButton(
     onClick: () -> Unit,
@@ -63,7 +62,7 @@ fun BrandButton(
     }
 }
 
-/** Icon actions use a lighter raised face inside a stable accessible touch target. */
+/** Icon actions use a round face inside a stable accessible touch target. */
 @Composable
 fun BrandIconButton(
     onClick: () -> Unit,
@@ -143,7 +142,8 @@ private fun BrandButtonFrame(
     val dark = colors.surface.luminance() < 0.5f
     val face = when (style) {
         BrandButtonStyle.Primary -> colors.primary
-        BrandButtonStyle.Secondary -> if (dark) colors.surfaceContainerHigh else colors.surface
+        BrandButtonStyle.Secondary -> (if (dark) colors.surfaceContainerHigh else colors.surface)
+            .copy(alpha = if (AppTheme.softEffects) .68f else 1f)
         BrandButtonStyle.Destructive -> colors.error
     }
     val contentColor = when (style) {
@@ -151,14 +151,11 @@ private fun BrandButtonFrame(
         BrandButtonStyle.Secondary -> colors.onSurface
         BrandButtonStyle.Destructive -> colors.onError
     }
-    // Both button sizes use the same ink base. Dark surfaces need a separate
-    // visible rim; lightening the shadow itself makes the raised face look flat.
-    val shadow = if (dark) androidx.compose.ui.graphics.Color.Black else AppTheme.brandColors.ink
-    val contour = when {
-        !enabled -> colors.outlineVariant
-        dark -> colors.outlineVariant
-        else -> shadow
-    }
+    val contour = colors.onSurface.copy(alpha = when {
+        !enabled -> .06f
+        dark -> .19f
+        else -> .12f
+    })
     val showFeedback = enabled && (isPressed || focused)
 
     Box(
@@ -174,19 +171,22 @@ private fun BrandButtonFrame(
             ),
         propagateMinConstraints = true,
     ) {
-        if (enabled) {
-            Box(Modifier.matchParentSize().padding(inset).padding(top = depth).background(shadow, shape))
-        }
         Surface(
             modifier = Modifier.padding(inset).padding(bottom = depth).graphicsLayer {
-                translationY = if (enabled && motion.spatialTransitionsEnabled) {
-                    offset.coerceIn(0.dp, depth).toPx()
-                } else {
-                    0f
+                val travel = if (enabled && motion.spatialTransitionsEnabled) offset.coerceIn(0.dp, depth) else 0.dp
+                translationY = travel.toPx()
+                if (iconOnly) {
+                    val scale = 1f - (1f - AppMotionTokens.pressScale) * (travel / depth)
+                    scaleX = scale
+                    scaleY = scale
                 }
             },
             shape = shape,
-            color = if (enabled) face else colors.onSurface.copy(alpha = .08f).compositeOver(colors.surface),
+            color = when {
+                !enabled -> colors.onSurface.copy(alpha = .08f).compositeOver(colors.surface)
+                isPressed -> contentColor.copy(alpha = .12f).compositeOver(face)
+                else -> face
+            },
             contentColor = if (enabled) contentColor else colors.onSurface.copy(alpha = .38f),
             border = BorderStroke(
                 if (iconOnly) {

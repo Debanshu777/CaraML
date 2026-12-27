@@ -31,6 +31,7 @@ import androidx.work.WorkerParameters
 import androidx.work.await
 import com.debanshu777.caraml.core.di.DownloadRuntimeScope
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -632,8 +633,13 @@ class AndroidDownloadActionReceiver : BroadcastReceiver() {
 }
 
 class AndroidDownloadNotificationPermissionController : DownloadNotificationPermissionController {
+    // One onboarding action enqueues several batches. A denial must not prompt again on the next one.
+    private val prompted = AtomicBoolean(false)
     @Volatile private var request: (() -> Unit)? = null
     fun attach(requestPermission: () -> Unit) { request = requestPermission }
     fun detach() { request = null }
-    override fun requestIfNeeded() { request?.invoke() }
+    override fun requestIfNeeded() {
+        val callback = request ?: return
+        if (prompted.compareAndSet(false, true)) callback()
+    }
 }

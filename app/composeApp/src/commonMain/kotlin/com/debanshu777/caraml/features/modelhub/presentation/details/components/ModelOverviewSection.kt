@@ -62,7 +62,7 @@ internal fun ModelOverviewSection(
         ?.let { "https://huggingface.co/$it" }
     val nameStart = owner?.let { it.length + 1 } ?: 0
     var titleLayout by remember(id) { mutableStateOf<TextLayoutResult?>(null) }
-    val underlineColor = AppTheme.colors.onSurface
+    val underlineColor = AppTheme.actionColor.copy(alpha = .58f)
 
     Column(
         Modifier.fillMaxWidth().testTag("detail-overview"),
@@ -97,7 +97,7 @@ internal fun ModelOverviewSection(
                             append(heading.name)
                         }
                     },
-                    style = AppTheme.typography.itemTitle, color = AppTheme.colors.onSurface,
+                    style = AppTheme.typography.brandTitle, color = AppTheme.colors.onSurface,
                     modifier = Modifier.modelIdentityTransition(transitionKey).drawWithContent {
                         drawContent()
                         if (modelCardUrl != null) titleLayout?.let { layout ->

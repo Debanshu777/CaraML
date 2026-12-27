@@ -11,6 +11,14 @@ Shared guidance for AI coding agents working in this repository.
 ```bash
 # Android
 ./gradlew :app:androidApp:assembleDebug
+# Android onboarding setup and physical-device verification
+./gradlew :app:androidApp:assembleBenchmark
+python3 benchmarks/run.py android onboarding --serial SERIAL
+# Isolated native comparison. See benchmarks/android/cpp-study/README.md for APK and device setup.
+python3 benchmarks/run.py android cpp --help
+# For Vulkan startup, separate --candidate-shader-cache empty and populated trials.
+# See benchmarks/android/cpp-study/vulkan.md for the two-APK procedure.
+python3 benchmarks/run.py android inference --help
 
 # Desktop (JVM) - run directly
 ./gradlew :app:desktopApp:run
@@ -20,8 +28,11 @@ Shared guidance for AI coding agents working in this repository.
 # Native engine builds (required before first run)
 ./gradlew :nativeEngine:compileLlamaRunnerDesktop          # Desktop native libs
 ./gradlew :nativeEngine:mergeLlamaRunnerStaticIosArm64     # iOS native libs
+./gradlew :app:composeApp:linkDebugTestIosSimulatorArm64   # Check app + merged archive linkage
 
 # Tests
+./gradlew :buildSrc:test                                  # iOS tool discovery
+./gradlew :app:composeApp:jvmTest --tests '*core.speech.*' # Dictation and long-reply regressions
 ./gradlew verifyProject                                   # Preferred local/CI JVM + native gate
 ./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke # Relocated packaged runtime check
 ./gradlew :app:composeApp:allTests                             # All platform tests
@@ -35,14 +46,18 @@ Shared guidance for AI coding agents working in this repository.
 - **`:app:androidApp`** - Android launcher and APK packaging
 - **`:app:desktopApp`** - Desktop launcher, hot reload and distribution packaging
 - **`app/iosApp`** - Xcode host consuming the shared `ComposeApp` framework
+- **`buildSrc`** - Gradle tasks for Android and iOS speech builds, iOS archive extraction and tool discovery. Keep inputs, outputs and platform dependencies declared in Gradle.
 - **`:model-discovery`** - Provider-neutral discovery and Hugging Face API; legacy platform downloads live in `:app:composeApp`
 - **`:plugin-llama`**, **`:plugin-onnx`**, **`:plugin-diffusion`** - Engine adapters and their platform bridges
+- **`:plugin-speech`** - Android sherpa-onnx adapters for Whisper dictation and Kitten read-aloud. The iOS C bridge lives in `:app:composeApp`. Shared speech code limits each inference call and verifies model installations.
 - **`:core-api`**, **`:core`**, **`:storage`**, **`:native-runtime`** - SDK contracts, lifecycle, storage and native ownership
 - **`:nativeEngine`** - CMake build orchestration for native C/C++ libs; produces static libs for iOS + shared libs for JVM
 
 ## Architecture
 
 ### Source Sets
+The shared Skia implementation in `app/composeApp/src/skiaMain/kotlin` is compiled into JVM and iOS. JVM and iOS use ShaderX for preview blur. Android uses platform blur and RuntimeShader with API guards so older devices can use the Compose fallback. Keep the shader source in commonMain and the renderer entry points platform-specific.
+
 Shared logic in `commonMain`. Platform-specific: `expect`/`actual` with `androidMain`, `iosMain`, `jvmMain`. Java-compatible downloads and engine bridges share `src/javaMain/kotlin`, included explicitly in Android/JVM source sets; keep platform loading and HTTP factories in their target source sets.
 
 ### Packages
@@ -50,6 +65,12 @@ Use `com.debanshu777.caraml` for all first-party Kotlin packages and mirror decl
 App code stays under `core`/`features`; reusable libraries use `sdk.api`, `sdk.core`, `sdk.storage`, `sdk.runtime`, `sdk.discovery`, and `sdk.plugin.{llama,onnx,diffusion}`.
 Provider implementations belong under `sdk.discovery.huggingface`; engine bridges use each plugin's `bridge` subpackage.
 Update JNI symbols/descriptors, cinterop definitions and consumer keep rules together when moving bridge packages. Preserve persisted IDs and application/bundle IDs.
+
+### Shared screen design
+
+Read [DESIGN.md](DESIGN.md) for UI work. Keep shared materials and illustrations in `core/ui/components`, type and motion tokens in `core/theme` and screen-specific behavior in the owning feature. Use the [screen review checks](docs/development.md#screen-review) for visual changes.
+
+For [navigation, scrolling and search](docs/benchmarks.md#navigation-scrolling-and-search) or the [starter and keyboard check](docs/benchmarks.md#starter-and-keyboard-traces), use `benchmarks/android/chat-interaction.pbtxt` with Android’s built-in Perfetto recorder. Keep system trace files local.
 
 ### Feature Organization (composeApp)
 MVVM under `com.debanshu777.caraml.features.{feature}/`:
@@ -70,10 +91,11 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 - **iOS**: cinterop `.def` files linking to merged static libraries; linker flags for Metal/Accelerate frameworks
 - **Android**: JNI bindings loaded via `System.loadLibrary()`
 - **JVM**: shared native-runtime resolver loads JNI libraries from an explicit override or packaged Compose resources, falling back to `System.loadLibrary()` only when neither directory is configured
-- **Git submodules**: `libraries/llama.cpp`, `libraries/stable-diffusion.cpp`
+- **Git submodules**: `libraries/llama.cpp`, `libraries/stable-diffusion.cpp`. Update the gitlinks, native pin test and calibration identity together. Vulkan builds use the pinned Shaderc sources or a local tree via `-PcaramlShadercSourceDir`.
 
 ### Key Data Flows
 - **Inference**: `ChatViewModel` -> `GenerateResponseUseCase` -> `InferenceRepository` -> `LlamaRunner` (native) -> token `Flow<String>`
+- **Image and video**: `ChatViewModel` -> `GenerateMediaUseCase` -> `DiffusionInferenceRepository` -> `GeneratedMediaStore`. Keep the active-message check inside the store publication callback.
 - **Downloads**: `ModelViewModel` -> `DownloadCoordinator` -> durable Room tasks and platform scheduling -> `DownloadManager` transfer -> verified manifest publication and transactional installed catalog
 
 ## Key Technical Details

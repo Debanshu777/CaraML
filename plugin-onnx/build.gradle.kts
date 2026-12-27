@@ -13,7 +13,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimu
     }
 }
 
-val ortVersion = providers.gradleProperty("onnxRuntimeVersion").getOrElse("1.31.0")
+val ortVersion = providers.gradleProperty("onnxRuntimeVersion").getOrElse(libs.versions.onnx.runtime.get())
 val appleFixtures = layout.buildDirectory.dir("generated/onnxAppleTest")
 val generateAppleFixtures = tasks.register("generateOnnxAppleTestFixtures") {
     inputs.files(fileTree("src/jvmTest/resources/tiny-onnx") { include("*.json", "*.onnx") })
@@ -41,7 +41,10 @@ kotlin {
         val prepare = tasks.register<Exec>("prepareOnnx${target.name.replaceFirstChar { it.uppercase() }}") {
             inputs.files("tools/prepare_apple.py", "src/iosMain/cpp/onnx_bridge.cpp", "src/iosMain/cpp/onnx_bridge.h")
             outputs.file(output.map { it.file("libcaraml_onnx_apple.a") })
+            outputs.file(output.map { it.file("runtime.a") })
+            outputs.dir(output.map { it.dir("Headers") })
             commandLine("python3", "${projectDir}/tools/prepare_apple.py", "--target", target.name)
+            if (gradle.startParameter.isOffline) args("--offline")
         }
         target.compilations.getByName("main").cinterops.create("onnxBridge") {
             defFile("src/iosMain/cpp/onnx_bridge.def")

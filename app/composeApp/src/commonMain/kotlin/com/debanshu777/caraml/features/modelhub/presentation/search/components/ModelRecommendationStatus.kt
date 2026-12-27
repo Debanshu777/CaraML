@@ -1,29 +1,22 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.rating.ui.recommendationCategoryLabel
 import com.debanshu777.caraml.core.rating.ui.recommendationSemantics
 import com.debanshu777.caraml.core.recommendation.BrowseFitEstimate
@@ -34,6 +27,8 @@ import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.components.StatusMark
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.features.modelhub.domain.DescriptorState
+import com.debanshu777.caraml.features.modelhub.presentation.components.ink
+import com.debanshu777.caraml.features.modelhub.presentation.components.modelFitStatus
 
 internal data class BrowseVerdictPresentation(
     val label: String,
@@ -58,7 +53,7 @@ internal fun ModelRecommendationStatus(
     compact: Boolean = false,
     plain: Boolean = false,
 ) {
-    val presentation = recommendationStatusPresentation(state, recommendation)
+    val status = modelFitStatus(state, recommendation, browseFit)
     val largeText = LocalDensity.current.fontScale >= 1.5f
     val interactionModifier = if (onInfoClick != null) {
         Modifier
@@ -72,59 +67,35 @@ internal fun ModelRecommendationStatus(
         modifier = modifier.then(interactionModifier),
         contentAlignment = Alignment.Center,
     ) {
-        val browse = browseFit?.let(::browseVerdict)
-        val needsCautionColors = browseFit?.memoryFit == BrowseResourceFit.TIGHT_FIT
-        if (plain) {
-            ModelStatusIndicator(
-                label = browse?.label ?: presentation.label,
-                icon = browse?.icon ?: presentation.icon,
-                color = when {
-                    browseFit != null -> when (browseFit.memoryFit) {
-                        BrowseResourceFit.LIKELY_FIT -> AppTheme.brandColors.positiveText(AppTheme.colors.background.luminance() < .5f)
-                        BrowseResourceFit.TIGHT_FIT -> AppTheme.brandColors.cautionText(AppTheme.colors.background.luminance() < .5f)
-                        BrowseResourceFit.TOO_LARGE -> AppTheme.colors.error
-                        BrowseResourceFit.UNKNOWN -> AppTheme.colors.onSurfaceVariant
-                    }
-                    state != DescriptorState.ASSESSED -> AppTheme.colors.onSurfaceVariant
-                    recommendation?.category in setOf(RecommendationCategory.RECOMMENDED, RecommendationCategory.USABLE) -> AppTheme.brandColors.positiveText(AppTheme.colors.background.luminance() < .5f)
-                    recommendation?.category == RecommendationCategory.RISKY -> AppTheme.brandColors.cautionText(AppTheme.colors.background.luminance() < .5f)
-                    recommendation?.category in setOf(RecommendationCategory.NOT_SUITABLE, RecommendationCategory.INCOMPATIBLE) -> AppTheme.colors.error
-                    else -> AppTheme.colors.onSurfaceVariant
-                },
-                modifier = Modifier.semantics {
-                    stateDescription = browse?.description ?: presentation.stateDescription
-                    contentDescription = browse?.description ?: presentation.stateDescription
-                },
-            )
-        } else {
-        StatusMark(
-            label = (browse?.label ?: presentation.label).let { label ->
-                when {
-                    !compact -> label
-                    largeText -> when (label) {
-                        "Needs information" -> "Info"
-                        "Resource fit unknown" -> "Unknown"
-                        "Too large" -> "Large"
-                        "Tight fit" -> "Tight"
-                        "Recommended" -> "Best"
-                        "Select variant" -> "Select"
-                        else -> label
-                    }
-                    else -> when (label) {
-                        "Needs information" -> "Needs info"
-                        "Resource fit unknown" -> "Unknown fit"
-                        "Select variant" -> "Select"
-                        "Recommended" -> "Best fit"
-                        else -> label
-                    }
-                }
-            },
-            contentDescription = browse?.description ?: presentation.stateDescription,
-            icon = browse?.icon ?: presentation.icon,
-            containerColorOverride = if (needsCautionColors) AppTheme.colors.primaryContainer else null,
-            contentColorOverride = if (needsCautionColors) AppTheme.colors.onPrimaryContainer else null,
-        )
+        val label = status.label
+        val display = when {
+            !compact -> label
+            largeText -> when (label) {
+                "Needs information" -> "Info"
+                "Resource fit unknown" -> "Unknown"
+                "Too large" -> "Large"
+                "Tight fit" -> "Tight"
+                "Recommended" -> "Best"
+                "Select variant" -> "Select"
+                else -> label
+            }
+            else -> when (label) {
+                "Needs information" -> "Needs info"
+                "Resource fit unknown" -> "Unknown fit"
+                "Select variant" -> "Select"
+                "Recommended" -> "Best fit"
+                else -> label
+            }
         }
+        ModelStatusIndicator(
+            label = if (plain) label else display,
+            icon = status.icon,
+            color = status.tone.ink(),
+            modifier = Modifier.semantics {
+                stateDescription = status.description
+                contentDescription = status.description
+            },
+        )
     }
 }
 
@@ -198,16 +169,12 @@ internal fun ModelStatusIndicator(
             lerp(color, AppTheme.colors.onSurface, .16f)
         else -> color
     }
-    Row(
-        modifier = modifier
-            .semantics(mergeDescendants = true) { contentDescription = label }
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-            .padding(horizontal = AppTheme.spacing.spacing8, vertical = AppTheme.spacing.spacing4),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing2),
-    ) {
-        Icon(icon, null,
-            Modifier.size(12.dp), tint = contentColor)
-        Text(label, style = AppTheme.typography.labelSmall, color = contentColor)
-    }
+    StatusMark(
+        label = label,
+        contentDescription = label,
+        icon = icon,
+        modifier = modifier.semantics { contentDescription = label },
+        containerColorOverride = color.copy(alpha = .09f),
+        contentColorOverride = contentColor,
+    )
 }

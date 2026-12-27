@@ -7,6 +7,8 @@ from source_archive import archive_untracked_sources, is_build_source
 from journey_matrix import comparable_runtime_config, parse_runtime_config
 import copy
 from ui import validate_startup_metrics
+from onboarding import native_packaging, require_steps, word_error_rate
+from zipfile import ZipFile
 
 
 class SourceArchiveTest(unittest.TestCase):
@@ -14,6 +16,10 @@ class SourceArchiveTest(unittest.TestCase):
         for name in ("app/composeApp/src/commonMain/kotlin/core/performance/Trace.kt",
                      "plugin-llama/src/commonCpp/llama_native_trace.h",
                      "plugin-onnx/src/commonMain/OnnxRunner.kt",
+                     "plugin-speech/src/main/kotlin/com/debanshu777/caraml/sdk/plugin/speech/SherpaDictationRecognizer.kt",
+                     "buildSrc/src/main/kotlin/com/debanshu777/caraml/gradle/PrepareIosSpeechTasks.kt",
+                     "buildSrc/build.gradle.kts",
+                     "buildSrc/settings.gradle.kts",
                      "libraries/patches/llama.cpp/fix.patch", "benchmarks/android/ui.py", "benchmarks/run.py",
                      "benchmarks/onnx/performance_pass.py", "nativeEngine/src/nativeTest/scripts/check.py", "gradle/libs.versions.toml",
                      "app/androidApp/src/main/baseline-prof.txt"):
@@ -49,6 +55,20 @@ class SourceArchiveTest(unittest.TestCase):
                                "sha256": hashlib.sha256(content).hexdigest()}], manifest["files"])
             self.assertEqual(content, (output / "untracked-sources" / relative).read_bytes())
             self.assertTrue((output / "untracked-sources-manifest.json").is_file())
+
+
+class OnboardingJourneyTest(unittest.TestCase):
+    def test_partial_journey_is_distinct_from_recorded_dictation(self):
+        partial = [{"event": step} for step in ("offlineReady", "chat", "chat", "playback", "playbackStopped")]
+        require_steps(partial, "offlineChat", microphone=False)
+        with self.assertRaises(RuntimeError):
+            require_steps(partial, "offlineChat", microphone=True)
+
+    def test_word_error_rate_counts_edits_and_ignores_case_and_punctuation(self):
+        self.assertEqual(0, word_error_rate("The Moon.", "the moon"))
+        self.assertEqual(0.5, word_error_rate("The Moon.", "Moon"))
+        self.assertEqual(0.5, word_error_rate("The Moon.", "The bright Moon"))
+        self.assertEqual(0.5, word_error_rate("The Moon.", "The Sun"))
 
 
 class RuntimeConfigurationComparisonTest(unittest.TestCase):
@@ -136,6 +156,24 @@ class StartupMetricsTest(unittest.TestCase):
 
     def test_scroll_results_do_not_require_startup_metrics(self):
         self.assertTrue(validate_startup_metrics([{"name": "streamingFling"}], {"streamingFling"}, 3)["valid"])
+
+
+class SpeechPackagingTest(unittest.TestCase):
+    def test_shared_runtime_and_sherpa_jni_are_required_for_each_abi(self):
+        libraries = ("libsherpa-onnx-jni.so", "libonnxruntime.so")
+        with tempfile.TemporaryDirectory() as directory:
+            apk = Path(directory) / "fixture.apk"
+            for missing in (None, "libonnxruntime.so", "libsherpa-onnx-jni.so"):
+                with ZipFile(apk, "w") as archive:
+                    for abi in ("arm64-v8a", "x86_64"):
+                        for library in libraries:
+                            if library != missing:
+                                archive.writestr(f"lib/{abi}/{library}", b"fixture")
+                if missing is None:
+                    self.assertEqual({"arm64-v8a", "x86_64"}, set(native_packaging(apk)))
+                else:
+                    with self.assertRaises(RuntimeError):
+                        native_packaging(apk)
 
 
 if __name__ == "__main__":

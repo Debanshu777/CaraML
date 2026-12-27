@@ -14,20 +14,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Surface
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import com.debanshu777.caraml.features.chat.data.ChatMessage
@@ -35,28 +36,6 @@ import com.debanshu777.caraml.features.chat.presentation.StreamingState
 import com.debanshu777.caraml.features.chat.presentation.components.providers.ChatMessageListPreviewProvider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.first
-
-@Composable
-private fun StreamingMessageBubble(
-    message: ChatMessage,
-    streamingState: StreamingState,
-    loadMedia: suspend (String) -> ByteArray?,
-) {
-    val displayText = streamingState.streamingText.takeIf { it.isNotEmpty() } ?: message.text
-    val pendingMedia = streamingState.pendingMediaGeneration &&
-        streamingState.streamingMessageId == message.id
-    MessageBubble(
-        message = message.copy(text = displayText),
-        showMediaPending = pendingMedia,
-        isStreaming = true,
-        streamingThinking = streamingState.streamingThinkingText,
-        imageGenStep = streamingState.imageGenStep,
-        imageGenTotalSteps = streamingState.imageGenTotalSteps,
-        imageGenRequestedSteps = streamingState.imageGenRequestedSteps,
-        imageGenElapsedSeconds = streamingState.imageGenElapsedSeconds,
-        loadMedia = loadMedia,
-    )
-}
 
 @Preview
 @Composable
@@ -78,13 +57,20 @@ private fun ChatMessageListPreview(
 fun ChatMessageList(
     messages: ImmutableList<ChatMessage>,
     listState: LazyListState,
-    streamingMessageId: String? = null,
-    streamingState: StreamingState? = null,
+    streamingState: () -> StreamingState = { StreamingState() },
     loadMedia: suspend (String) -> ByteArray? = { null },
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     footer: (@Composable () -> Unit)? = null,
+    onReadAloud: ((String, String) -> Unit)? = null,
+    onStopReadAloud: (() -> Unit)? = null,
+    onPauseReadAloud: (() -> Unit)? = null,
+    onResumeReadAloud: (() -> Unit)? = null,
+    activeReadAloudMessageId: String? = null,
+    readAloudPaused: Boolean = false,
+    readAloudPreparing: Boolean = false,
 ) {
+    val streamingMessageId by remember(streamingState) { derivedStateOf { streamingState().streamingMessageId } }
     val initialMessageIds = remember { messages.mapTo(mutableSetOf()) { it.id } }
     val completedEntryIds = remember { mutableStateMapOf<String, Boolean>() }
     val motion = LocalAuroraMotionPolicy.current
@@ -103,86 +89,109 @@ fun ChatMessageList(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12)
     ) {
-            items(
-                items = messages,
-                key = { it.id }
-            ) { message ->
-                val itemStreamingState = streamingState.takeIf { message.id == streamingMessageId }
-                val shouldAnimateEntry = message.id !in initialMessageIds &&
-                    completedEntryIds[message.id] != true
-                Box(
-                    modifier = if (shouldAnimateEntry) {
-                        Modifier.animateItem(
-                            fadeInSpec = null,
-                            placementSpec = if (motion.spatialTransitionsEnabled) {
-                                tween(motion.peerTransitionMillis)
-                            } else {
-                                null
-                            },
-                            fadeOutSpec = null,
-                        )
-                    } else {
-                        Modifier
-                    },
-                ) {
-                    if (shouldAnimateEntry) {
-                        val visibility = remember(message.id) {
-                            MutableTransitionState(false).apply { targetState = true }
-                        }
-                        LaunchedEffect(message.id) {
-                            snapshotFlow { visibility.isIdle && visibility.currentState }
-                                .first { it }
-                            completedEntryIds[message.id] = true
-                        }
-                        AnimatedVisibility(
-                            visibleState = visibility,
-                            enter = if (motion.spatialTransitionsEnabled) {
-                                fadeIn(tween(motion.opacityDurationMillis)) +
-                                    slideInVertically(
-                                        animationSpec = tween(motion.peerTransitionMillis),
-                                        initialOffsetY = { insertionOffset },
-                                    )
-                            } else {
-                                fadeIn(tween(motion.opacityDurationMillis))
-                            },
-                            exit = ExitTransition.None,
-                        ) {
-                            ChatMessageListItem(
-                                message = message,
-                                streamingMessageId = streamingMessageId,
-                                streamingState = itemStreamingState,
-                                loadMedia = loadMedia,
-                            )
-                        }
-                    } else {
-                        ChatMessageListItem(
-                            message = message,
-                            streamingMessageId = streamingMessageId,
-                            streamingState = itemStreamingState,
-                            loadMedia = loadMedia,
-                        )
+        items(
+            items = messages,
+            key = { it.id }
+        ) { message ->
+            val shouldAnimateEntry = message.id !in initialMessageIds &&
+                completedEntryIds[message.id] != true
+            Box(
+                modifier = if (shouldAnimateEntry) {
+                    Modifier.animateItem(
+                        fadeInSpec = null,
+                        placementSpec = if (motion.spatialTransitionsEnabled) {
+                            tween(motion.peerTransitionMillis)
+                        } else {
+                            null
+                        },
+                        fadeOutSpec = null,
+                    )
+                } else {
+                    Modifier
+                },
+            ) {
+                val content: @Composable () -> Unit = {
+                    ChatMessageListItem(
+                        message = message,
+                        stream = if (message.id == streamingMessageId) streamingState() else null,
+                        loadMedia = loadMedia,
+                        onReadAloud = onReadAloud,
+                        onStopReadAloud = onStopReadAloud,
+                        onPauseReadAloud = onPauseReadAloud,
+                        onResumeReadAloud = onResumeReadAloud,
+                        activeReadAloudMessageId = activeReadAloudMessageId,
+                        readAloudPaused = readAloudPaused,
+                        readAloudPreparing = readAloudPreparing,
+                    )
+                }
+                if (shouldAnimateEntry) {
+                    val visibility = remember(message.id) {
+                        MutableTransitionState(false).apply { targetState = true }
                     }
+                    LaunchedEffect(message.id) {
+                        snapshotFlow { visibility.isIdle && visibility.currentState }
+                            .first { it }
+                        completedEntryIds[message.id] = true
+                    }
+                    AnimatedVisibility(
+                        visibleState = visibility,
+                        enter = if (motion.spatialTransitionsEnabled) {
+                            fadeIn(tween(motion.opacityDurationMillis)) +
+                                slideInVertically(
+                                    animationSpec = tween(motion.peerTransitionMillis),
+                                    initialOffsetY = { insertionOffset },
+                                )
+                        } else {
+                            fadeIn(tween(motion.opacityDurationMillis))
+                        },
+                        exit = ExitTransition.None,
+                    ) {
+                        content()
+                    }
+                } else {
+                    content()
                 }
             }
-            if (footer != null) item(key = "reply-recovery-actions") { footer() }
+        }
+        if (footer != null) item(key = "reply-recovery-actions") { footer() }
     }
 }
 
 @Composable
 private fun ChatMessageListItem(
     message: ChatMessage,
-    streamingMessageId: String?,
-    streamingState: StreamingState?,
+    stream: StreamingState?,
     loadMedia: suspend (String) -> ByteArray?,
+    onReadAloud: ((String, String) -> Unit)?,
+    onStopReadAloud: (() -> Unit)?,
+    onPauseReadAloud: (() -> Unit)?,
+    onResumeReadAloud: (() -> Unit)?,
+    activeReadAloudMessageId: String?,
+    readAloudPaused: Boolean,
+    readAloudPreparing: Boolean,
 ) {
-    if (message.id == streamingMessageId && streamingState != null) {
-        if (streamingState.isCompacting) return
-        StreamingMessageBubble(
-            message = message,
-            streamingState = streamingState,
-            loadMedia = loadMedia,
-        )
-    } else {
-        MessageBubble(message, loadMedia = loadMedia)
-    }
+    if (stream?.isCompacting == true) return
+    // One composition identity from sampling through saved output, so the final
+    // decode can finish without a flash of blank canvas or a second entrance.
+    MessageBubble(
+        message = stream?.streamingText?.takeIf(String::isNotEmpty)?.let { message.copy(text = it) } ?: message,
+        showMediaPending = stream?.pendingMediaGeneration == true,
+        isStreaming = stream != null,
+        streamingThinking = stream?.streamingThinkingText.orEmpty(),
+        liveTokenCount = stream?.liveStats?.outputTokenCount,
+        imageGenStep = stream?.imageGenStep ?: 0,
+        imageGenTotalSteps = stream?.imageGenTotalSteps ?: 0,
+        imageGenRequestedSteps = stream?.imageGenRequestedSteps ?: 0,
+        imageGenElapsedSeconds = stream?.imageGenElapsedSeconds ?: 0,
+        imagePreviewPng = stream?.imagePreviewPng,
+        mediaAspectRatio = stream?.mediaAspectRatio ?: 1f,
+        loadMedia = loadMedia,
+        onReadAloud = onReadAloud,
+        onStopReadAloud = onStopReadAloud,
+        onPauseReadAloud = onPauseReadAloud,
+        onResumeReadAloud = onResumeReadAloud,
+        readAloudActive = activeReadAloudMessageId == message.id,
+        readAloudPaused = readAloudPaused && activeReadAloudMessageId == message.id,
+        readAloudPreparing = readAloudPreparing && activeReadAloudMessageId == message.id,
+    )
 }

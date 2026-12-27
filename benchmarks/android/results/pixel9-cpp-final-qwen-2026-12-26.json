@@ -1,0 +1,315 @@
+{
+  "device": "Pixel 9",
+  "android": "17",
+  "model": "Qwen3-0.6B-Q8_0.gguf",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "apk_sha256": "ba263f5e793a55b2ea4da650bed318a90f702d2b37297485716881f646258059",
+  "native_sha256": {
+    "libllama.so": "171444a71f53111d5573b04c4bf19e5f21e02aef4fa5f0535c82e5ebb6222d8f",
+    "libllama_runner.so": "802281b4e95c2e3891c56123a530c9ada1d5b5c92a1aa522a0da20002bd5fc35",
+    "libggml-base.so": "f168f16009d7bfad622d2cc1da6f00baca75365afa3349b0cab8b71f0c247420",
+    "libggml-cpu-android_armv8.0_1.so": "93f8987623a65d04973bb88805ed1e06edf99768c6bd4e7c8090f5a14406d101",
+    "libggml-cpu-android_armv8.2_1.so": "b443c94b61d0f3d2e98ee8fd03415cb73f13bc1f19bd2bd67547dbcafff2ba2b",
+    "libggml-cpu-android_armv8.2_2.so": "bcaf2229619e9b4e529349a37bc7a6ee4e71cce99d3da2e852feff3cda0640c6",
+    "libggml-cpu-android_armv8.6_1.so": "64390caa66fc4a60d0126b941d807b5334d196078d7b00f13fb6ee5b7772bc22",
+    "libggml-cpu-android_armv9.0_1.so": "a5bb7354bc744eb8e087f68ff67e57db88c5eb4c977df1a3f83784a93430ad03",
+    "libggml-cpu-android_armv9.2_1.so": "cfdd059efdf9235ec9e6d8bc16e6e590c56e2205ccacabe35ae74773651bf4fc",
+    "libggml-cpu-android_armv9.2_2.so": "3c92a7c28b18dcb5e5da088cdcd421690917d29ed84cdae38a81a08fc427fb86"
+  },
+  "variants": [
+    "base",
+    "production"
+  ],
+  "blocks": 1,
+  "test": "lifecycle",
+  "gpu_requested": 0,
+  "ctx": 2048,
+  "threads": 4,
+  "batch": 256,
+  "microbatch": 64,
+  "temperature": 0,
+  "status": "matched",
+  "samples": [
+    {
+      "block": 1,
+      "variant": "base",
+      "load": {
+        "variant": "base",
+        "model": "Qwen3-0.6B-Q8_0.gguf",
+        "layers": 0,
+        "init_ms": 20.83549,
+        "load_ms": 3147.047202,
+        "pss_kib": 1655115,
+        "start_c": 36.1,
+        "thermal": 0,
+        "context": 2048,
+        "engine": "llama.cpp-0.4.1-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "long",
+          "tokens": 14,
+          "stop": 1,
+          "used": 497,
+          "events_sha256": "f64b13479f260eea12c248990e14b2de3ac14a9b8e0f623b550153af1fea8a84",
+          "content_sha256": "18a91bdea286ec72009a617cb52779964342f28bb8e3526ed729129ca1c80113",
+          "reasoning_sha256": "eef000d1fd535c12bfb5412eb72866f2252f6bca13e74f07476a31329ca1b1d3",
+          "prefill_ms": 3792.671429,
+          "first_ms": 3854.744305,
+          "decode_tps": 32.65656906292239,
+          "finish_ms": 88.521769,
+          "reply_ms": 4341.348309,
+          "peak_pss_kib": 1664716,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 15,
+          "stop": 1,
+          "used": 516,
+          "events_sha256": "a85acdc400cb726ea01ceeabca536a33d844560ca4d678eba0417de100fec092",
+          "content_sha256": "5529abfae4a4e119c0619e00e04018c98f2a37e84c9da2dc7e60d9cca1bea027",
+          "reasoning_sha256": "ab7929a029a6f4c6e8c10b853495910505f13189afdad06b362eaae77779f7a8",
+          "prefill_ms": 144.879394,
+          "first_ms": 174.01123,
+          "decode_tps": 31.859063875795982,
+          "finish_ms": 94.234293,
+          "reply_ms": 707.680908,
+          "peak_pss_kib": 1664742,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "cancel",
+          "tokens": 4,
+          "stop": 4,
+          "used": 538,
+          "events_sha256": "d7997e289c07bb725f3fb03cf7e4dd021c14d7cfc7f1558d3d8dadb35eabdef5",
+          "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "reasoning_sha256": "9bb02162b1b2104b10bf3ffb2d4adef0da20ae5a34eac56c3bdc029b19e92036",
+          "prefill_ms": 199.722616,
+          "first_ms": 238.13147,
+          "decode_tps": 32.48310150558851,
+          "finish_ms": 18.703166,
+          "reply_ms": 349.190349,
+          "peak_pss_kib": 1663702,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "recovery",
+          "tokens": 13,
+          "stop": 1,
+          "used": 569,
+          "events_sha256": "056b2c5c0077e9b4388231e2115d9c47276c7c509f48c9ff53e4203d855e624e",
+          "content_sha256": "5529abfae4a4e119c0619e00e04018c98f2a37e84c9da2dc7e60d9cca1bea027",
+          "reasoning_sha256": "18fc10b5d03b9cfff4db7fbad6daf8e94e77ff71b76b841cd586fe7bbcc05486",
+          "prefill_ms": 105.447998,
+          "first_ms": 140.309611,
+          "decode_tps": 33.08679489334548,
+          "finish_ms": 99.517375,
+          "reply_ms": 602.509441,
+          "peak_pss_kib": 1663774,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "reload",
+          "tokens": 9,
+          "stop": 1,
+          "used": 35,
+          "events_sha256": "5b4c900f9949674941c6bce489300ed41ced16084183f9c12ba7ee218b8f283d",
+          "content_sha256": "2ae2753e675230921e42e120216ac40fad09202a0632543e238a36ef72500708",
+          "reasoning_sha256": "14a3a99725718b84a76cc65c30e2fe308a20b2a97721c480485aeae5b203e64c",
+          "prefill_ms": 155.140096,
+          "first_ms": 180.388061,
+          "decode_tps": 39.732304788456915,
+          "finish_ms": 73.174682,
+          "reply_ms": 454.910237,
+          "peak_pss_kib": 1664890,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 1761076,
+        "VmHWM": 1761564,
+        "RssAnon": 924172,
+        "RssFile": 822532,
+        "gguf_rss_kib": 615392,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 36.1,
+        "pss_kib": 215641,
+        "thermal": 0,
+        "event": "complete"
+      },
+      "history": [
+        {
+          "cached": 11,
+          "reused": 11,
+          "decoded": 470,
+          "buffers": 0
+        },
+        {
+          "cached": 497,
+          "reused": 481,
+          "decoded": 18,
+          "buffers": 0
+        },
+        {
+          "cached": 516,
+          "reused": 499,
+          "decoded": 35,
+          "buffers": 0
+        },
+        {
+          "cached": 538,
+          "reused": 538,
+          "decoded": 16,
+          "buffers": 0
+        },
+        {
+          "cached": 11,
+          "reused": 11,
+          "decoded": 13,
+          "buffers": 0
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "variant": "production",
+      "load": {
+        "variant": "production",
+        "model": "Qwen3-0.6B-Q8_0.gguf",
+        "layers": 0,
+        "init_ms": 25.882405,
+        "load_ms": 3358.06828,
+        "pss_kib": 979079,
+        "start_c": 36.1,
+        "thermal": 0,
+        "context": 2048,
+        "engine": "llama.cpp-0.4.1-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "long",
+          "tokens": 14,
+          "stop": 1,
+          "used": 497,
+          "events_sha256": "f64b13479f260eea12c248990e14b2de3ac14a9b8e0f623b550153af1fea8a84",
+          "content_sha256": "18a91bdea286ec72009a617cb52779964342f28bb8e3526ed729129ca1c80113",
+          "reasoning_sha256": "eef000d1fd535c12bfb5412eb72866f2252f6bca13e74f07476a31329ca1b1d3",
+          "prefill_ms": 4280.072797,
+          "first_ms": 4315.288332,
+          "decode_tps": 32.66507319236567,
+          "finish_ms": 73.777547,
+          "reply_ms": 4787.044476,
+          "peak_pss_kib": 1044931,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 15,
+          "stop": 1,
+          "used": 516,
+          "events_sha256": "a85acdc400cb726ea01ceeabca536a33d844560ca4d678eba0417de100fec092",
+          "content_sha256": "5529abfae4a4e119c0619e00e04018c98f2a37e84c9da2dc7e60d9cca1bea027",
+          "reasoning_sha256": "ab7929a029a6f4c6e8c10b853495910505f13189afdad06b362eaae77779f7a8",
+          "prefill_ms": 158.217082,
+          "first_ms": 194.16919,
+          "decode_tps": 30.29934230905756,
+          "finish_ms": 75.142619,
+          "reply_ms": 731.368043,
+          "peak_pss_kib": 1045709,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "cancel",
+          "tokens": 4,
+          "stop": 4,
+          "used": 538,
+          "events_sha256": "d7997e289c07bb725f3fb03cf7e4dd021c14d7cfc7f1558d3d8dadb35eabdef5",
+          "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "reasoning_sha256": "9bb02162b1b2104b10bf3ffb2d4adef0da20ae5a34eac56c3bdc029b19e92036",
+          "prefill_ms": 235.115072,
+          "first_ms": 273.439616,
+          "decode_tps": 31.084871657144557,
+          "finish_ms": 0.219076,
+          "reply_ms": 370.168661,
+          "peak_pss_kib": 1048349,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "recovery",
+          "tokens": 13,
+          "stop": 1,
+          "used": 569,
+          "events_sha256": "056b2c5c0077e9b4388231e2115d9c47276c7c509f48c9ff53e4203d855e624e",
+          "content_sha256": "5529abfae4a4e119c0619e00e04018c98f2a37e84c9da2dc7e60d9cca1bea027",
+          "reasoning_sha256": "18fc10b5d03b9cfff4db7fbad6daf8e94e77ff71b76b841cd586fe7bbcc05486",
+          "prefill_ms": 157.342,
+          "first_ms": 196.92452,
+          "decode_tps": 29.331452098731027,
+          "finish_ms": 80.295207,
+          "reply_ms": 686.336874,
+          "peak_pss_kib": 1052045,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "reload",
+          "tokens": 9,
+          "stop": 1,
+          "used": 35,
+          "events_sha256": "5b4c900f9949674941c6bce489300ed41ced16084183f9c12ba7ee218b8f283d",
+          "content_sha256": "2ae2753e675230921e42e120216ac40fad09202a0632543e238a36ef72500708",
+          "reasoning_sha256": "14a3a99725718b84a76cc65c30e2fe308a20b2a97721c480485aeae5b203e64c",
+          "prefill_ms": 122.887818,
+          "first_ms": 149.423381,
+          "decode_tps": 40.212203820782655,
+          "finish_ms": 56.451009,
+          "reply_ms": 404.81897,
+          "peak_pss_kib": 993337,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 1088316,
+        "VmHWM": 1274976,
+        "RssAnon": 699192,
+        "RssFile": 374808,
+        "gguf_rss_kib": 162476,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 36.1,
+        "pss_kib": 223646,
+        "thermal": 0,
+        "event": "complete"
+      }
+    }
+  ],
+  "production_apk_sha256": "620f00ad0d3d8fd3d318cdf87e6868d385f799e0f47007d43fc420e928981297",
+  "production_native_sha256": {
+    "libggml-base.so": "fcb94c1448998826eb93a266fa37416da3567075582f226436939ef49f2fede7",
+    "libggml-cpu-android_armv8.0_1.so": "37106fe38833abd24c13f50b31793fe0d99c35e4f8a0371e3c7b4a22b47b0ecb",
+    "libggml-cpu-android_armv8.2_1.so": "53a600b1e964200ab2fc81791e66c736d74dc20da9784617f0eb0dd9c1eddb20",
+    "libggml-cpu-android_armv8.2_2.so": "646f2ab9ad16cab7adddbee0eee732f7d2041715e0658e0e073059939355c731",
+    "libggml-cpu-android_armv8.6_1.so": "1a3a13fd9edb261633743a9929ec128bde6a6027dd1483201212b7f8b2a3bd16",
+    "libggml-cpu-android_armv9.0_1.so": "5b3ee424f6faa81665a1c8bd7524cece94dfa47f03b083a32e2a5fce3c940aa8",
+    "libggml-cpu-android_armv9.2_1.so": "034ae766f6c2e1fc8b28647538c2ed76e21ce44b37787457e88384f233a95792",
+    "libggml-cpu-android_armv9.2_2.so": "15f9b177afbc6b8514154bc93846067ad7b117f65e04e948d3dc8d9873c468dc",
+    "libllama.so": "a4a73d4e4cf20958633a794276883b1cea5e2ee88caf5e4d8e7a235fb2e33aae",
+    "libllama_runner.so": "1d7065344697b5614c6a48b09c396882f4ad7a803a60236d329c7abcfd897bdd"
+  }
+}

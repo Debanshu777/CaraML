@@ -33,7 +33,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -148,8 +147,13 @@ class ModelDetailsRouteUiTest {
                     }
                 }
             }
-            waitUntil { environment.viewModel.modelCardState.value is ModelCardUiState.Ready }
-            onNode(hasText("Model card") and hasAnyAncestor(hasTestTag("detail-tabs"))).performClick()
+            // The repository can finish before navigation has exposed the selectable tab.
+            val cardTab = hasText("Model card") and hasAnyAncestor(hasTestTag("detail-tabs"))
+            waitUntil(timeoutMillis = 5_000) {
+                environment.viewModel.modelCardState.value is ModelCardUiState.Ready &&
+                    onAllNodes(cardTab).fetchSemanticsNodes().size == 1
+            }
+            onNode(cardTab).performClick()
             // Stay away from the document end: wider text legitimately reduces max scroll.
             onNodeWithTag("detail-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
             val position = onNodeWithTag("detail-scroll").fetchSemanticsNode()
@@ -167,7 +171,7 @@ class ModelDetailsRouteUiTest {
                     screenPresent = true
                 }
                 waitForIdle()
-                onNode(hasText("Model card") and hasAnyAncestor(hasTestTag("detail-tabs"))).assertIsSelected()
+                onNode(cardTab).assertIsSelected()
                 onNodeWithTag("page-sticky-tabs").assertIsDisplayed()
                 assertEquals(position, onNodeWithTag("detail-scroll").fetchSemanticsNode()
                     .config[SemanticsProperties.VerticalScrollAxisRange].value(), "Recreation at $width restores the reading position")
@@ -178,7 +182,7 @@ class ModelDetailsRouteUiTest {
             for (width in listOf(840.dp, 720.dp, 390.dp)) {
                 runOnIdle { windowWidth = width }
                 waitForIdle()
-                onNode(hasText("Model card") and hasAnyAncestor(hasTestTag("detail-tabs"))).assertIsSelected()
+                onNode(cardTab).assertIsSelected()
                 assertEquals(position, onNodeWithTag("detail-scroll").fetchSemanticsNode()
                     .config[SemanticsProperties.VerticalScrollAxisRange].value())
                 assertEquals(3, environment.requests.get())
@@ -187,7 +191,7 @@ class ModelDetailsRouteUiTest {
                 onNodeWithText("Variants").performClick().assertIsSelected()
                 onNodeWithTag("model-card-markdown").assertDoesNotExist()
                 onNodeWithText("Technical details").performClick().assertIsSelected()
-                onNode(hasText("Model card") and hasAnyAncestor(hasTestTag("detail-tabs"))).performClick().assertIsSelected()
+                onNode(cardTab).performClick().assertIsSelected()
                 onNodeWithTag("model-card-markdown").assertExists()
                 assertSame(ready.rendered, (environment.viewModel.modelCardState.value as ModelCardUiState.Ready).rendered,
                     "Disposing the pager page must not discard the prepared Markdown")
@@ -204,7 +208,7 @@ class ModelDetailsRouteUiTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
                     CaraMLTheme(ThemePreferences(themeMode = ThemeMode.LIGHT, reduceMotion = true)) {
-                        Box(Modifier.width(390.dp).height(780.dp).testTag("visual-root")) {
+                        Box(Modifier.width(390.dp).height(740.dp).testTag("visual-root")) {
                             DetailsScreen(environment.viewModel, environment.repositoryId,
                                 ModelHubBrowseMode.LanguageModels, onBack = {})
                         }
@@ -213,6 +217,7 @@ class ModelDetailsRouteUiTest {
             }
             waitUntil { environment.viewModel.modelCardState.value is ModelCardUiState.Ready }
             onNodeWithTag("detail-collapsed-title").assertDoesNotExist()
+            saveModelHubEvidence("details-variants.png")
             val description = onNodeWithTag("detail-description").fetchSemanticsNode().boundsInRoot
             val tabs = onNodeWithTag("detail-tabs").fetchSemanticsNode().boundsInRoot
             onNodeWithText("Model card").performClick()
@@ -221,6 +226,9 @@ class ModelDetailsRouteUiTest {
             assertEquals(tabs, onNodeWithTag("detail-tabs").fetchSemanticsNode().boundsInRoot,
                 "Switching tabs must keep the complete overview and tab position")
             saveModelHubEvidence("details-overview-retained.png")
+            onNodeWithText("Technical details").performClick().assertIsSelected()
+            saveModelHubEvidence("details-technical.png")
+            onNodeWithText("Model card").performClick()
             for (scale in listOf(1f, 2f)) {
                 runOnIdle { fontScale = scale }
                 onNodeWithTag("detail-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -10000f) }
@@ -322,6 +330,7 @@ class ModelDetailsRouteUiTest {
             }
             onAllNodesWithText("$owner/$name").assertCountEquals(1)
             onAllNodesWithText(owner).assertCountEquals(0)
+            onNodeWithContentDescription("Copy model ID").assertIsDisplayed()
             onNodeWithContentDescription("Navigate back").assertExists()
             onAllNodesWithText("Details").assertCountEquals(0)
         } finally {

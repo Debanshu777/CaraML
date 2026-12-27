@@ -3,6 +3,7 @@ package com.debanshu777.caraml.core.navigation
 import androidx.navigation3.runtime.NavKey
 import com.debanshu777.caraml.features.modelhub.presentation.details.ModelDetailsPreview
 import com.debanshu777.caraml.features.modelhub.presentation.search.ModelHubBrowseMode
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 sealed interface AppScreen : NavKey {
@@ -27,4 +28,8 @@ sealed interface AppScreen : NavKey {
 
     @Serializable
     data object Settings : AppScreen
+
+    @Serializable
+    @SerialName("com.debanshu777.caraml.core.navigation.AppScreen.StarterSetup")
+    data object OnboardingSetup : AppScreen
 }

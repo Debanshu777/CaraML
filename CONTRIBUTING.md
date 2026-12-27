@@ -28,6 +28,9 @@ Use JDK 21 and the native/Android tools in [Build and run](docs/getting-started.
 
 The [testing guide](docs/development.md) explains what these gates cover and when Android, iOS, or device checks are also needed. For documentation-only changes, use the [docs build and link checks](docs/maintaining-docs.md).
 
+For Android inference changes, use the [isolated C++ benchmark](benchmarks/android/cpp-study/README.md) to check output parity and report memory alongside latency.
+Use the [inference protocol](benchmarks/android/cpp-study/inference.md) for additional scheduling or Vulkan experiments. Collect memory snapshots in separate runs and retain failed parity checks.
+
 ## Open a pull request
 
 1. Create a focused branch from `main`.

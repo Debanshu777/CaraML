@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -32,6 +31,7 @@ import com.debanshu777.caraml.core.storage.localmodel.displayFilename
 import com.debanshu777.caraml.core.theme.AuroraSurfaceLevel
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.filterForMode
+import com.debanshu777.caraml.core.ui.modelDisplayName
 import kotlinx.collections.immutable.ImmutableList
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +73,7 @@ fun ChatModelPickerSheet(
                 ListItem(
                     headlineContent = {
                         Text(
-                            text = model.modelId.substringAfterLast("/"),
+                            text = model.modelDisplayName(),
                             style = AppTheme.typography.bodyLarge
                         )
                     },
@@ -104,12 +104,6 @@ fun ChatModelPickerSheet(
                         containerColor = Color.Transparent,
                     )
                 )
-            }
-
-            if (pickerModels.isNotEmpty()) {
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = AppTheme.spacing.spacing8))
-                }
             }
 
             item {

@@ -1,5 +1,10 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
+import com.debanshu777.caraml.core.ui.layout.LocalContentEndInset
+import androidx.compose.foundation.layout.widthIn
+import com.debanshu777.caraml.core.ui.components.brandPalTint
+import com.debanshu777.caraml.core.ui.components.BrandPalAppearance
+import com.debanshu777.caraml.core.ui.components.BrandHorizon
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,9 +69,15 @@ fun ModelHubStateView(
     }
     require((secondaryActionLabel == null) == (onSecondaryAction == null))
     if (kind == ModelHubStateKind.Loading) {
-        Column(modifier.fillMaxWidth().testTag("model-results").semantics { stateDescription = kind.stateDescription }) {
-            Text(message, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurface)
-            repeat(3) {
+        Column(modifier.fillMaxWidth().padding(end = LocalContentEndInset.current).testTag("model-results").semantics { stateDescription = kind.stateDescription }) {
+            BrandHorizon(
+                BrandPalAppearance.Imagine,
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 370.dp).fillMaxWidth().height(104.dp),
+                state = BrandPalState.Loading,
+            )
+            Text(message, style = AppTheme.typography.bodyBase, color = AppTheme.colors.onSurface,
+                modifier = Modifier.align(Alignment.CenterHorizontally))
+            repeat(2) {
                 Column(Modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing24), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     listOf(.62f to 20.dp, 1f to 11.dp, .4f to 11.dp).forEach { (width, height) ->
                         Box(Modifier.fillMaxWidth(width).height(height).clip(AppTheme.shapes.extraSmall)
@@ -80,6 +91,7 @@ fun ModelHubStateView(
         Column(
             modifier = modifier
                 .fillMaxWidth()
+                .padding(end = LocalContentEndInset.current)
                 .testTag("model-results")
                 .semantics { stateDescription = kind.stateDescription }
                 .padding(horizontal = AppTheme.spacing.spacing16, vertical = 35.dp),
@@ -92,16 +104,17 @@ fun ModelHubStateView(
                     ModelHubStateKind.Empty -> BrandPalState.Idle
                     ModelHubStateKind.Error -> BrandPalState.Error
                 },
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier.size(54.dp),
+                tint = brandPalTint(),
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = title ?: when (kind) {
-                    ModelHubStateKind.Loading -> "Finding your next little brain"
-                    ModelHubStateKind.Empty -> "Nothing here. Yet."
-                    ModelHubStateKind.Error -> "The hub is taking a breather"
+                    ModelHubStateKind.Loading -> "Loading models"
+                    ModelHubStateKind.Empty -> "No models found"
+                    ModelHubStateKind.Error -> "Couldn’t load models"
                 },
-                style = AppTheme.typography.stateTitle,
+                style = AppTheme.typography.brandTitle,
                 color = AppTheme.colors.onSurface,
                 textAlign = TextAlign.Center,
             )

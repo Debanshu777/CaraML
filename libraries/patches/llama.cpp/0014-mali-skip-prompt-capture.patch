@@ -1,0 +1,76 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -5,6 +5,9 @@
+ #define GGML_COMMON_DECL_CPP
+ #define GGML_COMMON_IMPL_CPP
+ #include "ggml-common.h"
++#ifdef __ANDROID__
++#include "caraml-vk-prompt.h"
++#endif
+ 
+ static vk_device_architecture get_device_architecture(const vk::PhysicalDevice& device) {
+     vk::PhysicalDeviceProperties props = device.getProperties();
+@@ -18887,7 +18890,12 @@
+             cached->disabled = false;
+         } else if (!cached->disabled) {
+             if (!cached->warmup_complete) {
+-                vk_graph_capture = true;
++#ifdef __ANDROID__
++                // Decide once per shape. A changed graph clears disabled above.
++                cached->disabled = caraml_vk_skip_prompt_capture(
++                    ctx->device->vendor_id, ctx->device->properties.deviceID, cgraph);
++#endif
++                vk_graph_capture = !cached->disabled;
+             } else if (!cached->resources.cmd_buffers.empty() && !cached->in_flight) {
+                 // a capture still in flight can't be submitted again, so record normally
+                 vk_graph_replay = true;
+diff --git a/ggml/src/ggml-vulkan/caraml-vk-prompt.h b/ggml/src/ggml-vulkan/caraml-vk-prompt.h
+new file mode 100644
+--- /dev/null
++++ b/ggml/src/ggml-vulkan/caraml-vk-prompt.h
+@@ -0,0 +1,44 @@
++#pragma once
++
++#include "ggml-backend.h"
++#include "ggml-impl.h"
++
++// Keep reusable decode graphs on the measured Mali-G715. Capturing a second,
++// multi-token prompt graph can retain an extra set of large driver pools.
++static inline bool caraml_vk_skip_prompt_capture(uint32_t vendor_id, uint32_t device_id, const ggml_cgraph * graph) {
++    if (vendor_id != 0x13b5 || device_id != 0xb8a20000) {
++        return false;
++    }
++
++    // Dense projection columns count input tokens. Restrict the check to
++    // model weights so attention scores over KV rows are not mistaken for a batch.
++    int64_t tokens = 0;
++    for (int i = 0; i < graph->n_nodes; ++i) {
++        const ggml_tensor * node = graph->nodes[i];
++        if (node->op != GGML_OP_MUL_MAT || node->ne[1] <= 1 || !ggml_is_matrix(node)) {
++            continue;
++        }
++        const ggml_tensor * weight = node->src[0];
++        if (weight && weight->buffer && ggml_is_matrix(weight) &&
++            ggml_backend_buffer_get_usage(weight->buffer) == GGML_BACKEND_BUFFER_USAGE_WEIGHTS) {
++            tokens = node->ne[1];
++            break;
++        }
++    }
++    if (!tokens) {
++        return false;
++    }
++
++    // llama_kv_cache::build_input_k_idxs supplies one I64 row index per
++    // token. Leave plain batched compute without a matching write alone.
++    for (int i = 0; i < graph->n_nodes; ++i) {
++        const ggml_tensor * node = graph->nodes[i];
++        if (node->op == GGML_OP_SET_ROWS) {
++            const ggml_tensor * rows = node->src[1];
++            if (rows && rows->type == GGML_TYPE_I64 && ggml_is_vector(rows) && rows->ne[0] == tokens) {
++                return true;
++            }
++        }
++    }
++    return false;
++}

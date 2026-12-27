@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -166,9 +165,9 @@ fun RiskTolerance.label(): String = when (this) {
 }
 
 private fun RiskTolerance.description(): String = when (this) {
-    RiskTolerance.CONSERVATIVE -> "Prefers comfortable memory headroom and proven configurations."
-    RiskTolerance.BALANCED -> "Balances device headroom with access to capable models."
-    RiskTolerance.EXPERIMENTAL -> "Allows tighter fits and clearly flags the added risk."
+    RiskTolerance.CONSERVATIVE -> "Favors models that leave more memory for other apps."
+    RiskTolerance.BALANCED -> "Includes larger models when your device has room."
+    RiskTolerance.EXPERIMENTAL -> "Includes models that may run out of memory."
 }
 
 fun OptimizationPriority.label(): String = when (this) {
@@ -179,6 +178,6 @@ fun OptimizationPriority.label(): String = when (this) {
 
 private fun OptimizationPriority.description(): String = when (this) {
     OptimizationPriority.SPEED_EFFICIENCY -> "Prioritizes faster responses and lower resource use."
-    OptimizationPriority.BALANCED -> "Balances responsiveness, quality, and context capacity."
+    OptimizationPriority.BALANCED -> "Balances reply speed, quality and conversation length."
     OptimizationPriority.QUALITY_CONTEXT -> "Prioritizes output quality and longer context."
 }

@@ -47,7 +47,7 @@ int main() {
     expect(resolved("0.0") == 0, "decimal zero must disable max-VRAM");
     expect(resolved(device_name + "=0") == 0, "keyed zero must disable max-VRAM");
 
-    sd::ggml_graph_cut::MaxVramAssignment pinned_auto;
+    sd::MaxVramAssignment pinned_auto;
     pinned_auto.reset(0.0f);
     std::string parse_error;
     expect(pinned_auto.parse("-1", &parse_error) &&

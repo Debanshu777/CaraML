@@ -1,23 +1,21 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
+import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
+import com.debanshu777.caraml.core.ui.components.ProgressTicks
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -31,30 +29,36 @@ import com.debanshu777.caraml.core.download.DownloadBatchSnapshot
 import com.debanshu777.caraml.core.download.DownloadBatchState
 import com.debanshu777.caraml.core.download.DownloadUserIntent
 
+private fun DownloadBatchSnapshot.isPending(artifact: DownloadArtifactSnapshot): Boolean =
+    cancellationCleanupPending ||
+        (artifact.state != DownloadArtifactState.COMPLETED && artifact.state != DownloadArtifactState.CANCELLED)
+
 internal val DownloadBatchSnapshot.pendingArtifacts: List<DownloadArtifactSnapshot>
-    get() = artifacts.filter {
-        cancellationCleanupPending || (it.state != DownloadArtifactState.COMPLETED && it.state != DownloadArtifactState.CANCELLED)
-    }
+    get() = artifacts.filter { isPending(it) }
+
+internal fun List<DownloadBatchSnapshot>.pendingDownloadCount(): Int =
+    sumOf { batch -> batch.artifacts.count { batch.isPending(it) } }
 
 @Composable
 internal fun ModelDownloadBatch(
     batch: DownloadBatchSnapshot,
+    pending: List<DownloadArtifactSnapshot>,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
     onCancel: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(bottom = AppTheme.spacing.spacing12),
         shape = AppTheme.shapes.medium,
-        border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
-        color = AppTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, AppTheme.colors.onSurface.copy(alpha = .12f)),
+        color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .68f else 1f),
     ) {
         Column(
             modifier = Modifier.padding(AppTheme.spacing.spacing12),
             verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
         ) {
-            batch.pendingArtifacts.forEach { ModelDownloadQueueRow(batch, it) }
+            pending.forEach { ModelDownloadQueueRow(batch, it) }
             ModelDownloadBatchControls(batch, onPause, onResume, onRetry, onCancel)
         }
     }
@@ -69,16 +73,15 @@ fun ModelDownloadQueueEntry(
     onRetry: ((String, String) -> Unit)? = null,
     onCancel: ((String, String) -> Unit)? = null,
 ) {
-    val pending = batches.flatMap { batch ->
-        batch.pendingArtifacts.map { batch to it }
-    }
-    val (batch, artifact) = pending.firstOrNull() ?: return
+    val batch = batches.firstOrNull { batch -> batch.artifacts.any { batch.isPending(it) } } ?: return
+    val artifact = batch.artifacts.first { batch.isPending(it) }
+    val count = batches.pendingDownloadCount()
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing8)
             .testTag("model-download-queue-entry"),
         shape = AppTheme.shapes.medium,
-        border = BorderStroke(1.dp, AppTheme.colors.outlineVariant),
-        color = AppTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, AppTheme.colors.onSurface.copy(alpha = .12f)),
+        color = AppTheme.colors.surface.copy(alpha = if (AppTheme.softEffects) .68f else 1f),
     ) {
         Column(
             modifier = Modifier.padding(15.dp),
@@ -95,7 +98,7 @@ fun ModelDownloadQueueEntry(
                 )
             }
             BrandButton(style = BrandButtonStyle.Secondary, onClick = onClick, modifier = Modifier.heightIn(min = AppTheme.spacing.spacing48)) {
-                Text(if (pending.size > 1) "All downloads (${pending.size})" else "Download details")
+                Text(if (count > 1) "All downloads ($count)" else "Download details")
                 Icon(AppIcons.ChevronRight, contentDescription = "Open downloads")
             }
         }
@@ -141,10 +144,7 @@ internal fun ModelDownloadQueueRow(
         if (artifact.state != DownloadArtifactState.CANCELLED) {
             val expected = artifact.expectedBytes
             if (expected > 0L) {
-                LinearProgressIndicator(
-                    progress = { (artifact.bytesReceived.toFloat() / expected).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                ProgressTicks(fraction = artifact.bytesReceived.toFloat() / expected)
                 Text("${formatStorageBytes(artifact.bytesReceived)} of ${formatStorageBytes(expected)} · ${(artifact.bytesReceived.toDouble() * 100 / expected).toInt().coerceIn(0, 100)}%", style = AppTheme.typography.labelSmall, color = AppTheme.colors.onSurfaceVariant)
             } else {
                 if (LocalAuroraMotionPolicy.current.pulseEnabled && artifact.state in listOf(DownloadArtifactState.RUNNING, DownloadArtifactState.VERIFYING)) {

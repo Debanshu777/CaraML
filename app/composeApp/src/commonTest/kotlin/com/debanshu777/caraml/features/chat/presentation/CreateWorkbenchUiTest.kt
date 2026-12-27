@@ -106,7 +106,7 @@ class CreateWorkbenchUiTest {
                 assertTrue(action(layoutResults))
             }
         val style = layoutResults.single().layoutInput.style
-        assertEquals(24.sp, style.fontSize)
+        assertEquals(25.sp, style.fontSize)
         assertEquals(32.sp, style.lineHeight)
         assertEquals(FontWeight.SemiBold, style.fontWeight)
     }
@@ -218,7 +218,7 @@ class CreateWorkbenchUiTest {
                 AppDrawerShell(Modifier.requiredSize(360.dp, 720.dp), stack) {
                     modes = LocalGenerationModeController.current
                     ChatScreenContent(
-                        uiState = ChatUiState.ModelError("Video generation is not available."), streamingState = StreamingState(),
+                        uiState = ChatUiState.ModelError("Video generation is not available."),
                         onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                         controlledGenerationMode = modes.mode,
                     )
@@ -237,7 +237,7 @@ class CreateWorkbenchUiTest {
     fun destinationHeadingReadsRequestedModeWhileReadyStateSettles() = runComposeUiTest {
         setContent {
             CreateTestLocals {
-                ChatScreenContent(uiState = readyState(GenerationMode.Text), streamingState = StreamingState(),
+                ChatScreenContent(uiState = readyState(GenerationMode.Text),
                     onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                     controlledGenerationMode = GenerationMode.Video, modifier = Modifier.requiredSize(360.dp, 720.dp))
             }
@@ -307,8 +307,8 @@ class CreateWorkbenchUiTest {
             }
         }
 
-        onAllNodesWithText("Got a\nweird idea?").assertCountEquals(1)
-        onAllNodesWithText("Good. Let’s do something with it.")
+        onAllNodesWithText("Got a weird idea?").assertCountEquals(1)
+        onAllNodesWithText("Ask anything. Replies run on your device.")
             .assertCountEquals(1)
         onNodeWithTag("create-command").assertIsDisplayed()
 
@@ -374,7 +374,6 @@ class CreateWorkbenchUiTest {
                         CreateTestLocals {
                             ChatScreenContent(
                                 uiState = ChatUiState.NoModels,
-                                streamingState = StreamingState(),
                                 onSelectModel = {},
                                 onSendMessage = {},
                                 onCancelGeneration = {},
@@ -393,7 +392,7 @@ class CreateWorkbenchUiTest {
                 .fetchSemanticsNode().boundsInRoot
             assertEquals(hostBounds, focalBounds)
             onNodeWithTag("generation-destination-heading").assertIsDisplayed()
-            onNodeWithText("Got a\nweird idea?").assertIsDisplayed()
+            onNodeWithText("Got a weird idea?").assertIsDisplayed()
             onNodeWithText(
                 "Choose a local language model to begin.",
             ).assertIsDisplayed()
@@ -423,7 +422,6 @@ class CreateWorkbenchUiTest {
                                 mode = GenerationMode.Text,
                                 messages = messages,
                             ),
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -460,7 +458,7 @@ class CreateWorkbenchUiTest {
             }
             waitForIdle()
 
-            onAllNodesWithText("CaraML").assertCountEquals(1) // Assistant sender identity.
+            onAllNodesWithText("CaraML").assertCountEquals(0) // Routine sender chrome is omitted.
             onAllNodesWithContentDescription("Chat, selected").assertCountEquals(0)
             onNodeWithTag("chat-model-picker").assertIsDisplayed()
             onAllNodesWithText("Chat").assertCountEquals(0)
@@ -468,8 +466,7 @@ class CreateWorkbenchUiTest {
             onNodeWithText("Thoughts").assertIsDisplayed()
             onAllNodesWithText("Reasoning").assertCountEquals(0)
             onAllNodesWithText("Local", substring = true).assertCountEquals(0)
-            onNodeWithText("Reply details").assertIsDisplayed().performClick()
-            onNodeWithText("42 tokens").assertIsDisplayed()
+            onNodeWithTag("chat-reply-metrics").assertIsDisplayed()
             onNodeWithTag("chat-model-picker").assertIsDisplayed()
             onNodeWithTag("create-command", useUnmergedTree = true).assertIsDisplayed()
             val focusedComposerLeft = onNodeWithTag("create-command", useUnmergedTree = true)
@@ -563,7 +560,7 @@ class CreateWorkbenchUiTest {
                             messages = persistentListOf(message),
                             isGenerating = true,
                         ),
-                        streamingState = stream,
+                        streamingState = { stream },
                         onSelectModel = {},
                         onSendMessage = {},
                         onCancelGeneration = {},
@@ -574,7 +571,7 @@ class CreateWorkbenchUiTest {
             }
 
             onNode(hasStateDescription("Preparing")).assertIsDisplayed()
-            onNodeWithText("Preparing local generation · 10 planned steps · 0s")
+            onNodeWithText("10 planned steps · 0s")
                 .assertIsDisplayed()
             assertSingleProgress(ProgressBarRangeInfo.Indeterminate)
 
@@ -588,7 +585,7 @@ class CreateWorkbenchUiTest {
                 stream = stream.copy(imageGenStep = 10, imageGenTotalSteps = 10)
             }
             onNode(hasStateDescription("Finalizing")).assertIsDisplayed()
-            onNodeWithText("Finalizing local output · 0s").assertIsDisplayed()
+            onNodeWithText("Step 10 / 10 · 0s").assertIsDisplayed()
             onAllNodes(hasStateDescription("Complete")).assertCountEquals(0)
             onAllNodes(hasStateDescription("Error")).assertCountEquals(0)
         }
@@ -602,7 +599,6 @@ class CreateWorkbenchUiTest {
                 CreateTestLocals {
                     ChatScreenContent(
                         uiState = readyState(mode),
-                        streamingState = StreamingState(),
                         onSelectModel = {},
                         onSendMessage = {},
                         onCancelGeneration = {},
@@ -615,7 +611,7 @@ class CreateWorkbenchUiTest {
 
             runOnIdle { mode = GenerationMode.Image }
             mainClock.advanceTimeByFrame()
-            onNodeWithText("Got a\nweird idea?").assertExists()
+            onNodeWithText("Picture this.").assertExists()
             val entering = onNodeWithText("Images")
                 .fetchSemanticsNode().positionInRoot
             mainClock.advanceTimeBy(220)
@@ -638,7 +634,6 @@ class CreateWorkbenchUiTest {
                     CreateTestLocals {
                         ChatScreenContent(
                             uiState = readyState(reducedMode),
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -804,7 +799,6 @@ class CreateWorkbenchUiTest {
                         CreateTestLocals {
                             ChatScreenContent(
                                 uiState = state,
-                                streamingState = StreamingState(),
                                 onSelectModel = {},
                                 onSendMessage = {},
                                 onCancelGeneration = {},
@@ -958,7 +952,6 @@ class CreateWorkbenchUiTest {
                     CreateTestLocals {
                         ChatScreenContent(
                             uiState = state,
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},
@@ -1036,14 +1029,13 @@ class CreateWorkbenchUiTest {
             }
         }
 
-        onNodeWithText("Reply details").performClick()
         val rootNode = onNodeWithTag("inference-stats-root", useUnmergedTree = true)
             .fetchSemanticsNode()
         val pixels = onNodeWithTag("inference-stats-root", useUnmergedTree = true)
             .captureToImage()
             .toPixelMap()
-        listOf("2.5 tokens/s", "42 tokens", "1.23s").forEach { label ->
-            val bounds = onNodeWithText(label, useUnmergedTree = true)
+        listOf("chat-reply-metrics").forEach { label ->
+            val bounds = onNodeWithTag(label, useUnmergedTree = true)
                 .fetchSemanticsNode()
                 .boundsInRoot
                 .translate(-rootNode.boundsInRoot.left, -rootNode.boundsInRoot.top)
@@ -1162,7 +1154,6 @@ private fun ReadyCreateScreen(
 ) {
     ChatScreenContent(
         uiState = readyState(mode),
-        streamingState = StreamingState(),
         onSelectModel = {},
         onSendMessage = {},
         onCancelGeneration = {},

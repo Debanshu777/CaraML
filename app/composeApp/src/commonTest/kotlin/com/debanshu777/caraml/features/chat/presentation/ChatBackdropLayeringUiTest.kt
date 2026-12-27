@@ -46,7 +46,6 @@ class ChatBackdropLayeringUiTest {
                     ) {
                         ChatScreenContent(
                             uiState = ChatUiState.ModelLoading,
-                            streamingState = StreamingState(),
                             onSelectModel = {},
                             onSendMessage = {},
                             onCancelGeneration = {},

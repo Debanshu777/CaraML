@@ -1,5 +1,6 @@
 package com.debanshu777.caraml.features.modelhub.presentation.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,7 @@ internal fun ModelRow(
     state: ModelRowUiState?,
     onOpenModel: () -> Unit,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
     onToggleSelect: () -> Unit = {},
     onLongPress: (() -> Unit)? = null,
     sharedTransitionKey: String? = null,
@@ -28,7 +30,7 @@ internal fun ModelRow(
     state ?: return
     val role = if (state.selectionMode) Role.Checkbox else Role.Button
     ModelHubCard(
-        title = state.title, task = state.task, emphasized = state.isSelected,
+        title = state.title, task = state.task, emphasized = state.isSelected, showDivider = showDivider,
         titleModifier = Modifier.modelIdentityTransition(sharedTransitionKey),
         modifier = modifier.then(state.testTag?.let { Modifier.testTag(it) } ?: Modifier)
             .combinedClickable(role = role, onLongClick = onLongPress, onClick = {
@@ -45,25 +47,49 @@ internal fun ModelRow(
         },
         metrics = if (state.metrics.isEmpty()) null else ({ state.metrics.forEach { ModelMetric(it.icon, it.value, it.description) } }),
         status = if (state.statuses.isEmpty()) null else ({
-            Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
-                state.statuses.forEach { status ->
-                    val dark = AppTheme.colors.background.luminance() < .5f
-                    val color = when (status.tone) {
-                        ModelRowTone.Positive -> AppTheme.brandColors.positiveText(dark)
-                        ModelRowTone.Caution -> AppTheme.brandColors.cautionText(dark)
-                        ModelRowTone.Negative -> AppTheme.colors.error
-                        ModelRowTone.Neutral -> AppTheme.colors.onSurfaceVariant
-                    }
-                    Box(if (state.recommendationAction && onRecommendationInfoClick != null) Modifier.heightIn(min = AppTheme.spacing.spacing48)
-                        .clickable(role = Role.Button, onClick = onRecommendationInfoClick)
-                        .semantics { contentDescription = "Open recommendation details" } else Modifier) {
-                        ModelStatusIndicator(status.label, status.icon, color, Modifier.semantics {
-                            contentDescription = status.description; stateDescription = status.description
-                        })
-                    }
+            val action = onRecommendationInfoClick.takeIf { state.recommendationAction }
+            val single = state.statuses.singleOrNull()
+            if (single != null) {
+                RowStatus(single, action)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
+                    state.statuses.forEach { RowStatus(it, action) }
                 }
             }
         }),
         action = if (state.canRepair && onFixComponents != null) ({ ModelHubAction("Finish setup", onClick = onFixComponents) }) else null,
     )
+}
+
+@Composable
+private fun RowStatus(status: ModelRowStatus, onOpen: (() -> Unit)?) {
+    if (onOpen == null) {
+        StatusLabel(status)
+    } else {
+        Box(
+            Modifier.heightIn(min = AppTheme.spacing.spacing48)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .semantics { contentDescription = "Open recommendation details" },
+            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+        ) { StatusLabel(status) }
+    }
+}
+
+@Composable
+private fun StatusLabel(status: ModelRowStatus) {
+    ModelStatusIndicator(status.label, status.icon, status.tone.ink(), Modifier.semantics {
+        contentDescription = status.description
+        stateDescription = status.description
+    })
+}
+
+@Composable
+internal fun ModelRowTone.ink(): Color {
+    val dark = AppTheme.colors.background.luminance() < .5f
+    return when (this) {
+        ModelRowTone.Positive -> AppTheme.brandColors.positiveText(dark)
+        ModelRowTone.Caution -> AppTheme.brandColors.cautionText(dark)
+        ModelRowTone.Negative -> AppTheme.colors.error
+        ModelRowTone.Neutral -> AppTheme.colors.onSurfaceVariant
+    }
 }

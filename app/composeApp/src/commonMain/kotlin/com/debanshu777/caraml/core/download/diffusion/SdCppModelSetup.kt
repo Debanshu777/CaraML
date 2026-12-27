@@ -47,7 +47,7 @@ data class SdCppRecommendedParams(
     val flowShift: Float? = null,
     val width: Int? = null,
     val height: Int? = null,
-    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=FLUX2_FLOW */
+    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=SEFI_FLOW */
     val prediction: Int = -1,
     /** Optional fixed seed (-1L = random per-gen, null = no registry opinion). */
     val seed: Long? = null,

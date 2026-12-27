@@ -14,8 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,7 +25,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -37,14 +34,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemeMode
 import com.debanshu777.caraml.core.theme.ThemePreferences
@@ -52,6 +47,7 @@ import com.debanshu777.caraml.core.rating.SdArchitecture
 import com.debanshu777.caraml.core.recommendation.DiffusionComponentDescriptor
 import com.debanshu777.caraml.core.recommendation.AssessmentReason
 import com.debanshu777.caraml.core.recommendation.BrowseFitEstimate
+import com.debanshu777.caraml.features.modelhub.presentation.search.ModelHubResultsState
 import com.debanshu777.caraml.core.recommendation.BrowseResourceFit
 import com.debanshu777.caraml.core.recommendation.Compatibility
 import com.debanshu777.caraml.core.recommendation.DiffusionMode
@@ -77,6 +73,28 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ModelDetailsWorkbenchUiTest {
+    @Test
+    fun catalogSizeShortcutKeepsUnassessedAndBorderlineModels() {
+        val template = workbenchGgufFixture().recommendation
+        val estimate = BrowseFitEstimate(
+            compatibility = Compatibility.Unknown(emptyList()),
+            memoryFit = BrowseResourceFit.UNKNOWN,
+            storageFit = BrowseResourceFit.TOO_LARGE,
+            memory = null, storageBytes = null, downloadBytes = null,
+            performance = PerformanceEstimate.Unknown(AssessmentReason.SPEED_NOT_VERIFIED),
+            resourceSnapshotFresh = false, resourceTimestampEpochMs = 0L,
+            reasons = emptyList(), evidence = emptyList(),
+        )
+        val results = ModelHubResultsState(recommendations = listOf(
+            template.copy(repositoryId = "unassessed", browseFit = null),
+            template.copy(repositoryId = "storage-only", browseFit = estimate),
+            template.copy(repositoryId = "tight", browseFit = estimate.copy(memoryFit = BrowseResourceFit.TIGHT_FIT)),
+            template.copy(repositoryId = "large", browseFit = estimate.copy(memoryFit = BrowseResourceFit.TOO_LARGE)),
+        ))
+        assertEquals(setOf("large"), results.oversizedIds)
+        assertTrue(results.copy(recommendations = emptyList()).oversizedIds.isEmpty())
+    }
+
 
     @Test
     fun productionDetailTitleKeepsTheBrandRoleAcrossWidths() =
@@ -97,8 +115,8 @@ class ModelDetailsWorkbenchUiTest {
             }
 
             textStyleFor("org/focal-artifact").let { style ->
-                assertEquals(18.sp, style.fontSize)
-                assertEquals(24.sp, style.lineHeight)
+                assertEquals(22.sp, style.fontSize)
+                assertEquals(28.sp, style.lineHeight)
                 assertEquals(FontWeight.SemiBold, style.fontWeight)
             }
 
@@ -106,8 +124,8 @@ class ModelDetailsWorkbenchUiTest {
             waitForIdle()
 
             textStyleFor("org/focal-artifact").let { style ->
-                assertEquals(18.sp, style.fontSize)
-                assertEquals(24.sp, style.lineHeight)
+                assertEquals(22.sp, style.fontSize)
+                assertEquals(28.sp, style.lineHeight)
                 assertEquals(FontWeight.SemiBold, style.fontWeight)
             }
         }

@@ -3,7 +3,6 @@ package com.debanshu777.caraml.features.modelhub.presentation.details.components
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.filled.Download
@@ -350,14 +348,15 @@ private fun ModelFileVariantsSection(
             .selectableGroup()
             .testTag("detail-files"),
     ) {
-        val visibleFiles = ggufFiles.filterNot {
-            com.debanshu777.caraml.sdk.discovery.huggingface.model.OnnxModelBundles.isBundlePath(it.path) && !it.path.endsWith(
-                ".onnx"
-            )
+        val visibleFiles = remember(ggufFiles) {
+            ggufFiles.filterNot {
+                com.debanshu777.caraml.sdk.discovery.huggingface.model.OnnxModelBundles.isBundlePath(it.path) &&
+                    !it.path.endsWith(".onnx")
+            }
         }
-        val labelCounts =
-            visibleFiles.mapNotNull { compactVariantLabel(it.filename) }.groupingBy { it }
-                .eachCount()
+        val labelCounts = remember(visibleFiles) {
+            visibleFiles.mapNotNull { compactVariantLabel(it.filename) }.groupingBy { it }.eachCount()
+        }
         if (visibleFiles.isEmpty()) {
             Text(
                 text = emptyLabel,
@@ -365,7 +364,17 @@ private fun ModelFileVariantsSection(
                 color = AppTheme.colors.onSurfaceVariant,
             )
         } else {
-            visibleFiles.forEach { item ->
+            if (visibleFiles.count { it.filename.endsWith(".gguf", ignoreCase = true) } > 1 &&
+                visibleFiles.none { it.filename.contains("-of-", ignoreCase = true) }
+            ) {
+                Text(
+                    "Comparing versions? Smaller files usually need less memory. Check the fit before downloading.",
+                    style = AppTheme.typography.bodySmall,
+                    color = AppTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = spacing.spacing8),
+                )
+            }
+            visibleFiles.forEachIndexed { index, item ->
                 val role = ModelArtifactClassifier.classify(item.path).role
                 val matchingBrowseVariant =
                     recommendationState?.browseVariants?.singleOrNull { item.path in it.filePaths }
@@ -396,6 +405,7 @@ private fun ModelFileVariantsSection(
                         item.artifact == activeDownloadArtifact
                 ArtifactFileRow(
                     item = item,
+                    showDivider = index != visibleFiles.lastIndex,
                     endInset = LocalContentEndInset.current,
                     variantLabel = compactVariantLabel(item.filename)?.takeIf { labelCounts[it] == 1 && isPrimary },
                     displaySizeBytes = if (item.path.endsWith(".onnx") && groupMetadata != null) groupMetadata.sumOf { it.artifact.expectedBytes } else item.sizeBytes,
@@ -451,6 +461,7 @@ private fun ModelFileVariantsSection(
 @Composable
 private fun ArtifactFileRow(
     item: GgufFileUiState,
+    showDivider: Boolean,
     endInset: Dp,
     variantLabel: String?,
     displaySizeBytes: Long?,
@@ -531,9 +542,9 @@ private fun ArtifactFileRow(
                 }
             }
         }
-        HorizontalDivider(
+        if (showDivider) HorizontalDivider(
             modifier = Modifier.testTag("detail-divider:${item.path}"),
-            color = AppTheme.colors.outlineVariant,
+            color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
         )
     }
 }

@@ -31,6 +31,45 @@ import kotlin.test.assertTrue
 
 class DownloadBatchRunnerTest {
     @Test
+    fun onboardingConnectionFailureStaysWaitingForWorkManagerNetworkRetry() = runTest {
+        val store = RunnerStore(initialEntityTag = null, modelType = modelType(OnboardingCapability.CHAT))
+        val transfer = object : ArtifactTransfer {
+            override fun download(
+                metadata: DownloadMetadataDTO,
+                resumeMetadata: DownloadResumeMetadata?,
+            ): Flow<DownloadProgressDTO> = flow {
+                throw java.net.ConnectException("network unavailable")
+            }
+        }
+        val runner = DownloadBatchRunner(store, transfer, BatchFinalizer {}, { 10L }, { "onboarding-offline" })
+
+        assertEquals(DownloadRunResult.Retry(DownloadFailureCode.NETWORK), runner.run("batch") {})
+        assertEquals(
+            listOf(DownloadArtifactState.RUNNING, DownloadArtifactState.WAITING_FOR_NETWORK),
+            store.transitions,
+        )
+        assertEquals(DownloadBatchState.WAITING_FOR_NETWORK, store.batchState())
+    }
+
+    @Test
+    fun ordinaryModelConnectionFailureKeepsExistingRetryableState() = runTest {
+        val store = RunnerStore(initialEntityTag = null)
+        val transfer = object : ArtifactTransfer {
+            override fun download(
+                metadata: DownloadMetadataDTO,
+                resumeMetadata: DownloadResumeMetadata?,
+            ): Flow<DownloadProgressDTO> = flow {
+                throw java.net.ConnectException("network unavailable")
+            }
+        }
+        val runner = DownloadBatchRunner(store, transfer, BatchFinalizer {}, { 10L }, { "ordinary-offline" })
+
+        assertEquals(DownloadRunResult.Retry(DownloadFailureCode.NETWORK), runner.run("batch") {})
+        assertEquals(DownloadArtifactState.FAILED_RETRYABLE, store.transitions.last())
+        assertEquals(DownloadBatchState.FAILED_RETRYABLE, store.batchState())
+    }
+
+    @Test
     fun replacementCleanupFailureRemainsRetryable() = runTest {
         val store = RunnerStore(initialArtifactState = DownloadArtifactState.VERIFYING)
         val runner = DownloadBatchRunner(
@@ -437,6 +476,7 @@ private class RunnerStore(
     private val batchAvailable: Boolean = true,
     private val failCancellationCheckpoint: Boolean = false,
     private val claimResult: Boolean = true,
+    modelType: String = "text",
 ) : DownloadTaskStore {
     private val identity = requireNotNull(
         DownloadArtifactIdentity.create("owner/model", "a".repeat(40), "model.gguf", "b".repeat(64), 10L),
@@ -450,7 +490,7 @@ private class RunnerStore(
     private var batch = DownloadBatchSnapshot(
         batchId = "batch",
         ownerModelId = "owner/model",
-        modelType = "text",
+        modelType = modelType,
         displayName = "Model",
         state = when (initialArtifactState) {
             DownloadArtifactState.VERIFYING -> DownloadBatchState.VERIFYING
@@ -481,6 +521,8 @@ private class RunnerStore(
     var progressUpdateCalls = 0
     var releaseCalls = 0
     var requeueCalls = 0
+
+    fun batchState() = batch.state
 
     override suspend fun create(request: DownloadBatchRequest, nowEpochMs: Long) = "batch"
     override fun observeForModel(modelId: String) = flowOf(listOf(batch))
@@ -565,6 +607,8 @@ private class RunnerStore(
         state = when (state) {
             DownloadArtifactState.RUNNING -> DownloadBatchState.RUNNING
             DownloadArtifactState.VERIFYING -> DownloadBatchState.VERIFYING
+            DownloadArtifactState.WAITING_FOR_NETWORK -> DownloadBatchState.WAITING_FOR_NETWORK
+            DownloadArtifactState.FAILED_RETRYABLE -> DownloadBatchState.FAILED_RETRYABLE
             DownloadArtifactState.COMPLETED -> DownloadBatchState.COMPLETED
             else -> this.state
         },

@@ -1,5 +1,6 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search.components
 
+import androidx.compose.ui.draw.clip
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RangeSlider
@@ -57,16 +58,14 @@ fun ModelHubFilterButton(
     ordering: ModelOrdering,
     minParams: ParameterRange,
     maxParams: ParameterRange,
-    onApply: (ModelHubBrowseMode, ModelOrdering, ParameterRange, ParameterRange) -> Unit,
+    onApply: (ModelHubBrowseMode, ModelOrdering, ParameterRange, ParameterRange, String) -> Unit,
     languageModelFormat: String = "gguf",
     onOpen: () -> Unit = {},
-    onApplyWithFormat: ((ModelHubBrowseMode, ModelOrdering, ParameterRange, ParameterRange, String) -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
     val count = effectiveModelFilterGroupCount(mode, languageModelFormat)
     ModelSearchAction(
         icon = AppIcons.Filters,
-        iconSize = 20.dp,
         label = "Sort and filter models",
         badge = count,
         compactBadge = true,
@@ -80,12 +79,14 @@ fun ModelHubFilterButton(
     if (!visible) return
 
     ModalBottomSheet(
+        containerColor = AppTheme.colors.surface,
+        contentColor = AppTheme.colors.onSurface,
+        shape = AppTheme.shapes.large,
         onDismissRequest = { visible = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         ModelHubFilterPanel(mode, ordering, minParams, maxParams, languageModelFormat) { selectedMode, selectedOrdering, selectedMin, selectedMax, format ->
-            onApplyWithFormat?.invoke(selectedMode, selectedOrdering, selectedMin, selectedMax, format)
-                ?: onApply(selectedMode, selectedOrdering, selectedMin, selectedMax)
+            onApply(selectedMode, selectedOrdering, selectedMin, selectedMax, format)
             visible = false
         }
     }
@@ -108,13 +109,13 @@ internal fun ModelHubFilterPanel(
     var draftFormat by remember { mutableStateOf(languageModelFormat) }
     var section by remember { mutableStateOf("Type") }
     val sections = listOf("Type", "Sort", "Size")
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).testTag("model-filter-panel")) {
         val spacing = AppTheme.spacing
         Row(
             Modifier.fillMaxWidth().padding(horizontal = spacing.spacing12, vertical = spacing.spacing8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Filters", style = AppTheme.typography.headingBase, modifier = Modifier.weight(1f))
+            Text("Filters", style = AppTheme.typography.brandTitle, modifier = Modifier.weight(1f))
             BrandButton(style = BrandButtonStyle.Secondary, onClick = {
                 draftMode = ModelHubBrowseMode.LanguageModels
                 draftOrdering = ModelOrdering.Server(ModelSort.TRENDING)
@@ -123,16 +124,18 @@ internal fun ModelHubFilterPanel(
                 draftFormat = "gguf"
             }) { Text("Reset") }
         }
-        HorizontalDivider()
-        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = AppTheme.dimensions.size240, max = AppTheme.dimensions.size440)) {
+        // Measure header and Apply first; only the choices consume the remaining
+        // sheet height. A fixed minimum here pushed Apply below landscape windows.
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)
+            .heightIn(max = AppTheme.dimensions.size440)) {
             val railWidth = (maxWidth * 0.32f).coerceAtMost(AppTheme.dimensions.size132)
             Row(Modifier.fillMaxSize()) {
-                Column(Modifier.width(railWidth).fillMaxHeight()) {
+                Column(Modifier.width(railWidth).fillMaxHeight().verticalScroll(rememberScrollState())) {
                     sections.forEach { item ->
                         FilterSection(item, section == item) { section = item }
                     }
                 }
-                Box(Modifier.fillMaxHeight().width(AppTheme.dimensions.size1).background(AppTheme.colors.outlineVariant))
+                Box(Modifier.fillMaxHeight().width(AppTheme.dimensions.size1).background(AppTheme.colors.outlineVariant.copy(alpha = .5f)))
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                     FilterChoices(section, draftMode, draftOrdering, draftMin, draftMax, draftFormat,
                         { draftMode = it }, { draftOrdering = it },
@@ -142,7 +145,7 @@ internal fun ModelHubFilterPanel(
                 }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = AppTheme.colors.outlineVariant.copy(alpha = .5f))
         BrandButton(
             onClick = { onApply(draftMode, draftOrdering, draftMin, draftMax, draftFormat) },
             modifier = Modifier.fillMaxWidth().padding(spacing.spacing12).heightIn(min = AppTheme.spacing.spacing48),
@@ -153,21 +156,19 @@ internal fun ModelHubFilterPanel(
 @Composable
 private fun FilterSection(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.dimensions.size56)
-            .background(if (selected) AppTheme.colors.surfaceContainerHigh else Color.Transparent)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+            .heightIn(min = AppTheme.dimensions.size56).clip(AppTheme.shapes.medium)
+            .background(if (selected) AppTheme.colors.primary.copy(alpha = .16f) else Color.Transparent)
             .selectable(selected, onClick = onClick, role = Role.Tab),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(AppTheme.spacing.spacing4).height(AppTheme.dimensions.size56)
-            .background(if (selected) AppTheme.colors.primary else Color.Transparent))
         Text(
             text = label,
             style = if (selected) AppTheme.typography.labelLarge else AppTheme.typography.bodyBase,
             color = if (selected) AppTheme.colors.onSurface else AppTheme.colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = AppTheme.spacing.spacing12, vertical = AppTheme.dimensions.size14),
+            modifier = Modifier.padding(horizontal = AppTheme.spacing.spacing8, vertical = AppTheme.dimensions.size14),
         )
     }
-    HorizontalDivider()
 }
 
 @Composable
@@ -192,7 +193,7 @@ private fun FilterChoices(
                 ModelHubBrowseMode.DiffusionVideo to "Video",
             ).forEach { (value, label) -> FilterOption(label, value == mode) { onMode(value) } }
             if (mode == ModelHubBrowseMode.LanguageModels) {
-                HorizontalDivider()
+                Spacer(Modifier.height(AppTheme.spacing.spacing12))
                 Text(
                     "Format",
                     style = AppTheme.typography.headingXSmall,
@@ -273,5 +274,4 @@ private fun FilterOption(label: String, selected: Boolean, onClick: () -> Unit) 
         Text(label, style = AppTheme.typography.bodyLarge,
             color = if (selected) AppTheme.colors.onSurface else AppTheme.colors.onSurfaceVariant)
     }
-    HorizontalDivider()
 }

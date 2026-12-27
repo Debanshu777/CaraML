@@ -544,7 +544,7 @@ class SettingsWorkbenchUiTest {
         }
 }
 
-private class SettingsFixture {
+internal class SettingsFixture {
     var shelfOpenCount = 0
         private set
     private val settingsRepository = FakeSettingsRepository()
@@ -556,8 +556,9 @@ private class SettingsFixture {
     }
 
     @Composable
-    fun Screen() {
+    fun Screen(setupReady: Boolean? = null) {
         SettingsScreen(
+            onboardingSetupReady = setupReady,
             viewModel = settingsViewModel,
             themeViewModel = themeViewModel,
             rolloutModeSource = rolloutModeSource,

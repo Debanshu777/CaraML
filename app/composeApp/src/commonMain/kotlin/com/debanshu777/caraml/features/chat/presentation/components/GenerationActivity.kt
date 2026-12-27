@@ -1,19 +1,13 @@
 package com.debanshu777.caraml.features.chat.presentation.components
 
-import com.debanshu777.caraml.core.ui.icons.AppIcons
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -22,9 +16,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
-import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import com.debanshu777.caraml.core.ui.components.BrandPal
 import com.debanshu777.caraml.core.ui.components.BrandPalState
+import com.debanshu777.caraml.core.ui.components.ProgressTicks
+import com.debanshu777.caraml.core.ui.components.brandPalTint
+import com.debanshu777.caraml.core.ui.icons.AppIcons
+import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 
 enum class GenerationActivityPhase(
     val description: String,
@@ -52,20 +49,6 @@ fun GenerationActivity(
     showPhaseHeader: Boolean = true,
 ) {
     val motion = LocalAuroraMotionPolicy.current
-    val reportedProgress = progress?.coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = reportedProgress ?: 0f,
-        animationSpec = tween(
-            durationMillis = if (motion.spatialTransitionsEnabled) 180 else 0,
-        ),
-        label = "generation activity progress",
-    )
-    val displayedProgress = if (motion.spatialTransitionsEnabled) {
-        animatedProgress
-    } else {
-        reportedProgress ?: 0f
-    }
-
     Column(
         modifier = modifier.semantics {
             stateDescription = phase.description
@@ -77,6 +60,7 @@ fun GenerationActivity(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BrandPal(
+                tint = brandPalTint(),
                 state = when (phase) {
                     GenerationActivityPhase.Preparing -> BrandPalState.Loading
                     GenerationActivityPhase.Generating -> BrandPalState.Replying
@@ -106,10 +90,7 @@ fun GenerationActivity(
             Text(label, style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
         }
         if (progress != null) {
-            LinearProgressIndicator(
-                progress = { displayedProgress },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ProgressTicks(progress)
         } else if (motion.pulseEnabled) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }

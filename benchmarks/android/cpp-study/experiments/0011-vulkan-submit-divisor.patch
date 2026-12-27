@@ -1,0 +1,20 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -19014,6 +19014,16 @@
+     // small graphs gain nothing from splitting, each submit costs CPU time
+     uint64_t flops_per_submit = ctx->last_total_flops < 1'000'000'000ULL ? 0 :
+         std::clamp(ctx->last_total_flops / 40u, std::min<uint64_t>(100'000'000ULL, flops_cap), flops_cap);
++#ifdef __ANDROID__
++    // Stock b13719 skips FLOP splitting below 1 GFLOP. The explicit study
++    // overrides retain their original meaning and leave node/fence limits alone.
++    const char * submit_divisor = getenv("CARAML_VK_SUBMIT_DIVISOR");
++    if (submit_divisor && strcmp(submit_divisor, "8") == 0) {
++        flops_per_submit = std::min(flops_cap, ctx->last_total_flops / 8u);
++    } else if (submit_divisor && strcmp(submit_divisor, "0") == 0) {
++        flops_per_submit = 0;
++    }
++#endif
+ 
+     auto const submit_after = [&](int start, int end) {
+         if (ctx->device->serialize_submissions && !ctx->device->device_lost) {

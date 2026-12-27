@@ -1,0 +1,273 @@
+{
+  "date": "2026-12-26",
+  "device": {
+    "ro.product.model": "Pixel 9",
+    "ro.soc.model": "Tensor G4",
+    "ro.build.fingerprint": "google/tokay/tokay:17/CP4A.261205.008.B2/16937301:user/release-keys"
+  },
+  "model": {
+    "model": "sd-turbo",
+    "repo": "Green-Sky/SD-Turbo-GGUF",
+    "revision": "19a31586d02d64a73b4419bc193b3ecfaf38e1f0",
+    "file": "sd_turbo-f16-q8_0.gguf",
+    "local": "sd-turbo.gguf",
+    "size": 2023745376,
+    "sha256": "d50be7655f0a554cf8041c145d88b210bd5f3c545423119dee62ae08cae51580"
+  },
+  "seed": 42,
+  "prompt": "A red ceramic teapot on a wooden table by a window, soft morning light, detailed photograph",
+  "control": "benchmarks/diffusion/results/pixel9-sd-turbo-upstream-2026-12-26.json#sd-final",
+  "method": "One SD-Turbo generation per isolated candidate process following the chat comparisons. The same Pixel 9, model, prompt, seed and GPU placement as the earlier sd-final trial. Timing and final PSS are observations only. Check the exact image hash for a functional regression.",
+  "trials": {
+    "sd-cache": {
+      "started_utc": "2026-12-26T10:32:44.928044+00:00",
+      "apk_sha256": [
+        "0656055d43f714c53e22615721b9a79e94e87b8df8a08866f9fba5e83983e3ae"
+      ],
+      "success": true,
+      "events": [
+        {
+          "event": "config",
+          "model": "sd-turbo",
+          "tag": "sd-cache",
+          "backend": "VULKAN",
+          "threads": 4,
+          "size": 256,
+          "steps": 1,
+          "cfg": 1,
+          "sampler": 0,
+          "flash": true,
+          "mmap": true,
+          "conv": false,
+          "offload": true,
+          "tiling": false,
+          "wtype": -1,
+          "prediction": 0,
+          "scheduler": 6,
+          "vae_cpu": false,
+          "quantized": false,
+          "preview": false,
+          "max_vram": "",
+          "segmented": false,
+          "prefetch": false,
+          "thermal": 0,
+          "foreground": true
+        },
+        {
+          "event": "backend_available",
+          "kind": "VULKAN",
+          "identity": "vulkan0",
+          "free_bytes": 12000010240,
+          "total_bytes": 12000010240
+        },
+        {
+          "event": "backend_available",
+          "kind": "CPU",
+          "identity": "cpu",
+          "free_bytes": 12133179392,
+          "total_bytes": 12133179392
+        },
+        {
+          "event": "preflight",
+          "architecture": "SD2",
+          "components": [
+            {
+              "role": "DIFFUSION_MODEL",
+              "bytes": 1479313220,
+              "runtime": "GPU",
+              "backend_mask": 1,
+              "parameters": "CPU"
+            },
+            {
+              "role": "VAE",
+              "bytes": 167397204,
+              "runtime": "GPU",
+              "backend_mask": 1,
+              "parameters": "CPU"
+            },
+            {
+              "role": "TEXT_ENCODER",
+              "bytes": 376981696,
+              "runtime": "CPU",
+              "backend_mask": 0,
+              "parameters": "CPU"
+            }
+          ]
+        },
+        {
+          "event": "load",
+          "ms": 1185.072063,
+          "version": "SD 2.x",
+          "thermal": 0
+        },
+        {
+          "step": 1,
+          "total": 1,
+          "elapsed_ms": 10144.285039,
+          "thermal": 0,
+          "event": "progress",
+          "run": 0
+        },
+        {
+          "event": "generation",
+          "run": 0,
+          "ms": 27634.847669,
+          "steps": 1,
+          "progress": [
+            {
+              "step": 1,
+              "total": 1,
+              "elapsed_ms": 10144.285039,
+              "thermal": 0
+            }
+          ],
+          "thermal_start": 0,
+          "thermal_end": 1,
+          "png_bytes": 123257,
+          "sha256": "5f824cb69342f52fca1e4e43ee287c6c83b1227e67eb11933b074f4f94e26974",
+          "output": "sd-cache-0.png",
+          "pss_bytes": 2447166464
+        }
+      ],
+      "same_image_as_sd_final": true,
+      "native_sha256": {
+        "libdiffusion_runner.so": "9c984544b47c238fea97ea20595f9bd9dc60b565597b97a32f27c593944f62fb",
+        "libggml-base.so": "07baeaf5cc24dd7ff453330c9fd4e3a05065fd9e981bdb546e96f8bf7874cc21",
+        "libggml-vulkan.so": "0b3d5da962a3cc7700dbaebffd5a5fef6ef3fd2ac520ea29ce80ea126d9d3ed8",
+        "libggml.so": "fa714eaacb58a775d3eadba30df6d0182be48d411a4a01563e1292e246020265",
+        "libggml-cpu-android_armv8.0_1.so": "0c2df96e435eb68eff635fa3564a812ad67056501b39852b1f020e83747daf34",
+        "libggml-cpu-android_armv8.2_1.so": "723b182bd687d9db4dcd0b6bc366cf361d38b52eb6f8b5a45846f492562f8da1",
+        "libggml-cpu-android_armv8.2_2.so": "6554cc0bdab063301c31a76aa6430ac203243266dc10b056d0e96fade29e4c02",
+        "libggml-cpu-android_armv8.6_1.so": "12c13ffd9767c57c57d535d99b5473426eff1028761b737340af95ac0e7e6ccc",
+        "libggml-cpu-android_armv9.0_1.so": "0a7f5fee3f864b65f41edd1265faa8edad9878cf516fef6e8eabc72c48d1bccc",
+        "libggml-cpu-android_armv9.2_1.so": "cb9f74e21bcffdcbed485d8ea4887a2048d2b80da557e5e7afe1a24c0ef82c53",
+        "libggml-cpu-android_armv9.2_2.so": "90385278ab277109e37534c5cd43bc87bba1285d05e573a6d6cf22b7050727e8"
+      }
+    },
+    "sd-reuse": {
+      "started_utc": "2026-12-26T10:44:01.701714+00:00",
+      "apk_sha256": [
+        "0656055d43f714c53e22615721b9a79e94e87b8df8a08866f9fba5e83983e3ae"
+      ],
+      "success": true,
+      "events": [
+        {
+          "event": "config",
+          "model": "sd-turbo",
+          "tag": "sd-reuse",
+          "backend": "VULKAN",
+          "threads": 4,
+          "size": 256,
+          "steps": 1,
+          "cfg": 1,
+          "sampler": 0,
+          "flash": true,
+          "mmap": true,
+          "conv": false,
+          "offload": true,
+          "tiling": false,
+          "wtype": -1,
+          "prediction": 0,
+          "scheduler": 6,
+          "vae_cpu": false,
+          "quantized": false,
+          "preview": false,
+          "max_vram": "",
+          "segmented": false,
+          "prefetch": false,
+          "thermal": 1,
+          "foreground": true
+        },
+        {
+          "event": "backend_available",
+          "kind": "VULKAN",
+          "identity": "vulkan0",
+          "free_bytes": 12000010240,
+          "total_bytes": 12000010240
+        },
+        {
+          "event": "backend_available",
+          "kind": "CPU",
+          "identity": "cpu",
+          "free_bytes": 12133179392,
+          "total_bytes": 12133179392
+        },
+        {
+          "event": "preflight",
+          "architecture": "SD2",
+          "components": [
+            {
+              "role": "DIFFUSION_MODEL",
+              "bytes": 1479313220,
+              "runtime": "GPU",
+              "backend_mask": 1,
+              "parameters": "CPU"
+            },
+            {
+              "role": "VAE",
+              "bytes": 167397204,
+              "runtime": "GPU",
+              "backend_mask": 1,
+              "parameters": "CPU"
+            },
+            {
+              "role": "TEXT_ENCODER",
+              "bytes": 376981696,
+              "runtime": "CPU",
+              "backend_mask": 0,
+              "parameters": "CPU"
+            }
+          ]
+        },
+        {
+          "event": "load",
+          "ms": 991.998984,
+          "version": "SD 2.x",
+          "thermal": 1
+        },
+        {
+          "step": 1,
+          "total": 1,
+          "elapsed_ms": 8445.638473,
+          "thermal": 1,
+          "event": "progress",
+          "run": 0
+        },
+        {
+          "event": "generation",
+          "run": 0,
+          "ms": 25640.469088,
+          "steps": 1,
+          "progress": [
+            {
+              "step": 1,
+              "total": 1,
+              "elapsed_ms": 8445.638473,
+              "thermal": 1
+            }
+          ],
+          "thermal_start": 1,
+          "thermal_end": 1,
+          "png_bytes": 123257,
+          "sha256": "5f824cb69342f52fca1e4e43ee287c6c83b1227e67eb11933b074f4f94e26974",
+          "output": "sd-reuse-0.png",
+          "pss_bytes": 2222299136
+        }
+      ],
+      "same_image_as_sd_final": true,
+      "native_sha256": {
+        "libdiffusion_runner.so": "9c984544b47c238fea97ea20595f9bd9dc60b565597b97a32f27c593944f62fb",
+        "libggml-base.so": "07baeaf5cc24dd7ff453330c9fd4e3a05065fd9e981bdb546e96f8bf7874cc21",
+        "libggml-vulkan.so": "0b3d5da962a3cc7700dbaebffd5a5fef6ef3fd2ac520ea29ce80ea126d9d3ed8",
+        "libggml.so": "fa714eaacb58a775d3eadba30df6d0182be48d411a4a01563e1292e246020265",
+        "libggml-cpu-android_armv8.0_1.so": "0c2df96e435eb68eff635fa3564a812ad67056501b39852b1f020e83747daf34",
+        "libggml-cpu-android_armv8.2_1.so": "723b182bd687d9db4dcd0b6bc366cf361d38b52eb6f8b5a45846f492562f8da1",
+        "libggml-cpu-android_armv8.2_2.so": "6554cc0bdab063301c31a76aa6430ac203243266dc10b056d0e96fade29e4c02",
+        "libggml-cpu-android_armv8.6_1.so": "12c13ffd9767c57c57d535d99b5473426eff1028761b737340af95ac0e7e6ccc",
+        "libggml-cpu-android_armv9.0_1.so": "0a7f5fee3f864b65f41edd1265faa8edad9878cf516fef6e8eabc72c48d1bccc",
+        "libggml-cpu-android_armv9.2_1.so": "cb9f74e21bcffdcbed485d8ea4887a2048d2b80da557e5e7afe1a24c0ef82c53",
+        "libggml-cpu-android_armv9.2_2.so": "90385278ab277109e37534c5cd43bc87bba1285d05e573a6d6cf22b7050727e8"
+      }
+    }
+  }
+}

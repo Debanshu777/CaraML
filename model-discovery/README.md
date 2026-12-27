@@ -47,6 +47,7 @@ See the [compatibility API reference](docs/huggingface-compatibility.md).
 
 ## Recent Changes
 
+- Model-card excerpts skip multiline HTML banner attributes, leaving the complete Markdown article available to clients.
 - Model-card body and excerpt share one front-matter parse, accepting both `---` and `...` terminators after BOM/line-ending normalization. Unterminated metadata retains the original normalized body and produces no excerpt. Service-level tests cover each form.
 
 - Neutral Hub searches request only revision, library and task metadata, so their results resolve at an immutable commit without full sibling payloads. The compatibility factory returns a closeable facade that owns its clients; direct service/wrapper users close their derived clients while retaining ownership of supplied host clients. Removed unused HTTP content-negotiation dependencies.

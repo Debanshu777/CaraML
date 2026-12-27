@@ -30,7 +30,6 @@ object AppMotionTokens {
     const val sidebarRevealMillis = 540
     val sidebarRevealEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     const val reducedOpacityMillis = 90
-    const val statusMillis = 240
     const val pressScale = 0.96f
     const val pressInMillis = 60
     const val minimumPressFeedbackMillis = 100L
@@ -40,7 +39,6 @@ object AppMotionTokens {
 @Immutable
 class AppMotion internal constructor(private val policy: AuroraMotionPolicy) {
     val spatialTransitionsEnabled: Boolean get() = policy.spatialTransitionsEnabled
-    val statusDurationMillis: Int get() = if (spatialTransitionsEnabled) AppMotionTokens.statusMillis else AppMotionTokens.reducedOpacityMillis
 
     fun <T> drawerRevealSpec(): FiniteAnimationSpec<T> = if (spatialTransitionsEnabled) {
         tween(AppMotionTokens.sidebarRevealMillis, easing = AppMotionTokens.sidebarRevealEasing)

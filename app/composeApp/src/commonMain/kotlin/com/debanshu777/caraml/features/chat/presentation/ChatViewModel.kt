@@ -1,5 +1,7 @@
 package com.debanshu777.caraml.features.chat.presentation
 
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingModelCatalog
 import com.debanshu777.caraml.core.performance.ModelLoadDiagnostics
 import com.debanshu777.caraml.core.performance.ModelLoadMeasurement
 import kotlin.time.TimeSource
@@ -29,21 +31,14 @@ import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.filterForMode
 import com.debanshu777.caraml.features.chat.domain.matchesGenerationMode
+import com.debanshu777.caraml.features.chat.domain.usecase.GenerateMediaUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.GenerateResponseUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.GenerationResult
 import com.debanshu777.caraml.features.chat.domain.usecase.GetAvailableModelsUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.ContextResetResult
 import com.debanshu777.caraml.features.chat.domain.usecase.ManageContextUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.TrackModelUsageUseCase
-import com.debanshu777.caraml.core.rating.DiffusionStepPolicy
-import com.debanshu777.caraml.core.rating.DistilledHint
-import com.debanshu777.caraml.core.rating.SdArchitecture
-import com.debanshu777.caraml.core.rating.SdArchitectureClassifier
-import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.ImageGenParams
-import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.SampleMethod
-import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.VideoGenParams
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.StopReason
-import com.debanshu777.caraml.core.download.diffusion.SdCppRecommendedParams
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -173,6 +168,7 @@ class ChatViewModel(
     private val loadDiffusionModel: suspend (LoadRequest) -> ModelLoadResult = diffusionRepository::loadModel,
 ) : ViewModel() {
 
+    private val generateMedia = GenerateMediaUseCase(diffusionRepository, generatedMediaStore)
     private val _inventoryInitialized = MutableStateFlow(false)
     val inventoryInitialized = _inventoryInitialized.asStateFlow()
 
@@ -244,10 +240,6 @@ class ChatViewModel(
     private val _streamingState = MutableStateFlow(StreamingState())
     val streamingState: StateFlow<StreamingState> = _streamingState.asStateFlow()
 
-    /** Recommended params from the registry for the currently-loaded diffusion model. */
-    private val _currentDiffusionParams = MutableStateFlow<SdCppRecommendedParams?>(null)
-    val currentDiffusionParams: StateFlow<SdCppRecommendedParams?> = _currentDiffusionParams.asStateFlow()
-
     private var modelLoadJob: Job? = null
     private val modelLoadGeneration = AtomicLong(0L)
     private val modelLoadOwnership = Mutex()
@@ -284,7 +276,12 @@ class ChatViewModel(
             .onEach { progress ->
                 if (progress != null) {
                     _streamingState.update {
+                        if (!it.pendingMediaGeneration ||
+                            (progress.messageId != null && progress.messageId != it.streamingMessageId)
+                        ) return@update it
                         it.copy(
+                            imagePreviewPng = progress.previewPng,
+                            mediaAspectRatio = progress.aspectRatio,
                             imageGenStep = progress.step,
                             imageGenTotalSteps = progress.totalSteps,
                             imageGenRequestedSteps = progress.requestedSteps,
@@ -327,7 +324,12 @@ class ChatViewModel(
         }
         val sel = _selectedModel.value
         if (sel == null || !sel.matchesGenerationMode(mode) || sel.id !in inventory.installedModelIds) {
-            val next = pickRememberedModel(picker, mode) ?: picker.first()
+            val next = pickRememberedModel(picker, mode)
+                ?: picker.firstOrNull { model ->
+                    mode == GenerationMode.Text &&
+                        model.modelId == OnboardingModelCatalog.entry(OnboardingCapability.CHAT).storageModelId
+                }
+                ?: picker.first()
             selectAndLoadModel(next)
         } else if (
             _internal.value is InternalChatState.NoModels ||
@@ -499,9 +501,6 @@ class ChatViewModel(
                     withCurrentModelLoad(attempt) {
                         when (result) {
                             is ModelLoadResult.Success -> {
-                                if (mode == GenerationMode.Image || mode == GenerationMode.Video) {
-                                    _currentDiffusionParams.value = diffusionRepository.getRecommendedParams(model)
-                                }
                                 _internal.value = InternalChatState.ReadyCore(
                                     contextLimit = result.contextSize,
                                     isGenerating = false,
@@ -892,10 +891,9 @@ class ChatViewModel(
         if (core !is InternalChatState.ReadyCore || core.isGenerating) return
         if (!_internal.compareAndSet(core, core.copy(isGenerating = true))) return
 
-        when (_generationMode.value) {
+        when (val mode = _generationMode.value) {
             GenerationMode.Text -> sendTextMessage(content)
-            GenerationMode.Image -> sendImageMessage(content)
-            GenerationMode.Video -> sendVideoMessage(content)
+            GenerationMode.Image, GenerationMode.Video -> sendMediaMessage(content, mode)
         }
     }
 
@@ -941,37 +939,19 @@ class ChatViewModel(
         }
     }
 
-    private fun sendImageMessage(content: String) {
-        val (prompt, negative) = splitPromptAndNegative(content)
+    private fun sendMediaMessage(content: String, mode: GenerationMode) {
         val userMessage = ChatMessage(role = MessageRole.User, text = content)
         val assistantMessage = ChatMessage(role = MessageRole.Assistant, text = "")
-        appendMessagesForMedia(userMessage, assistantMessage, pendingMedia = true)
+        val modelId = _selectedModel.value?.modelId
+        appendMessages(userMessage, assistantMessage, pendingMedia = true)
 
         generationJob = viewModelScope.launch(Dispatchers.Default) {
             try {
-                val rp = _currentDiffusionParams.value
-                val sampler = SampleMethod.fromName(rp?.samplingMethod)
-                val params = ImageGenParams(
-                    prompt = prompt,
-                    negativePrompt = negative,
-                    width = rp?.width ?: 512,
-                    height = rp?.height ?: 512,
-                    steps = rp?.steps ?: resolveDefaultSteps(sampler),
-                    cfgScale = rp?.cfgScale ?: 7f,
-                    // Use registry-pinned seed when available; otherwise roll a new random seed.
-                    seed = rp?.seed ?: Clock.System.now().toEpochMilliseconds(),
-                    sampleMethod = sampler,
-                )
-                val result = diffusionRepository.generateImage(params)
-                val bytes = result.getOrElse { throw it }
-                if (bytes.isEmpty()) {
-                    finalizeWithError(assistantMessage.id)
-                } else {
-                    generatedMediaStore.saveImage(assistantMessage.id, bytes) { imagePath ->
-                        finalizeMediaMessage(assistantMessage.id, imagePath = imagePath)
-                    }
+                generateMedia(mode, content, assistantMessage.id, modelId) { image, frames ->
+                    finalizeMediaMessage(assistantMessage.id, image, frames)
                 }
-            } catch (_: CancellationException) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: DiffusionMemoryException) {
                 finalizeWithError(assistantMessage.id, error.message.orEmpty())
             } catch (_: Exception) {
@@ -980,72 +960,10 @@ class ChatViewModel(
         }
     }
 
-    private fun sendVideoMessage(content: String) {
-        val (prompt, negative) = splitPromptAndNegative(content)
-        val userMessage = ChatMessage(role = MessageRole.User, text = content)
-        val assistantMessage = ChatMessage(role = MessageRole.Assistant, text = "")
-        appendMessagesForMedia(userMessage, assistantMessage, pendingMedia = true)
-
-        generationJob = viewModelScope.launch(Dispatchers.Default) {
-            try {
-                val rp = _currentDiffusionParams.value
-                val sampler = SampleMethod.fromName(rp?.samplingMethod)
-                val params = VideoGenParams(
-                    prompt = prompt,
-                    negativePrompt = negative,
-                    width = rp?.width ?: 512,
-                    height = rp?.height ?: 512,
-                    videoFrames = 16,
-                    steps = rp?.steps ?: resolveDefaultSteps(sampler),
-                    cfgScale = rp?.cfgScale ?: 7f,
-                    // Use registry-pinned seed when available; otherwise roll a new random seed.
-                    seed = rp?.seed ?: Clock.System.now().toEpochMilliseconds(),
-                    sampleMethod = sampler,
-                )
-                val result = diffusionRepository.generateVideo(params)
-                val frames = result.getOrElse { throw it }
-                if (frames.isEmpty()) {
-                    finalizeWithError(assistantMessage.id)
-                } else {
-                    generatedMediaStore.saveVideo(assistantMessage.id, frames) { framePaths ->
-                        finalizeMediaMessage(assistantMessage.id, videoFramePaths = framePaths)
-                    }
-                }
-            } catch (_: CancellationException) {
-            } catch (error: DiffusionMemoryException) {
-                finalizeWithError(assistantMessage.id, error.message.orEmpty())
-            } catch (_: Exception) {
-                finalizeWithError(assistantMessage.id)
-            }
-        }
-    }
-
-    private fun splitPromptAndNegative(query: String): Pair<String, String> {
-        if (!query.contains('|')) return query to ""
-        val parts = query.split('|', limit = 2)
-        return parts[0].trim() to parts.getOrElse(1) { "" }.trim()
-    }
-
-    private fun resolveDefaultSteps(sampler: SampleMethod): Int {
-        val model = _selectedModel.value ?: return 20
-        val arch = diffusionRepository.getLastLoadedArchitecture()
-            ?.let { SdArchitecture.fromNativeString(it) }
-            ?: SdArchitectureClassifier.classify(emptyList(), model.modelId)
-        val distilled = if (SdArchitectureClassifier.isDistilled(model.modelId))
-            DistilledHint.YES else DistilledHint.UNKNOWN
-        return DiffusionStepPolicy.recommend(arch, sampler, distilled).steps
-    }
-
-    private fun appendMessages(userMessage: ChatMessage, assistantMessage: ChatMessage) {
-        _streamingState.value = StreamingState(streamingMessageId = assistantMessage.id)
-        _messages.update { (it + userMessage + assistantMessage).toImmutableList() }
-        updateReadyCore { it.copy(isGenerating = true) }
-    }
-
-    private fun appendMessagesForMedia(
+    private fun appendMessages(
         userMessage: ChatMessage,
         assistantMessage: ChatMessage,
-        pendingMedia: Boolean,
+        pendingMedia: Boolean = false,
     ) {
         _streamingState.value = StreamingState(
             streamingMessageId = assistantMessage.id,
@@ -1109,8 +1027,8 @@ class ChatViewModel(
 
     private fun finalizeMediaMessage(
         assistantMessageId: String,
-        imagePath: String? = null,
-        videoFramePaths: List<String>? = null,
+        imagePath: String?,
+        videoFramePaths: List<String>?,
     ): Boolean {
         if (_streamingState.value.streamingMessageId != assistantMessageId) return false
         val messages = _messages.value.toMutableList()

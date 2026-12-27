@@ -26,12 +26,39 @@ import com.debanshu777.caraml.core.recommendation.storage.InstalledEvidenceState
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelDownloadQueueRow
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelDownloadBatchControls
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelDownloadQueueEntry
+import com.debanshu777.caraml.core.download.transfer.ArtifactFileAccessException
 import com.debanshu777.caraml.core.download.transfer.DownloadArtifactIdentity
 import com.debanshu777.caraml.core.download.transfer.DownloadMetadataDTO
+import com.debanshu777.caraml.core.download.transfer.IncompleteDownloadException
+import com.debanshu777.caraml.core.download.transfer.InsufficientStorageException
+import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ModelDownloadQueueUiTest {
+    @Test
+    fun storageLabelsKeepTenthsWhileInstallMessagesStayCompact() {
+        val bytes = 120L * 1024 + 512
+        assertEquals("120.5 KB", formatStorageBytes(bytes))
+        assertEquals(
+            "Not enough storage space. Need 120 KB but only 1.5 KB is available.",
+            downloadFailureMessage(InsufficientStorageException(bytes, 1536L)),
+        )
+    }
+
+    @Test
+    fun downloadFailuresKeepTheirSpecificRecoveryMessage() {
+        assertEquals(
+            "Model storage is unavailable. Please check storage access and try again.",
+            downloadFailureMessage(ArtifactFileAccessException()),
+        )
+        assertEquals(
+            "Download was interrupted and the file is incomplete. Please try again.",
+            downloadFailureMessage(IncompleteDownloadException(1L, 2L)),
+        )
+        assertEquals("Install failed", downloadFailureMessage(Exception("internal detail"), "Install failed"))
+    }
+
     @Test
     fun cancelledArtifactsWithPendingCleanupRemainVisibleAndOfferOnlyCancellationRetry() = runComposeUiTest {
         val (original, artifact) = queueSnapshot(DownloadBatchState.CANCELLED, DownloadArtifactState.CANCELLED)

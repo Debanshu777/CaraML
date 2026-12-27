@@ -5,6 +5,7 @@ internal fun modelCardExcerpt(body: String): String? {
     if (body.trimStart().startsWith('{')) return null
     var fence: String? = null
     var comment = false
+    var inTag = false
     val paragraph = StringBuilder()
     fun excerpt(): String? {
         val text = paragraph.toString()
@@ -37,6 +38,15 @@ internal fun modelCardExcerpt(body: String): String? {
             continue
         }
         if (fence != null) continue
+        // A publisher may put each banner attribute on its own line. Keep the original
+        // Markdown for the reader, but never treat those attributes as introduction prose.
+        if (inTag) {
+            if ('>' in trimmed) inTag = false
+            continue
+        }
+        if (trimmed.startsWith('<') && '>' !in trimmed && trimmed.getOrNull(1)?.isLetter() == true) {
+            inTag = true
+        }
         val structural = trimmed.isEmpty() || trimmed.startsWith('#') || trimmed.startsWith('<') ||
             trimmed.startsWith("![") || trimmed.startsWith('|') || trimmed.startsWith("[![") ||
             trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith(">") ||

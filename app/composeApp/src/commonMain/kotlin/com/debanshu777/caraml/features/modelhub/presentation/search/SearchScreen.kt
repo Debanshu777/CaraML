@@ -1,11 +1,16 @@
 package com.debanshu777.caraml.features.modelhub.presentation.search
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,10 +31,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import com.debanshu777.caraml.features.modelhub.presentation.search.components.pendingArtifacts
+import com.debanshu777.caraml.features.modelhub.presentation.search.components.pendingDownloadCount
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubFilterButton
+import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubAction
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelSearchAction
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.SearchBar
 import com.debanshu777.caraml.core.ui.icons.AppIcons
@@ -76,7 +83,6 @@ import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.motion.AuroraMotionPolicy
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import com.debanshu777.caraml.features.modelhub.domain.RecommendedModelUiState
-import com.debanshu777.caraml.features.modelhub.presentation.downloaded.DownloadedModelsViewModel
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubDeviceInfo
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateKind
 import com.debanshu777.caraml.features.modelhub.presentation.search.components.ModelHubStateView
@@ -96,21 +102,22 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SearchScreen(
     modelViewModel: ModelViewModel,
-    downloadedModelsViewModel: DownloadedModelsViewModel,
     onNavigateToDetails: (modelId: String, hubBrowseMode: ModelHubBrowseMode, preview: ModelDetailsPreview) -> Unit,
     onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = koinViewModel(),
     rolloutModeSource: RecommendationRolloutModeSource = koinInject(),
 ) {
-    val settings by settingsViewModel.settings.collectAsState()
-    val settingsLoaded by settingsViewModel.settingsLoaded.collectAsState()
-    val effectiveProfile by settingsViewModel.effectiveRecommendationProfile.collectAsState()
-    val profileSaving by settingsViewModel.isRecommendationProfileSaving.collectAsState()
-    val profileError by settingsViewModel.recommendationProfileError.collectAsState()
-    val quickCalibration by modelViewModel.quickCalibration.collectAsState()
-    val downloadQueue by modelViewModel.downloadQueue.collectAsState()
-    val downloadedVariants by downloadedModelsViewModel.downloadedVariantCounts.collectAsState()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by settingsViewModel.settingsLoaded.collectAsStateWithLifecycle()
+    val effectiveProfile by settingsViewModel.effectiveRecommendationProfile.collectAsStateWithLifecycle()
+    val profileSaving by settingsViewModel.isRecommendationProfileSaving.collectAsStateWithLifecycle()
+    val profileError by settingsViewModel.recommendationProfileError.collectAsStateWithLifecycle()
+    val quickCalibration by modelViewModel.quickCalibration.collectAsStateWithLifecycle()
+    // Byte-level updates belong to Downloads. Search only needs the badge count.
+    val queue = modelViewModel.downloadQueue.collectAsStateWithLifecycle()
+    val pendingDownloads by remember(queue) { derivedStateOf { queue.value.pendingDownloadCount() } }
+    val downloadedVariants by modelViewModel.downloadedVariantCounts.collectAsStateWithLifecycle()
     val persistedProfileState = profileUiState(
         settings = settings,
         rolloutMode = rolloutModeSource.current(),
@@ -125,7 +132,7 @@ fun SearchScreen(
         onNavigateToDetails = onNavigateToDetails,
         onRecommendationInfoClick = { recommendationSheetState = it },
         onOpenDownloads = onOpenDownloads,
-        pendingDownloads = downloadQueue.sumOf { it.pendingArtifacts.size },
+        pendingDownloads = pendingDownloads,
         downloadedVariantCounts = downloadedVariants,
         modifier = modifier.fillMaxSize(),
     )
@@ -177,13 +184,14 @@ internal fun ModelDeviceScreen(
     settingsViewModel: SettingsViewModel,
     onBack: () -> Unit,
     rolloutModeSource: RecommendationRolloutModeSource = koinInject(),
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
-    val settings by settingsViewModel.settings.collectAsState()
-    val settingsLoaded by settingsViewModel.settingsLoaded.collectAsState()
-    val effectiveProfile by settingsViewModel.effectiveRecommendationProfile.collectAsState()
-    val profileSaving by settingsViewModel.isRecommendationProfileSaving.collectAsState()
-    val profileError by settingsViewModel.recommendationProfileError.collectAsState()
-    val storageInfo by modelViewModel.storageInfo.collectAsState()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by settingsViewModel.settingsLoaded.collectAsStateWithLifecycle()
+    val effectiveProfile by settingsViewModel.effectiveRecommendationProfile.collectAsStateWithLifecycle()
+    val profileSaving by settingsViewModel.isRecommendationProfileSaving.collectAsStateWithLifecycle()
+    val profileError by settingsViewModel.recommendationProfileError.collectAsStateWithLifecycle()
+    val storageInfo by modelViewModel.storageInfo.collectAsStateWithLifecycle()
     var profileEditorVisible by rememberSaveable { mutableStateOf(false) }
     val profileAvailable = profileUiState(settings, rolloutModeSource.current(), settingsLoaded).isAvailable
     LaunchedEffect(modelViewModel) { modelViewModel.refreshDeviceInfo() }
@@ -194,6 +202,7 @@ internal fun ModelDeviceScreen(
         onRefresh = modelViewModel::refreshDeviceInfo,
         onOpenProfile = if (profileAvailable) ({ profileEditorVisible = true }) else null,
         backContentDescription = "Back",
+        onOpenDownloads = onOpenDownloads,
     )
     if (profileEditorVisible && profileAvailable) {
         RecommendationProfileEditorSheet(
@@ -248,16 +257,18 @@ internal fun ModelHubTabLayout(
             kind = AppContentKind.ModelHub,
             modifier = Modifier.fillMaxSize(),
             header = stickyHeader,
+            contentHandlesIme = true,
             snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         ) { insets ->
             val endInset = LocalContentEndInset.current
             LazyColumn(
                 modifier = Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.ime)
                     .testTag("model-primary-results")
                     .pullToSearch(listState, onPullToSearch),
                 state = listState,
                 contentPadding = PaddingValues(
-                    top = insets.calculateTopPadding() + AppTheme.spacing.spacing8,
+                    top = insets.calculateTopPadding() + AppTheme.spacing.spacing16,
                     bottom = insets.calculateBottomPadding() + AppTheme.spacing.spacing24,
                 ),
             ) {
@@ -269,8 +280,12 @@ internal fun ModelHubTabLayout(
                     }
                 }
                 item(key = "model-context") { Column(Modifier.padding(end = endInset)) { context() } }
-                item(key = "model-toolbar") { Column(Modifier.padding(end = endInset)) { toolbar() } }
-                item(key = "model-summary") { Column(Modifier.padding(end = endInset)) { summary() } }
+                item(key = "model-summary") {
+                    Column(Modifier.padding(end = endInset)) {
+                        toolbar()
+                        summary()
+                    }
+                }
                 results()
             }
         }
@@ -287,19 +302,19 @@ internal fun SearchTabContent(
     pendingDownloads: Int = 0,
     downloadedVariantCounts: Map<String, Int> = emptyMap(),
 ) {
-    val browseMode by viewModel.browseMode.collectAsState()
-    val languageFormat by viewModel.languageModelFormat.collectAsState()
+    val browseMode by viewModel.browseMode.collectAsStateWithLifecycle()
+    val languageFormat by viewModel.languageModelFormat.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.ensureDiscoverLoaded() }
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val results by viewModel.results.collectAsState()
-    val listParams by viewModel.listParams.collectAsState()
-    val modelOrdering by viewModel.modelOrdering.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val listParams by viewModel.listParams.collectAsStateWithLifecycle()
+    val modelOrdering = results.modelOrdering
 
     var hasEngagedSearch by rememberSaveable { mutableStateOf(searchQuery.isNotBlank()) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val recentModels by viewModel.recentlyViewedModels.collectAsState()
+    val recentModels by viewModel.recentlyViewedModels.collectAsStateWithLifecycle()
 
     var imageQuery by rememberSaveable { mutableStateOf("") }
     var videoQuery by rememberSaveable { mutableStateOf("") }
@@ -311,9 +326,21 @@ internal fun SearchTabContent(
         ModelHubBrowseMode.DiffusionImage -> imageQuery
         ModelHubBrowseMode.DiffusionVideo -> videoQuery
     }
-    val models = results.orderedModels.filter { model ->
-        isLlmHub || curatedQuery.isBlank() ||
-                model.id.orEmpty().contains(curatedQuery.trim(), ignoreCase = true)
+    // Text queries are committed on submit. Typing should never copy the full catalog.
+    val orderedModels = results.orderedModels
+    val matches = remember(orderedModels, curatedQuery) {
+        val query = curatedQuery.trim()
+        if (query.isEmpty()) orderedModels else orderedModels.filter { it.id.orEmpty().contains(query, ignoreCase = true) }
+    }
+    var hideOversized by rememberSaveable(browseMode) { mutableStateOf(false) }
+    val oversizedIds = results.oversizedIds
+    val models = remember(matches, hideOversized, oversizedIds) {
+        if (hideOversized && oversizedIds.isNotEmpty()) matches.filterNot { it.id in oversizedIds } else matches
+    }
+    val hiddenCount = matches.size - models.size
+    val allHidden = hiddenCount > 0 && models.isEmpty()
+    val autoLoadKeys = remember(isLlmHub, models) {
+        if (isLlmHub) models.takeLast(5).mapNotNull { it.id }.toSet() else emptySet()
     }
     val resetFilters = {
         hasEngagedSearch = true
@@ -323,9 +350,8 @@ internal fun SearchTabContent(
 
     ModelHubTabLayout(
         modifier = modifier,
-        scrollResetKey = results.key,
-        autoLoadKeys = if (isLlmHub) models.takeLast(5).mapNotNull { it.id }
-            .toSet() else emptySet(),
+        scrollResetKey = results.key to hideOversized,
+        autoLoadKeys = autoLoadKeys,
         autoLoadEnabled = isLlmHub && results.canLoadMore && results.moreError == null,
         onNearEnd = viewModel::autoLoadNextPage,
         header = {
@@ -377,8 +403,7 @@ internal fun SearchTabContent(
                         mode = browseMode, ordering = modelOrdering,
                         minParams = listParams.minParams, maxParams = listParams.maxParams,
                         languageModelFormat = languageFormat,
-                        onApply = viewModel::applyDiscoverFilters,
-                        onApplyWithFormat = { mode, ordering, min, max, format ->
+                        onApply = { mode, ordering, min, max, format ->
                             hasEngagedSearch = true
                             viewModel.applyDiscoverFilters(mode, ordering, min, max, format)
                         },
@@ -397,15 +422,31 @@ internal fun SearchTabContent(
                 Modifier.fillMaxWidth().padding(bottom = AppTheme.spacing.spacing8),
                 verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
             ) {
-                Text(
-                    text = if (hasEngagedSearch || searchQuery.isNotBlank()) "Search results" else "Explore models",
-                    style = AppTheme.typography.headingSmall,
-                    color = AppTheme.colors.onSurface,
-                    modifier = Modifier.semantics { heading() },
-                )
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (committedQuery.isNotBlank() || curatedQuery.isNotBlank()) "Search results" else "Explore models",
+                        style = AppTheme.typography.brandTitle,
+                        color = AppTheme.colors.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    if (hideOversized || oversizedIds.isNotEmpty()) {
+                        TextButton(
+                            onClick = { hideOversized = !hideOversized },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("catalog-size-filter"),
+                        ) {
+                            Text(if (hideOversized) "Show all" else "Hide oversized", color = AppTheme.actionColor)
+                        }
+                    }
+                }
                 if (!results.initialLoading && results.initialError == null && models.isNotEmpty()) {
                     val total = results.totalCount
-                    val count = if (isLlmHub && total != null) {
+                    val count = if (hideOversized) {
+                        "${models.size} shown · $hiddenCount hidden as too large"
+                    } else if (isLlmHub && total != null) {
                         "$total matching ${if (total == 1) "model" else "models"} · ${models.size} loaded"
                     } else {
                         "${models.size} ${if (models.size == 1) "model" else "models"} loaded"
@@ -445,6 +486,7 @@ internal fun SearchTabContent(
                 blockingLoadingDescription = "Loading models",
                 refreshLoadingDescription = "Refreshing models",
                 emptyMessage = when {
+                    allHidden -> "The loaded models are too large for this device. Show them anyway or adjust your filters."
                     committedQuery.isNotBlank() -> "No models match “$committedQuery”."
                     !isLlmHub && curatedQuery.isNotBlank() -> "No curated models match “$curatedQuery”."
                     else -> "No models are available yet."
@@ -453,8 +495,13 @@ internal fun SearchTabContent(
                 onErrorAction = viewModel::loadModels,
                 errorSecondaryActionLabel = "Open downloads",
                 onErrorSecondaryAction = onOpenDownloads,
-                emptyActionLabel = if (committedQuery.isNotBlank() || curatedQuery.isNotBlank()) "Clear search" else "Reset filters",
+                emptyActionLabel = when {
+                    allHidden -> "Show hidden models"
+                    committedQuery.isNotBlank() || curatedQuery.isNotBlank() -> "Clear search"
+                    else -> "Reset filters"
+                },
                 onEmptyAction = when {
+                    allHidden -> ({ hideOversized = false })
                     committedQuery.isNotBlank() -> viewModel::clearSearch
                     curatedQuery.isNotBlank() -> ({ imageQuery = ""; videoQuery = "" })
                     else -> resetFilters
@@ -462,8 +509,12 @@ internal fun SearchTabContent(
                 motion = motion,
             ) { model, itemModifier ->
                 val recommendation = model.id?.let(results.recommendationById::get)
+                val variantCount = downloadedVariantCounts[model.id] ?: 0
                 ModelRow(
-                    state = discoveryModelRow(model, recommendation, downloadedVariantCounts[model.id] ?: 0),
+                    state = remember(model, recommendation, variantCount) {
+                        discoveryModelRow(model, recommendation, variantCount)
+                    },
+                    showDivider = model != models.lastOrNull(),
                     modifier = itemModifier,
                     sharedTransitionKey = "catalog:${model.id}",
                     onOpenModel = { model.id?.let { onNavigateToDetails(it, browseMode, model.detailsPreview()) } },
@@ -473,18 +524,20 @@ internal fun SearchTabContent(
                 )
             }
             if (isLlmHub && results.models.isNotEmpty() && results.initialError == null &&
-                !results.initialLoading && (results.moreLoading || results.moreError != null ||
+                !results.initialLoading && (allHidden || results.moreLoading || results.moreError != null ||
                         results.sessionLimitReached || !results.hasMore)
             ) {
                 item(key = "model-page-footer") {
-                    ModelPageFooter(
+                    if (allHidden && results.canLoadMore && results.moreError == null) {
+                        ModelHubAction("Load more models", onClick = viewModel::loadNextPage)
+                    } else ModelPageFooter(
                         loadedCount = results.models.size,
                         loading = results.moreLoading,
                         error = results.moreError,
                         hasMore = results.hasMore,
                         sessionLimitReached = results.sessionLimitReached,
                         onLoadMore = viewModel::loadNextPage,
-                        onStartOver = viewModel::restartCurrentQuery,
+                        onStartOver = viewModel::loadModels,
                     )
                 }
             }
@@ -608,6 +661,7 @@ internal fun <T> LazyListScope.modelHubResultItems(
         itemsIndexed(
             items = models,
             key = { _, model -> itemKey(model) },
+            contentType = { _, _ -> "catalog-model" },
         ) { index, model ->
             Box(
                 modifier = Modifier

@@ -4,8 +4,8 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 repo_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd -P)
 
-expected_llama=f46bc30cb6a7f68a67e34a00061e20a4ad1eff43
-expected_diffusion=c92d73c408515c94beef32161bb5960764fde7a0
+expected_llama=525dba5653262812d0a607e9ef1d81a9c74a2fee
+expected_diffusion=0a45f1ec4c4dde81ac8fe1b231bed42756498649
 llama_path="$repo_root/libraries/llama.cpp"
 diffusion_path="$repo_root/libraries/stable-diffusion.cpp"
 

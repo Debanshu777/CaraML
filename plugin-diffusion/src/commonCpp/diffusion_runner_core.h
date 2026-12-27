@@ -40,7 +40,7 @@ struct DiffusionModelConfig {
     float flow_shift = 0.0f;
     bool flow_shift_is_set = false;
     int n_threads = -1;
-    /** -1=auto-detect (PREDICTION_COUNT), 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=FLUX2_FLOW */
+    /** -1=auto-detect (PREDICTION_COUNT), 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=SEFI_FLOW */
     int prediction = -1;
     /** -1=model default, 0=discrete, 5=SGM uniform, 6=simple. */
     int sampling_scheduler = -1;
@@ -117,6 +117,8 @@ void diffusion_runner_core_release(int64_t handle);
 
 /** Returns the current step (0-based) and total steps for the ongoing generation. */
 void diffusion_runner_get_step_progress(int* step, int* total);
+void diffusion_runner_enable_previews(int64_t handle);
+PngResult diffusion_runner_take_preview(int64_t handle);
 
 /** Lightweight metadata from ModelLoader header scan. Heap-free, safe to return by value. */
 struct DiffusionMetadataResult {
@@ -294,6 +296,11 @@ std::string diffusion_runner_core_engine_version();
 std::string diffusion_runner_core_model_version(int64_t handle);
 
 #ifdef CARAML_DIFFUSION_NATIVE_TESTING
+#include "stable-diffusion.h"
+bool diffusion_runner_core_set_generation_options_for_test(
+    sd_opt_t *params, const DiffusionModelConfig &model, const ImageGenConfig &image);
+PngResult diffusion_runner_core_encode_png_for_test(const sd_tensor_t *image);
+
 struct DiffusionContextParamsForTest {
     std::string backend;
     std::string params_backend;

@@ -11,6 +11,7 @@ import com.debanshu777.caraml.core.platform.ResourcePoolConfidence
 import com.debanshu777.caraml.core.platform.ThermalState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test

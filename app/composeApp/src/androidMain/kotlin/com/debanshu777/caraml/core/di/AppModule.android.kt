@@ -2,7 +2,19 @@ package com.debanshu777.caraml.core.di
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.os.SystemClock
+import android.util.Log
 import com.debanshu777.caraml.core.storage.AppDatabase
+import com.debanshu777.caraml.core.speech.AndroidOfflineSpeechService
+import com.debanshu777.caraml.core.speech.AndroidOnboardingSpeechEngine
+import com.debanshu777.caraml.core.speech.SpeechService
+import com.debanshu777.caraml.core.speech.UnavailableSpeechService
+import com.debanshu777.caraml.core.download.OnboardingRuntimeSupport
+import com.debanshu777.caraml.core.download.OnboardingCapability
+import com.debanshu777.caraml.core.download.OnboardingArchivePreparer
+import com.debanshu777.caraml.core.download.JavaOnboardingArchivePreparer
+import com.debanshu777.caraml.sdk.plugin.speech.KittenVoice
+import com.debanshu777.caraml.sdk.plugin.speech.SherpaDictationRecognizer
 import com.debanshu777.caraml.core.storage.getDatabaseBuilder
 import com.debanshu777.caraml.core.storage.getRoomDatabase
 import com.debanshu777.caraml.core.recommendation.storage.RecommendationDatabaseOwner
@@ -23,6 +35,34 @@ import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 
 actual val platformHuggingFaceModule: Module = module {
+    single<OnboardingArchivePreparer> { JavaOnboardingArchivePreparer() }
+    single<OnboardingRuntimeSupport> {
+        OnboardingRuntimeSupport { capability ->
+            when (capability) {
+                OnboardingCapability.CHAT -> true
+                OnboardingCapability.DICTATION -> SherpaDictationRecognizer.isAvailable()
+                OnboardingCapability.READ_ALOUD -> KittenVoice.isAvailable()
+            }
+        }
+    }
+    single<SpeechService> {
+        if (!SherpaDictationRecognizer.isAvailable() || !KittenVoice.isAvailable()) return@single UnavailableSpeechService()
+        val context = get<Context>()
+        val traceEnabled = context.packageManager.getApplicationInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_META_DATA,
+        ).metaData?.getBoolean("com.debanshu777.caraml.ONBOARDING_SPEECH_TRACE") == true
+        val trace: (String) -> Unit = if (traceEnabled) {
+            { event -> Log.i("CaraMLOnboardingSpeech", "${SystemClock.elapsedRealtime()} $event") }
+        } else {
+            { _ -> Unit }
+        }
+        AndroidOfflineSpeechService(
+            context = context,
+            engine = AndroidOnboardingSpeechEngine(get()),
+            onTrace = trace,
+        )
+    }
     single<StoragePathProvider> { AndroidStoragePathProvider(KoinPlatform.getKoin().get<Context>()) }
 
     single<AppDatabase> {
@@ -56,3 +96,5 @@ internal actual fun platformIsDebugBuild(): Boolean {
     val applicationInfo = KoinPlatform.getKoin().get<Context>().applicationInfo
     return applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 }
+
+internal actual fun platformIsIos(): Boolean = false

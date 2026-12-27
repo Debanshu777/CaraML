@@ -67,8 +67,10 @@ class ChatReplyRegressionUiTest {
                             ChatMessage("prompt", MessageRole.User, "Explain dark matter in detail"),
                             ChatMessage("reply", MessageRole.Assistant, ""),
                         ), isGenerating = true),
-                        streamingState = StreamingState(streamingMessageId = "reply", streamingThinkingText = "Private reasoning",
-                            liveStats = LiveGenerationStats(128, 512, 128, 7.5)),
+                        streamingState = {
+                            StreamingState(streamingMessageId = "reply", streamingThinkingText = "Private reasoning",
+                                liveStats = LiveGenerationStats(128, 512, 128, 7.5))
+                        },
                         onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                         modifier = Modifier.requiredSize(390.dp, 740.dp),
                     )
@@ -84,7 +86,7 @@ class ChatReplyRegressionUiTest {
     }
     @Test
     fun detailsRemainAccessibleDuringGenerationWithoutResizingTheComposerAtLargeText() = runComposeUiTest {
-        var stats by mutableStateOf(LiveGenerationStats(7, 512, 7, 7.5))
+        var stats by mutableStateOf<LiveGenerationStats?>(LiveGenerationStats(7, 512, 7, 7.5))
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
                 MaterialTheme {
@@ -92,7 +94,7 @@ class ChatReplyRegressionUiTest {
                         generationMode = GenerationMode.Text, isConversation = true, isGenerating = true,
                         selectedModel = null, topModels = persistentListOf(), onSelectModel = {},
                         onDownloadModelClick = {}, onSendMessage = {}, onCancelGeneration = {},
-                        liveStats = stats, modifier = Modifier.requiredSize(320.dp, 200.dp),
+                        liveStats = { stats }, modifier = Modifier.requiredSize(320.dp, 200.dp),
                     )
                 }
             }
@@ -103,7 +105,14 @@ class ChatReplyRegressionUiTest {
         onNodeWithContentDescription("Generation details").performClick()
         onNodeWithText("127 tokens").assertIsDisplayed()
         onNodeWithText("Context: 127 / 512 tokens").assertIsDisplayed()
+        runOnIdle { stats = LiveGenerationStats(128, 512, 128, 7.5) }
+        onNodeWithText("128 tokens").assertIsDisplayed()
         onNodeWithText("Close").performClick()
+        onNodeWithContentDescription("Generation details").performClick()
+        runOnIdle { stats = null }
+        onNodeWithText("Live output").assertDoesNotExist()
+        runOnIdle { stats = LiveGenerationStats(1, 512, 1, 0.0) }
+        onNodeWithText("Live output").assertDoesNotExist()
         assertEquals(before, onNodeWithContentDescription("Stop generation").fetchSemanticsNode().boundsInRoot)
     }
 

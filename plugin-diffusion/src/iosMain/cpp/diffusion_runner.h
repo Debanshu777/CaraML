@@ -23,7 +23,7 @@ struct DiffusionModelConfigFFI {
     float flow_shift;
     int flow_shift_is_set;
     int n_threads;
-    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=FLUX2_FLOW */
+    /** -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=SEFI_FLOW */
     int prediction;
     int sampling_scheduler;
     /** Optional path to TAESD safetensors. Empty string = disabled. */
@@ -61,6 +61,9 @@ struct PngResultFFI *diffusion_runner_ios_txt2img(
         float *lora_strengths,
         int lora_count
 );
+void diffusion_runner_ios_enable_previews(long long handle);
+struct PngResultFFI *diffusion_runner_ios_take_preview(long long handle);
+void diffusion_runner_ios_progress(int *step, int *total);
 void diffusion_runner_ios_free_png(unsigned char *data);
 void diffusion_runner_ios_free_result(struct PngResultFFI *result);
 int diffusion_runner_ios_cancel_generation(long long handle);

@@ -1,0 +1,436 @@
+{
+  "status": "matched",
+  "profiles": [
+    "pin",
+    "candidate:pin"
+  ],
+  "blocks": 1,
+  "test": "speed",
+  "diagnostic": false,
+  "gpu_requested": 99,
+  "ctx": 4096,
+  "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+  "model_sha256": "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d",
+  "apk_sha256": {
+    "com.debanshu777.caraml.cppstudyprod": "846b0887e911786f49f48af1d2cd0198aa164bfbc3cd262f3947290cacd533fc",
+    "com.debanshu777.caraml.cppstudytune": "0656055d43f714c53e22615721b9a79e94e87b8df8a08866f9fba5e83983e3ae"
+  },
+  "native_sha256": {
+    "com.debanshu777.caraml.cppstudyprod": {
+      "libggml-base.so": "07baeaf5cc24dd7ff453330c9fd4e3a05065fd9e981bdb546e96f8bf7874cc21",
+      "libggml-cpu-android_armv8.0_1.so": "0c2df96e435eb68eff635fa3564a812ad67056501b39852b1f020e83747daf34",
+      "libggml-cpu-android_armv8.2_1.so": "723b182bd687d9db4dcd0b6bc366cf361d38b52eb6f8b5a45846f492562f8da1",
+      "libggml-cpu-android_armv8.2_2.so": "6554cc0bdab063301c31a76aa6430ac203243266dc10b056d0e96fade29e4c02",
+      "libggml-cpu-android_armv8.6_1.so": "12c13ffd9767c57c57d535d99b5473426eff1028761b737340af95ac0e7e6ccc",
+      "libggml-cpu-android_armv9.0_1.so": "0a7f5fee3f864b65f41edd1265faa8edad9878cf516fef6e8eabc72c48d1bccc",
+      "libggml-cpu-android_armv9.2_1.so": "cb9f74e21bcffdcbed485d8ea4887a2048d2b80da557e5e7afe1a24c0ef82c53",
+      "libggml-cpu-android_armv9.2_2.so": "90385278ab277109e37534c5cd43bc87bba1285d05e573a6d6cf22b7050727e8",
+      "libggml-vulkan.so": "dff3e97bd3650df1827363db5cafcc310309a60f9067f50edcb902cef8f63dc3",
+      "libggml.so": "fa714eaacb58a775d3eadba30df6d0182be48d411a4a01563e1292e246020265",
+      "libllama-common.so": "ec198a5cfbaa489b907eb0ee0e646f0edb7c8090cdb69b0c4a033c8c8076bd03",
+      "libllama.so": "b3e3b3d9c460e74f4f5f06c5d5bb6bd33bc72deb6910889ef92b895c8691c2cb",
+      "libllama_runner.so": "521ef5bf8088d39de17ea4157615d9fda7d6e49879612355ee3cf86c673c0998"
+    },
+    "com.debanshu777.caraml.cppstudytune": {
+      "libggml-base.so": "07baeaf5cc24dd7ff453330c9fd4e3a05065fd9e981bdb546e96f8bf7874cc21",
+      "libggml-cpu-android_armv8.0_1.so": "0c2df96e435eb68eff635fa3564a812ad67056501b39852b1f020e83747daf34",
+      "libggml-cpu-android_armv8.2_1.so": "723b182bd687d9db4dcd0b6bc366cf361d38b52eb6f8b5a45846f492562f8da1",
+      "libggml-cpu-android_armv8.2_2.so": "6554cc0bdab063301c31a76aa6430ac203243266dc10b056d0e96fade29e4c02",
+      "libggml-cpu-android_armv8.6_1.so": "12c13ffd9767c57c57d535d99b5473426eff1028761b737340af95ac0e7e6ccc",
+      "libggml-cpu-android_armv9.0_1.so": "0a7f5fee3f864b65f41edd1265faa8edad9878cf516fef6e8eabc72c48d1bccc",
+      "libggml-cpu-android_armv9.2_1.so": "cb9f74e21bcffdcbed485d8ea4887a2048d2b80da557e5e7afe1a24c0ef82c53",
+      "libggml-cpu-android_armv9.2_2.so": "90385278ab277109e37534c5cd43bc87bba1285d05e573a6d6cf22b7050727e8",
+      "libggml-vulkan.so": "0b3d5da962a3cc7700dbaebffd5a5fef6ef3fd2ac520ea29ce80ea126d9d3ed8",
+      "libggml.so": "fa714eaacb58a775d3eadba30df6d0182be48d411a4a01563e1292e246020265",
+      "libllama-common.so": "ec198a5cfbaa489b907eb0ee0e646f0edb7c8090cdb69b0c4a033c8c8076bd03",
+      "libllama.so": "b3e3b3d9c460e74f4f5f06c5d5bb6bd33bc72deb6910889ef92b895c8691c2cb",
+      "libllama_runner.so": "521ef5bf8088d39de17ea4157615d9fda7d6e49879612355ee3cf86c673c0998"
+    }
+  },
+  "device": "Pixel 9",
+  "android": "17",
+  "samples": [
+    {
+      "variant": "production",
+      "load": {
+        "probe": {
+          "preset": "pin",
+          "sparseHit": false,
+          "threads": 4,
+          "batchThreads": 4,
+          "batch": 256,
+          "microbatch": 64,
+          "mask": "4,5,6,7",
+          "mmap": true,
+          "capabilities": "0=191,1=191,2=191,3=191,4=741,5=741,6=741,7=1024"
+        },
+        "variant": "production",
+        "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+        "layers": 17,
+        "init_ms": 133.269694,
+        "load_ms": 276.839193,
+        "pss_kib": 484920,
+        "start_c": 36.2,
+        "thermal": 0,
+        "context": 4096,
+        "engine": "llama.cpp-1.2.0-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "stop": 2,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 2694.394899,
+          "first_ms": 3132.629111,
+          "decode_tps": 71.76069214752422,
+          "finish_ms": 0.380982,
+          "reply_ms": 3565.001467,
+          "peak_pss_kib": 759403,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "stop": 2,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 153.058879,
+          "first_ms": 254.246135,
+          "decode_tps": 70.65202997367898,
+          "finish_ms": 0.686483,
+          "reply_ms": 1599.550742,
+          "peak_pss_kib": 931272,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "stop": 2,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 91.269327,
+          "first_ms": 255.234659,
+          "decode_tps": 76.2507457903107,
+          "finish_ms": 0.30546,
+          "reply_ms": 557.176513,
+          "peak_pss_kib": 931280,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 1028840,
+        "VmHWM": 1030776,
+        "RssAnon": 126268,
+        "RssFile": 887692,
+        "gguf_rss_kib": 5320,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 36.2,
+        "pss_kib": 920520,
+        "thermal": 0,
+        "event": "complete"
+      },
+      "block": 1,
+      "profile": "pin",
+      "battery_before_c": 36.2,
+      "native": [
+        {
+          "sample_us": 14727,
+          "decode_submit_us": 449664,
+          "wait_us": 398687,
+          "parse_us": 1538,
+          "parse_calls": 33,
+          "tokens": 32
+        },
+        {
+          "sample_us": 68523,
+          "decode_submit_us": 40283,
+          "wait_us": 1311895,
+          "parse_us": 2687,
+          "parse_calls": 97,
+          "tokens": 96
+        },
+        {
+          "sample_us": 13049,
+          "decode_submit_us": 10959,
+          "wait_us": 437002,
+          "parse_us": 371,
+          "parse_calls": 25,
+          "tokens": 24
+        }
+      ]
+    },
+    {
+      "variant": "production",
+      "load": {
+        "probe": {
+          "preset": "pin",
+          "sparseHit": false,
+          "threads": 4,
+          "batchThreads": 4,
+          "batch": 256,
+          "microbatch": 64,
+          "mask": "4,5,6,7",
+          "mmap": true,
+          "capabilities": "0=191,1=191,2=191,3=191,4=741,5=741,6=741,7=1024"
+        },
+        "variant": "production",
+        "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+        "layers": 17,
+        "shader_files": 0,
+        "init_ms": 22.917846,
+        "load_ms": 194.873454,
+        "pss_kib": 480779,
+        "start_c": 36.2,
+        "thermal": 0,
+        "context": 4096,
+        "engine": "llama.cpp-1.2.0-dev",
+        "event": "load"
+      },
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "stop": 2,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 2822.532798,
+          "first_ms": 3283.286053,
+          "decode_tps": 70.16792177348707,
+          "finish_ms": 0.322591,
+          "reply_ms": 3725.405967,
+          "peak_pss_kib": 766720,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "stop": 2,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 121.623901,
+          "first_ms": 254.081095,
+          "decode_tps": 75.08445357072354,
+          "finish_ms": 0.18396,
+          "reply_ms": 1519.506999,
+          "peak_pss_kib": 812279,
+          "thermal": 0,
+          "event": "turn"
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "stop": 2,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "prefill_ms": 84.44694,
+          "first_ms": 245.591756,
+          "decode_tps": 74.68905970240762,
+          "finish_ms": 0.286336,
+          "reply_ms": 553.821452,
+          "peak_pss_kib": 794088,
+          "thermal": 0,
+          "event": "turn"
+        }
+      ],
+      "memory": {
+        "VmRSS": 899280,
+        "VmHWM": 917620,
+        "RssAnon": 125656,
+        "RssFile": 759464,
+        "gguf_rss_kib": 5064,
+        "event": "memory"
+      },
+      "end": {
+        "end_c": 36.2,
+        "pss_kib": 787594,
+        "shader_files": 36,
+        "thermal": 0,
+        "event": "complete"
+      },
+      "block": 1,
+      "profile": "candidate:pin",
+      "battery_before_c": 36.2,
+      "native": [
+        {
+          "sample_us": 15859,
+          "decode_submit_us": 475731,
+          "wait_us": 402857,
+          "parse_us": 1470,
+          "parse_calls": 33,
+          "tokens": 32
+        },
+        {
+          "sample_us": 52645,
+          "decode_submit_us": 36581,
+          "wait_us": 1289875,
+          "parse_us": 2063,
+          "parse_calls": 97,
+          "tokens": 96
+        },
+        {
+          "sample_us": 12071,
+          "decode_submit_us": 10464,
+          "wait_us": 442019,
+          "parse_us": 367,
+          "parse_calls": 25,
+          "tokens": 24
+        }
+      ]
+    }
+  ],
+  "measure_startup": true,
+  "candidate_shader_cache": "empty",
+  "metrics": {
+    "load_ms": {
+      "medians": {
+        "pin": 276.839193,
+        "candidate:pin": 194.873454
+      },
+      "candidate:pin": {
+        "paired_percent": -29.60770767743135,
+        "lower": 1
+      }
+    },
+    "loaded_pss_kib": {
+      "medians": {
+        "pin": 484920,
+        "candidate:pin": 480779
+      },
+      "candidate:pin": {
+        "paired_percent": -0.8539552915944881,
+        "lower": 1
+      }
+    },
+    "init_ms": {
+      "medians": {
+        "pin": 133.269694,
+        "candidate:pin": 22.917846
+      },
+      "candidate:pin": {
+        "paired_percent": -82.80340765245548,
+        "lower": 1
+      }
+    },
+    "cold_first_ms": {
+      "medians": {
+        "pin": 3132.629111,
+        "candidate:pin": 3283.286053
+      },
+      "candidate:pin": {
+        "paired_percent": 4.809281171236601,
+        "lower": 0
+      }
+    },
+    "init_to_first_ms": {
+      "medians": {
+        "pin": 3542.737998,
+        "candidate:pin": 3501.0773529999997
+      },
+      "candidate:pin": {
+        "paired_percent": -1.1759448489704671,
+        "lower": 1
+      }
+    },
+    "followup_ms": {
+      "medians": {
+        "pin": 557.176513,
+        "candidate:pin": 553.821452
+      },
+      "candidate:pin": {
+        "paired_percent": -0.6021540610057996,
+        "lower": 1
+      }
+    },
+    "followup_first_ms": {
+      "medians": {
+        "pin": 255.234659,
+        "candidate:pin": 245.591756
+      },
+      "candidate:pin": {
+        "paired_percent": -3.7780539045051853,
+        "lower": 1
+      }
+    },
+    "high_water_rss_kib": {
+      "medians": {
+        "pin": 1030776,
+        "candidate:pin": 917620
+      },
+      "candidate:pin": {
+        "paired_percent": -10.977748802843678,
+        "lower": 1
+      }
+    },
+    "unloaded_pss_kib": {
+      "medians": {
+        "pin": 920520,
+        "candidate:pin": 787594
+      },
+      "candidate:pin": {
+        "paired_percent": -14.4403163429366,
+        "lower": 1
+      }
+    },
+    "first_ms": {
+      "medians": {
+        "pin": 254.246135,
+        "candidate:pin": 254.081095
+      },
+      "candidate:pin": {
+        "paired_percent": -0.0649134744958868,
+        "lower": 1
+      }
+    },
+    "reply_ms": {
+      "medians": {
+        "pin": 1599.550742,
+        "candidate:pin": 1519.506999
+      },
+      "candidate:pin": {
+        "paired_percent": -5.004139030932975,
+        "lower": 1
+      }
+    },
+    "decode_tps": {
+      "medians": {
+        "pin": 70.65202997367898,
+        "candidate:pin": 75.08445357072354
+      },
+      "candidate:pin": {
+        "paired_percent": 6.27359694929619,
+        "lower": 0
+      }
+    },
+    "peak_pss_kib": {
+      "medians": {
+        "pin": 931272,
+        "candidate:pin": 812279
+      },
+      "candidate:pin": {
+        "paired_percent": -12.777469955072206,
+        "lower": 1
+      }
+    }
+  }
+}

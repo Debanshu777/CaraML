@@ -1,5 +1,8 @@
 package com.debanshu777.caraml.features.chat.presentation.components
 
+import com.debanshu777.caraml.core.ui.components.BrandHorizon
+import com.debanshu777.caraml.core.ui.components.brandPalTint
+import androidx.compose.ui.platform.testTag
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.components.BrandButton
 import com.debanshu777.caraml.core.ui.components.BrandButtonStyle
@@ -12,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import com.debanshu777.caraml.core.ui.components.BrandPalAppearance
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -125,7 +130,7 @@ fun ModelLoadingScreen(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(20.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BrandPal(BrandPalState.Loading, Modifier.size(40.dp))
+            BrandHorizon(BrandPalAppearance.Write, Modifier.fillMaxWidth().height(112.dp), state = BrandPalState.Loading, palModifier = Modifier.testTag("chat-loading-pal"))
             Text("Loading model…", style = AppTheme.typography.activityTitle)
             Text("Getting everything ready for your idea.", style = AppTheme.typography.bodySmall, color = AppTheme.colors.onSurfaceVariant)
         }
@@ -145,7 +150,7 @@ fun ModelErrorScreen(
         contentPadding = PaddingValues(20.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BrandPal(BrandPalState.Error, Modifier.size(40.dp))
+            BrandPal(BrandPalState.Error, Modifier.size(40.dp), tint = brandPalTint())
             Text("Unable to load model", style = AppTheme.typography.stateTitle, color = AppTheme.colors.onSurface)
             Text(errorMessage, style = AppTheme.typography.bodyBase, color = AppTheme.colors.onSurfaceVariant)
             if (onRetryCurrentModelClick != null) {

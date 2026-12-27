@@ -1,0 +1,53 @@
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -11,6 +11,8 @@
+ #include <algorithm>
+ #include <cfloat>
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
+ 
+ // ggml_compute_forward_dup
+ 
+@@ -1988,6 +1990,40 @@
+ 
+     const int64_t ir0 = dr*params->ith;
+     const int64_t ir1 = MIN(ir0 + dr, nr);
++
++#ifdef __ANDROID__
++    // Keep the upstream row partition. Specialize the two-value LFM2
++    // convolution state followed by a single transposed F32 sequence.
++    static const bool fast_concat = [] {
++        const char * enabled = std::getenv("CARAML_FAST_CONCAT");
++        return enabled && std::strcmp(enabled, "1") == 0;
++    }();
++    if (fast_concat && dim == 0 && ne2 == 1 && ne3 == 1 && ne00 == 2 &&
++        dst->type == GGML_TYPE_F32 && src0->type == GGML_TYPE_F32 && src1->type == GGML_TYPE_F32 &&
++        nb00 == sizeof(float) && nb01 == 2*sizeof(float) &&
++        nb11 == sizeof(float) && nb10 == ne1*sizeof(float) &&
++        nb0 == sizeof(float) && nb1 == ne0*sizeof(float)) {
++        const float * state = (const float *) src0->data;
++        const float * input = (const float *) src1->data;
++        float * out = (float *) dst->data;
++        if (ne10 == 1) {
++            for (int64_t i = ir0; i < ir1; ++i) {
++                out[3*i + 0] = state[2*i + 0];
++                out[3*i + 1] = state[2*i + 1];
++                out[3*i + 2] = input[i];
++            }
++        } else {
++            for (int64_t i = ir0; i < ir1; ++i) {
++                out[ne0*i + 0] = state[2*i + 0];
++                out[ne0*i + 1] = state[2*i + 1];
++                for (int64_t j = 0; j < ne10; ++j) {
++                    out[ne0*i + 2 + j] = input[ne1*j + i];
++                }
++            }
++        }
++        return;
++    }
++#endif
+ 
+     for (int64_t ir = ir0; ir < ir1; ) {
+         int64_t i[4] = { 0, ir % ne1, (ir/ne1) % ne2, ir/(ne1*ne2) };

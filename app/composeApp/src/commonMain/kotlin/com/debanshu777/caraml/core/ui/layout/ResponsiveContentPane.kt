@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,11 +33,8 @@ fun ResponsiveContentPane(
     } else {
         modifier.fillMaxWidth()
     }
-    BoxWithConstraints(
-        modifier = outerModifier,
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        val policy = adaptiveLayoutPolicy(LocalAppWindowWidth.current ?: maxWidth, kind)
+    val pane: @Composable (Dp) -> Unit = { width ->
+        val policy = adaptiveLayoutPolicy(width, kind)
         val innerModifier = Modifier
             .widthIn(max = policy.maxContentWidth)
             .then(if (fillMaxHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
@@ -47,5 +45,13 @@ fun ResponsiveContentPane(
         ) {
             Box(modifier = innerModifier, content = content)
         }
+    }
+    // The app shell already measured the window. Only standalone panes need to
+    // subcompose their contents during layout to obtain a width.
+    val windowWidth = LocalAppWindowWidth.current
+    if (windowWidth != null) {
+        Box(outerModifier, contentAlignment = Alignment.TopCenter) { pane(windowWidth) }
+    } else {
+        BoxWithConstraints(outerModifier, contentAlignment = Alignment.TopCenter) { pane(maxWidth) }
     }
 }

@@ -105,6 +105,12 @@ does not emit these states automatically.
 | `nThreads` | Int | CPU thread count; `-1` selects the native default |
 | `runtimeBackend` | DiffusionRuntimeBackend | Explicit CPU, Metal, Vulkan or CUDA placement |
 | `offloadToCpu`, `keepClipOnCpu`, `keepVaeOnCpu` | Boolean | Parameter residency and component placement controls |
+| `flowShift` | Float | Positive infinity selects the model default. Explicit values must be finite and in `0..1000`. |
+| `samplingScheduler` | Int | `-1` uses the model default. `0`, `5`, and `6` select discrete, SGM uniform and simple. |
+| `freeParamsImmediately` | Boolean | Defaults to false. When enabled, request release of cached model weights and idle backend buffers after each generation. The next request reloads them. |
+| `maxVram` | String | Empty for the default, `-1` to reserve 1 GiB, a decimal GiB value or backend assignments such as `vulkan0=2`. |
+| `segmentedCompute`, `prefetch` | Boolean | Segmented execution requires a nonzero budget. Prefetch requires segmented execution. |
+| `autoFit` | Boolean | Opt in to native device and parameter selection. The app passes explicit plans and leaves this off. |
 
 ---
 
@@ -135,12 +141,30 @@ choices are defined by `SampleMethod.kt`; unknown names fall back to `EULER_A`.
 
 ---
 
+## Native options and output ownership
+
+The bridge targets [stable-diffusion.cpp master-1307-0a45f1e](https://github.com/leejet/stable-diffusion.cpp/tree/0a45f1e) and its [opaque options and tensor API](https://github.com/leejet/stable-diffusion.cpp/blob/0a45f1e/docs/guides/c_api.md). Kotlin, JNI and cinterop retain the existing entry points. Native code checks each option setter and calls `sd_ctx_preload_models` before publishing the handle. Context creation alone only copies the configuration. Preloading follows the upstream residency policy and does not guarantee every weight is already in device memory.
+
+The new engine can batch compatible positive and negative guidance passes. It also caches up to four text-conditioning results by default. These upstream defaults can trade working memory for less repeated work. A one-step Turbo run with guidance scale 1 does not exercise paired guidance, and timings from that workload cannot establish a gain for other models.
+
+Both preflight and load resolve backend assignments before constructing a context. A Vulkan text encoder stays on CPU. VAE placement follows the caller's plan. The previous upstream per-component planner is gone. For direct callers enabling `autoFit`, the bridge selects the upstream preferred device using physical GPU budgets, falls back to CPU without a usable GPU budget and requests CPU parameter storage when the estimated weights exceed the selected budget. This heuristic does not split models across GPUs. The context receives explicit placement with runtime auto-fit disabled. Available memory can change between a preflight and a later load.
+
+The chat client enables image previews on the loaded handle. During an image request, the bridge asks for a denoised `proj` frame on each sampling step and restores the ordinary callback on exit. `PreviewSlot` retains only the most recent single U8 projection up to 512 × 512. Polling takes ownership atomically and encodes a PNG outside the sampling thread. Replacement, cancellation and request teardown release unread frames. Android and desktop use JNI. iOS uses the same step counter and preview slot through cinterop. Rebuild the native bridge when updating the Kotlin API.
+
+Per-context progress callbacks publish only `sampling` events. A cancellation signal can bypass the operation gate. If it arrives during option setup, the first run event forwards it to the active context. Release removes the handle, requests cancellation and waits for the active operation before freeing the context.
+
+Each generation result owns its tensors until PNG encoding finishes. The bridge reads U8 `[channels, width, height]` frames directly and passes malloc-owned PNGs to JNI or iOS for release. Android and desktop video requests check the model-aligned frame count against the 256-frame and 16,777,216 combined-pixel limits before sampling. Encoding individual frames avoids allocating a second packed video tensor. The iOS bridge still does not expose video generation.
+
 ## GGML Sharing with llama.cpp
 
 Both runners use the pinned GGML source from `libraries/llama.cpp`.
 `GgmlUnified.cmake` configures that source first and lets stable-diffusion.cpp
 reuse its targets instead of configuring a second GGML tree. Static/shared
 linkage and runtime backend libraries depend on the selected platform profile.
+Upstream's shared-GGML compatibility mode disables tensorwise INT8 and ConvRot
+kernels and converts FP8 weights to F16 on load. Its compatibility layer also
+reports no ordered GPU submissions or device event waits, so some segmented
+transfer optimizations require the diffusion repository's own GGML fork.
 
 ---
 
@@ -158,38 +182,11 @@ The merged iOS `.a` includes both `llama_runner` and `diffusion_runner` objects.
 
 ---
 
+## Verification
+
+`./gradlew verifyProject` runs native tests for placement and budget resolution, option round trips, tensor-to-PNG ownership and sampling progress. `CARAML_NATIVE_PARITY=true ./gradlew :plugin-diffusion:jvmTest` additionally checks corrupt safetensors rejection and repeated cleanup. Successful generation requires a compatible local model and separate runtime verification.
+
 ## Recent Changes
 
-- Android/JVM now share `DiffusionRunner.java.kt` and use small platform library loaders. JNI signatures and handle ownership are unchanged; usage and configuration examples reflect the current bridge API.
-- Bridge implementation moved from `diffusionRunner` into `plugin-diffusion`; platform package names and native symbols remain compatible. Consumer rules preserve JNI descriptor classes.
-
-
-- JNI now converts Kotlin UTF-16 to standard UTF-8 and native metadata to UTF-16 without modified-UTF-8 APIs; Android consumer rules preserve JNI-reflected config/metadata names and the wrapper floor matches the native engine at API 28.
-
-<!-- Updated at end of each Claude Code session -->
-
-- Preflight exception paths return fresh bounded results without assigning a large aggregate, avoiding the GCC 13 `gimple_add_tmp_var` compiler crash seen on Ubuntu CI; segmented-compute verification uses a host-neutral wildcard max-VRAM budget
-- The runner now targets stable-diffusion.cpp `c92d73c` against llama.cpp's single shared GGML, with segmented execution and prefetch represented and validated independently
-- JNI and iOS now expose bounded engine/model identity and effective video FPS; native load applies the exact admitted placement and max-VRAM plan with upstream auto-fit disabled
-- Opt-in native parity verifies bounded corrupt safetensors rejection and repeat-cleanup via `CARAML_NATIVE_PARITY=true ./gradlew :plugin-diffusion:jvmTest`; successful diffusion load remains a physical-device gate because no small redistribution-safe fixture is pinned
-- `DiffusionModelConfig` now carries explicit CPU, Metal, Vulkan, or CUDA runtime placement independently of parameter residency; JNI and iOS use stable explicit integer values rather than enum ordinals
-- Preflight initializes and reports only devices selected by the resolved runtime/parameter plan; a failing unused registry device no longer invalidates a valid plan
-- Added fixed-layout Android/JVM/iOS preflight, backend-registry and feature-probe APIs; model load and preflight share the pinned engine's bounded max-VRAM/auto-fit resolution
-- Preflight now reports lossless configured source role/ordinal evidence separately from bundle-internal tensor subdivisions, emits external TAESD as its own source with VAE placement, preserves pinned max-VRAM and streaming semantics, and identifies backend devices canonically across platform ABIs
-- Native contexts now use reference-counted handles, per-handle operation locking, asynchronous cancellation, and scoped image/PNG cleanup across JNI and iOS FFI
-- Video output is capped by combined frame-pixels; iOS reports video unsupported until a native video ABI replaces the removed repeated-still emulation
-- Added bounded validation for prompts, dimensions/pixel area, steps, CFG, video frames, and LoRA inputs before native allocation
-- JNI model configuration now owns string storage per invocation; iOS string pointers remain inside their allocation scope; JNI/iOS C boundaries return controlled failures for native exceptions
-- Missing native libraries degrade to a recoverable load error, cancellation is rethrown, and sensitive prompts/model paths are no longer included in app-owned diagnostics
-- iOS framework/cinterop tasks now depend explicitly on the matching native static-library merge task
-- Vulkan runtime plans keep CLIP and VAE on CPU for unsupported mobile F16 pipelines; auto-fit applies that safety only to components actually resolved to Vulkan, never ambient devices
-- DiffusionModelConfig extended: `taesdPath`, `vaeTiling`, `freeParamsImmediately` fields; `flowShift` now actually plumbed into `sd_sample_params_t.flow_shift` via `SdHandle` cache (per-gen overrides default)
-- SampleMethod gained `fromName(String)` resolver so registry string samplers ("euler", "euler_a", "lcm", etc.) map to the right enum
-- JNI + iOS FFI (`.def` / `.h` / `.cpp`) updated in lockstep with new model-config fields
-- Initial implementation of diffusion runner (llama/diffusion GGML sharing)
-- DiffusionInferenceRepository wired to chat UI (feature/diffusion-chat-window)
-- Added `DiffusionModelMetadata` data class (architecture string, dominantQuantType, estimatedRamBytes)
-- `DiffusionRunner` expect class gained `getDiffusionModelMetadata(modelPath)` — Android/JVM actuals use JNI `nativeGetDiffusionModelMetadata`, iOS actual uses cinterop `diffusion_runner_ios_get_metadata` with `CValue<DiffusionMetadataResultFFI>.useContents {}`
-- C++ layer: `diffusion_runner_core_get_metadata()` uses stable-diffusion.cpp `ModelLoader` to read GGUF headers without loading weights; JNI wrapper constructs `DiffusionModelMetadata` via `NewObject`; iOS FFI wrapper exposes `DiffusionMetadataResultFFI` struct via `.def`
-- Smart install system tracks component files (VAE, CLIP, T5) via `ComponentRepository`
-- `VideoGenParams` added for future txt2vid support
+- Migrated to checked C options, per-context sampling events and owned results at `master-1307-0a45f1e`. Kept the shared llama.cpp GGML build and Kotlin/JNI/iOS entry points.
+- Added explicit flow-shift validation, model-aligned frame bounds and opt-in cache release after generation.

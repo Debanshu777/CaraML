@@ -50,9 +50,10 @@ class CaraMLTopBarUiTest {
         }
 
         val style = textStyleFor("Models workspace")
-        assertEquals(24.sp, style.fontSize)
+        assertEquals(25.sp, style.fontSize)
         assertEquals(32.sp, style.lineHeight)
         assertEquals(FontWeight.SemiBold, style.fontWeight)
+        assertEquals(0.sp, style.letterSpacing)
     }
 
     @Test

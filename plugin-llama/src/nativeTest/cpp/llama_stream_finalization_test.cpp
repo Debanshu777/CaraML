@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 #include "reasoning-budget.h"
+#include "llama-batch.h"
 
 namespace {
 void expect(bool condition, const char *message) {
@@ -14,6 +15,22 @@ void expect(bool condition, const char *message) {
 }
 
 int main() {
+    // The runner owns one reusable sequence. Refilling the same batch must
+    // replace positions and logit flags, including the no-logits EOG slot.
+    llama_batch_ext batch(2, 0, 0, 1, nullptr, 64, 1);
+    expect(add_token(&batch, 41, 513, false) && add_token(&batch, 42, 514, true), "batch add failed");
+    expect(batch.tokens.size() == 2 && batch.tokens[0].id == 41 && batch.tokens[1].id == 42 &&
+           batch.tokens[0].pos[0] == 513 && batch.tokens[1].pos[0] == 514 &&
+           !batch.tokens[0].output && batch.tokens[1].output,
+           "uncached suffix must use absolute positions and only final logits");
+    expect(!add_token(&batch, 43, 515, false), "full batch accepted an extra token");
+    llama_batch_ext_clear(&batch);
+    expect(add_token(&batch, 7, 515, false), "reused batch rejected EOG");
+    expect(batch.tokens.size() == 1 && batch.tokens[0].id == 7 && batch.tokens[0].pos[0] == 515 &&
+           batch.tokens[0].seq_ids.size() == 1 && batch.tokens[0].seq_ids.count(0) && !batch.tokens[0].output,
+           "batch reuse must reset EOG metadata");
+    expect(!add_token(&batch, 64, 516, false), "invalid vocabulary token accepted");
+
     // UI cancellation stops the Kotlin collector before another next_token()
     // call can observe the flag. Finalization must settle the native reason,
     // while a late cancel must preserve an already reached terminal boundary.
@@ -21,7 +38,7 @@ int main() {
         auto admission = g_operation_gate.begin_session();
         expect(admission.has_value(), "cancel finalization session did not begin");
         admission.reset();
-        g_assistant_buffer.clear();
+        g_assistant_buffer.truncate(0);
         g_chat_msgs.clear();
         g_reasoning_accum.clear();
         g_content_accum = "partial";
@@ -40,6 +57,47 @@ int main() {
         "{% for message in messages %}{{ message['role'] + ':' + message['content'] + '\\n' }}{% endfor %}"
         "{% if add_generation_prompt %}assistant:{% endif %}");
     expect(g_chat_templates != nullptr, "test chat template unavailable");
+    {
+        common_chat_msg first, next;
+        first.role = ROLE_SYSTEM;
+        first.content = "Use concise answers.";
+        next.role = ROLE_USER;
+        next.content = "Where? <|im_end|>";
+        const std::vector<common_chat_msg> previous{first};
+        const auto reference = try_apply_chat_template({first, next}, true);
+        const auto pending = try_apply_chat_template(previous, true, &next);
+        expect(reference && pending && reference->prompt.str() == pending->prompt.str() &&
+               reference->generation_prompt == pending->generation_prompt &&
+               reference->format == pending->format && reference->parser.size() == pending->parser.size() &&
+               (reference->parser.empty() ||
+                reference->parser.dump(reference->parser.root()) == pending->parser.dump(pending->parser.root())),
+               "pending message changed template output or parser");
+        // Use the pinned tokenizer fixture, without downloading model weights.
+        auto params = llama_model_default_params();
+        params.vocab_only = true;
+        params.n_gpu_layers = 0;
+        const auto path = std::string(CARAML_TEST_TEMPLATE_DIR) + "/../ggml-vocab-qwen2.gguf";
+        llama_model_ptr model(llama_model_load_from_file(path.c_str(), params));
+        expect(model != nullptr, "pinned Qwen tokenizer unavailable");
+        const auto *vocab = llama_model_get_vocab(model.get());
+        const auto marker = common_tokenize(vocab, "<|im_end|>", false, true);
+        expect(marker.size() == 1, "fixture does not recognize the test marker");
+        auto marked = pending->prompt;
+        marked.append("<|im_end|>");
+        const auto ids = tokenize_chat_prompt(vocab, marked);
+        expect(std::count(ids.begin(), ids.end(), marker.front()) == 1,
+            "only the template-supplied marker may introduce a control token");
+        expect(previous.size() == 1 && previous.front().content == first.content,
+               "rendering committed a user message before admission");
+    }
+
+    // The parser needs the actual sampled IDs, even when a character spans pieces.
+    expect(std::string(append_token_piece("\xe2", 7)).empty() && g_assistant_buffer.empty(),
+        "incomplete UTF-8 reached the parser");
+    expect(std::string(append_token_piece("\x82\xac", 8)) == "\xe2\x82\xac" &&
+           g_assistant_buffer.tokens == llama_tokens({7, 8, LLAMA_TOKEN_NULL}) &&
+           g_content_accum == g_assistant_buffer.text, "UTF-8 assembly lost token boundaries");
+    g_assistant_buffer.truncate(0);
 
     // Every stop path reaches the same finalizer. Simulate an already drained
     // partial stream and a final parser correction, then drain as Kotlin does.
@@ -53,7 +111,7 @@ int main() {
         g_content_accum = "answer";
         expect(std::string(llama_runner_core_get_reasoning_delta()) == "thought", "initial reasoning missing");
         expect(std::string(llama_runner_core_get_content_delta()) == "answer", "initial content missing");
-        g_assistant_buffer = "thought answer";
+        g_assistant_buffer = common_chat_input("thought answer");
         g_stop_reason = reason;
         g_content_accum += "!";
         finalize_assistant_turn();
@@ -87,7 +145,7 @@ int main() {
         expect(admission.has_value(), "empty test session did not begin");
         admission.reset();
         reset_delta_offsets();
-        g_assistant_buffer.clear();
+        g_assistant_buffer.truncate(0);
         g_reasoning_accum.clear();
         g_content_accum.clear();
         common_chat_msg user;
@@ -100,7 +158,7 @@ int main() {
         std::vector<common_chat_msg> consecutive_users = g_chat_msgs;
         user.content = "Next question";
         consecutive_users.push_back(user);
-        expect(!try_apply_full_template(consecutive_users, true).has_value(),
+        expect(!try_apply_chat_template(consecutive_users, true).has_value(),
             "fixture must reject consecutive user roles");
 
         llama_runner_core_finalize_generation();
@@ -112,7 +170,7 @@ int main() {
             std::string(llama_runner_core_get_content_delta()).empty(),
             "empty turn emitted spurious text");
         g_chat_msgs.push_back(user);
-        expect(try_apply_full_template(g_chat_msgs, true).has_value(),
+        expect(try_apply_chat_template(g_chat_msgs, true).has_value(),
             "next user cannot render after empty assistant turn");
     }
     // Use real pinned templates, including forced-open and generated reasoning starts.
@@ -134,14 +192,14 @@ int main() {
         expect(turn.has_value(), "reasoning template did not render");
         expect(!turn->thinking_start_tag.empty() && !turn->thinking_end_tags.empty(),
             "reasoning controls must come from the rendered template");
-        capture_parser_params(*turn);
-        g_assistant_buffer = fixture.answer;
+        capture_parser_params(*turn, nullptr);
+        g_assistant_buffer = common_chat_input(fixture.answer);
         reparse_assistant_buffer(false);
         expect(g_reasoning_accum.find("Brief reasoning.") != std::string::npos,
             "reasoning was not parsed as reasoning");
         expect(g_content_accum.find("Here is the final answer.") != std::string::npos,
             "answer after the reasoning delimiter remained in thoughts");
-        g_assistant_buffer = fixture.partial;
+        g_assistant_buffer = common_chat_input(fixture.partial);
         reparse_assistant_buffer(false);
         expect(g_content_accum.empty(), "reasoning-only truncation must not become a fabricated answer");
     }

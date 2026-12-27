@@ -6,6 +6,10 @@ Shared Compose Multiplatform app code targeting **Android**, **iOS (arm64 + simu
 
 ## Platforms
 
+The shared Android target and the Android launcher use the same major and minor compile SDK from the [version catalog](../../gradle/libs.versions.toml). See [setup](../../docs/getting-started.md) for both required SDK platforms. Keep `androidResources.enable` on so shared Compose assets, including the bundled fonts, reach the APK.
+
+On Android and iOS, setup starts at 209.2 MiB for chat. The [onboarding repository](../../docs/architecture.md#onboarding-setup-and-speech) persists the chosen capabilities, schedules their missing files and enables chat as soon as LFM2.5 verifies. Desktop continues to use Models.
+
 | Target | Entry Point |
 |--------|-------------|
 | Android | `../androidApp/src/main/…/MainActivity.kt` + `CaraMLApplication.kt`; shared actuals in `src/androidMain` |
@@ -52,28 +56,38 @@ com.debanshu777.caraml/
 
 ### chat
 
-LLM and diffusion inference chat interface.
+LLM and diffusion inference chat interface. `ChatInputBar` shares one compact model/speech/Send toolbar between empty and ongoing conversations. Model selection is a text action at normal text size and a named icon during recording or enlarged text; the picker and accessibility label retain the full model identity. Send, dictation, recording Stop/Discard and transcription Cancel use 48dp icon targets with tooltips and keyboard focus rings. Replies support Copy and optional speaker/Pause/Resume/Stop controls. The chart opens live output and context usage during generation, then count, speed and elapsed time when available. The reply shows the count beside the chart when space permits. A user can draft the next message during generation while Send remains Stop. Errors and live waiting/generation phases remain explicit.
+
+The first turn uses a short on-device heading. Later turns use the start of the prompt as a title. Source Serif 4 supplies assistant prose and headings, with bundled regular, italic, bold and bold italic faces. DM Sans keeps prompts, labels and tables compact. Code uses platform monospace. `ChatMarkdownContent` appends unseen content to the incremental renderer and resets it on replacement. `ChatMarkdownComponents` wraps table cells and preserves indentation, Copy and horizontal scrolling for code.
+
+`AmbientCanvas` in `core/ui/components` draws stationary grain and three drifting pools of the active theme’s primary, secondary and tertiary colors. The editor samples only this artwork through Haze. Creative screens run a 32-second loop until the editor gains focus. Focus pauses the clock without changing the light’s position. Other screens settle after 900 ms. Reduced motion skips both. Android 13 and newer use a native `RuntimeShader` on hardware canvases. Android 12 and newer support preview blur. Earlier releases retain the preview and progress indicator with no blur. JVM and iOS compile the same source through Skia from `src/skiaMain/kotlin`, shared by those targets because ShaderX 0.2.0 calls an older Skiko background API. Unsupported renderers use radial gradients and a tiled grain brush. The editor and reply bounds are independent of frame-by-frame motion. Setup, transfers, install bundles and generation use the same `ProgressTicks` scale for known progress. The animation is read during drawing and accessibility updates. Reduced motion shows the reported value immediately. `StreamingParagraph` uses the Markdown text layout to tint and lift the latest appended glyphs. Completed answers use the normal renderer.
+
+`BrandHorizon` draws the mode-specific welcome, onboarding illustration and search loading state. `ReplyWave` reads animation state during drawing. `DevelopingImage` displays the latest projection or an illustrated placeholder until the saved PNG decodes. Desktop and iOS use ShaderX for preview blur. It is resolved from Maven Central through the [catalog](../../gradle/libs.versions.toml). No sibling checkout is needed. Reduced motion disables looping and zoom. Disabling Soft effects bypasses the preview filter.
+
+Filters use spacing between individual choices, with a quiet rail/footer boundary. Model and artifact rows keep lighter separators between entries and omit the trailing separator. The model picker and technical metric group omit redundant internal rules. Run the `ComposerReflowUiTest` component and `ChatWindowUiTest` full-screen screenshot matrices described in [development](../../docs/development.md#composer-and-reply-control-regressions).
 
 **Key files:**
 - `ChatViewModel.kt` — inference orchestration, model lifecycle, state management
 - `ChatUiState.kt` — UI state sealed class
-- `GenerateResponseUseCase.kt` — routes to LLM or diffusion based on selected model type
-- `GenerateResponseUseCase.kt` — streaming `Flow<String>` token consumption
+- `GenerateResponseUseCase.kt` — text generation and incremental reply measurements
+- `GenerateMediaUseCase.kt` — shared image and video settings, inference and transactional storage
 - `LocalModelGenerationClassifier.kt` — classifies model type from metadata
 - `ReasoningModelClassifier.kt` — detects thinking/reasoning model variants
 - `ManageContextUseCase.kt` — context window management, truncation
-- `ChatScreen.kt` — main chat Composable
+- `ChatScreen.kt` — route, editor placement and conversation state. Preview fixtures live in `ChatScreenPreviews.kt`.
+- `ChatWelcome.kt`, `StarterIdeas.kt` and `IdeaStamp.kt` — mode-specific prompts, local suggestions and Canvas illustrations
+- `ChatModelLoadActions.kt` — model recovery controls
 - `MessageBubble.kt` — markdown-rendered message display
-- `ChatMarkdownTypography.kt` — Material3 typography mapped to markdown styles
-- `GenerationStatsBar.kt` — live tokens/sec, TTFT, context % display
+- `ChatMarkdownContent.kt` — incremental live/completed reply rendering and corrected-output reset
+- `ChatMarkdownComponents.kt` — wrapping tables and accessible code blocks
+- `core/theme/ReadingMarkdownTypography.kt` — app typography mapped to Markdown roles
+- `GenerationStatsBar.kt` — live and final token counts, speed and available timing details
 
 **Inference flow:**
 ```
 ChatViewModel.sendMessage()
-  → GenerateResponseUseCase.invoke()
-    → LlamaInferenceRepository / DiffusionInferenceRepository
-      → LlamaRunner / DiffusionRunner (native)
-        → token Flow<String> → UI state update
+  → Text → GenerateResponseUseCase → RoutingInferenceRepository → llama.cpp or ONNX
+  → Image or video → GenerateMediaUseCase → DiffusionInferenceRepository → GeneratedMediaStore
 ```
 
 **Reasoning / thinking blocks:**
@@ -86,8 +100,8 @@ Responses from reasoning models are parsed into `<thinking>…</thinking>` + ans
 HuggingFace Hub integration for model discovery and download.
 
 **Key files:**
-- `ModelViewModel.kt` — search, filter (pipeline tag, sort), download orchestration
-- `DownloadedModelsViewModel.kt` — locally stored model management
+- `ModelViewModel.kt` — catalog, recommendations, local variant counts, model details and transfer controls
+- `DownloadedModelsViewModel.kt` — installed model list and removal
 - `SearchScreen.kt` — search, filters, recently viewed models, and downloaded-variant counts
 - `DownloadsScreen.kt` — transfer queue and searchable local models
 - `DetailsScreen.kt` — frosted navigation with a scroll-aware model title, a persistent overview, Variants/Model card/Technical details tabs, grouped metadata, a revision-pinned README reader, and GGUF files / complete ONNX bundle variants
@@ -207,9 +221,22 @@ The performance budgets are enforced only when both `CARAML_ENFORCE_RECOMMENDATI
 
 ## Model Hub avatars
 
-Search cards load author avatars through Coil Compose with SVG decoding and Ktor networking. Android uses OkHttp, iOS Darwin and desktop CIO; dependency versions live in `gradle/libs.versions.toml`. Avatars share the model monogram’s square frame, rounded corners, rotation and task colors. `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept `size: Dp = 36.dp`; pass, for example, `size = 48.dp` to choose the frame dimensions. Artwork fills the frame; initial typography and the 12 dp corner radius retain their existing sizes. The monogram remains visible while loading or after failure. Recommendation metadata acquisition runs independently of image loading.
+Search cards load author avatars through Coil Compose with SVG decoding and Ktor networking. Android uses OkHttp, iOS Darwin and desktop CIO; dependency versions live in `gradle/libs.versions.toml`. Avatars share the model monogram’s square frame, rounded corners and theme-derived task colors. `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept `size: Dp = 36.dp`; pass, for example, `size = 48.dp` to choose the frame dimensions. Artwork fills the frame; initial typography and the 12 dp corner radius retain their existing sizes. The monogram remains visible while loading or after failure. Recommendation metadata acquisition runs independently of image loading.
 
 ## Recent Changes
+
+- Model Hub uses one filter callback and derives ordering from the catalog selection. Details observes download errors separately from install progress. Shared byte formatting keeps fractional storage readings and compact install labels. See the [regression checks](../../docs/development.md#model-hub-migration-checks).
+- Search, Downloads and Settings inset the scrollable content when the keyboard opens. Drawer motion reads progress in the layer and restores focus for keyboard navigation on the same destination. Catalog rows use standard Compose prefetch and reuse the app window width. See the [interaction checks](../../docs/development.md#screen-review).
+
+- The welcome editor pauses the background on focus and scrolls into view above the keyboard. Pages own keyboard insets so the starter can wrap in portrait. The first edit or mode change removes **Change idea**.
+- Shared pages use one ambient canvas, round navigation actions and fine dividers. Chat and setup share `BrandHorizon`. Model cards use chat’s Markdown styles and convert embedded HTML badges to readable links when a label or host is available. Downloads keeps a single selection state and observes transfer progress separately from catalog filtering. See the [screen checks](../../docs/development.md#screen-review).
+- iOS app tests link the same merged engine archive and audio frameworks as the app. Shared test dispatchers use the multiplatform coroutine `Runnable`.
+- Updated the calibration namespace for the new llama.cpp and stable-diffusion.cpp pair. The minimum versions recorded for existing onboarding files still describe the earliest compatible engines.
+- [Mobile setup](../../docs/models.md#android-and-ios-onboarding-models) downloads LFM2.5 350M QAD by default. Chat, dictation and read-aloud controls follow their own verified files.
+
+- Setup keeps completed transfers in **Verifying** until SHA-256 validation finishes. Android prompts for notifications at most once per process. iOS validates the pinned chat payload before rebinding its path after a container change.
+- [Shared speech code](../../docs/architecture.md#onboarding-setup-and-speech) splits Whisper recordings and Kitten replies. Android uses `:plugin-speech` and iOS calls the local C bridge.
+- [Chat controls and Markdown](../../docs/demo.md#composer-and-reply-controls) adapt to keyboard and font size changes. Downloads retains repository owners while the compact chat picker uses short names.
 
 - Fixed the iOS restoration/command lock cycle and stale installation flags on retained detail re-entry. Regression tests cover startup order, newer stop intent, cancellation while waiting, deleted installations, same-batch reinstall, and stale local reads. Consolidated persisted-snapshot validation, removed unused DAO operations, migrated removal tests to the production selected-row transaction, and replaced legacy layout composition locals with explicit arguments.
 
@@ -221,14 +248,8 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 - Model details adds a full Model card tab with images, wrapping tables, and revision-aware relative links. Three swipeable text tabs retain the complete overview and pin below the top bar while scrolling. Switching pinned tabs opens the selected section at its beginning. The header shares search’s frosting and reveals the model name when the expanded title scrolls out of view. Technical facts remain grouped. Screen recreation reuses active requests and loaded data, and tab/scroll state survives changes between compact, rail, and sidebar navigation; the ViewModel prepares Markdown once per fetched document for reuse across tab changes. README retry remains independent of downloads. See the [model details guide](../../docs/models.md#model-details).
 
-- Dark mode now uses progressively lighter raised surfaces, subtle shared borders, dark button shadows, and a quieter background wash across the app. Light-mode colours are unchanged.
-
-- Models now separates subdued Recently viewed cards from an explicit Explore models or Search results heading, with tighter search spacing and consistent, lightly raised icon buttons. Icon buttons retain a thin 1dp contour and 2dp depth while sharing text buttons’ ink shadow. Both sizes use the shared subtle rim in dark mode.
-
 - Search keeps its state when Downloads opens. Filters sits inside the full-width field, Downloads in the Models app bar, and Device in the sidebar. Up to four recent model visits appear in a grid, and catalog search shows complete local variant counts.
 - Unified Model search and Downloads rendering in `ModelRow`, with pure presentation-state mappers and shared selection, repair, recommendation and avatar behavior.
-
-- Centered model-row avatars and selection icons vertically beside the row content.
 
 - Model row dividers start at the title column, after the avatar, and extend through the list’s trailing gutter to the content-pane edge.
 
@@ -250,3 +271,4 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 - Enabled Android Vulkan image plans and model-specific sampling; see [tested models and limits](../../benchmarks/diffusion/README.md).
 - Added format-aware GGUF/ONNX discovery, downloads, routing, streaming, and cancellation, with idle same-model session reuse. [Device measurements](../../benchmarks/onnx/README.md).
 - Reduced installed-model preparation work and isolated streaming state to the active chat row. [Performance evidence and caveats](../../benchmarks/android/README.md).
+- Each iOS speech build uses the headers and runtime for its own target. See [Apple setup and recovery](../../docs/troubleshooting.md#speech-runtime-preparation-fails).

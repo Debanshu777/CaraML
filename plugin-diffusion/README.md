@@ -18,6 +18,10 @@ resolution. The build scripts include this directory explicitly in both targets.
 
 ## Recent Changes
 
+- The app can opt in to low-resolution [sampling previews](docs/native-bridge.md#native-options-and-output-ownership) on Android, desktop and iOS. SDK generation events and output sinks are unchanged.
+- Gradle tracks the merged iOS archive as a link input for both frameworks and test executables. Updating a native pin now invalidates the simulator test binary.
+- Updated the [native bridge](docs/native-bridge.md#native-options-and-output-ownership) to stable-diffusion.cpp `master-1307-0a45f1e`. It validates model components before publishing a handle, filters progress by sampling stage and encodes PNGs directly from borrowed frame tensors. The existing `freeParamsImmediately` option now releases cached weights after a request. Explicit flow shifts must be in `0..1000`.
+
 - Consolidated Android/JVM runner implementation while preserving JNI descriptors, handle ownership, validation and cancellation. Platform library loading and existing diagnostics remain separate; Kotlin now supplies the plugin's standard library dependency.
 - JVM JNI loading uses the shared desktop resolver, supporting packaged resources and explicit SDK directory overrides. The desktop installed-image smoke initializes the selected runtime from relocated resources without a development library path.
 

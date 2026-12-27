@@ -21,20 +21,23 @@ Initialize the two **top-level** native submodules at their pinned commits. Recu
 | Tool | Requirement |
 | --- | --- |
 | Java | Full JDK 21 with JNI headers; set `JAVA_HOME` to the JDK |
-| Android SDK | Platform **37**, used by the current Gradle configuration; target SDK remains 36, minimum device API 28 |
-| Android NDK | **28.1.13356709** for the native engine |
+| Python | Not required for speech preparation. The existing plugin-onnx Apple runtime archive task uses Python 3 on iOS builds. |
+| Android SDK | Platform **37.2** for the app and **37.0** for the other Android modules. Target SDK 36 and minimum device API 28 |
+| Android NDK | **28.1.13356709** for chat and image generation, **28.2.13676358** for speech |
 | Android CMake | **3.31.1** |
 | Desktop native tools | CMake 3.22.1 or newer and a C/C++ compiler; macOS needs Xcode command-line tools |
-| iOS | macOS, full Xcode with an SDK supporting the configured iOS 17.2 deployment target; Apple Silicon simulator or arm64 device |
+| iOS | macOS, full Xcode with an SDK supporting the configured iOS 17.2 deployment target, CMake and Ninja; Apple Silicon simulator or arm64 device |
 
 The Gradle wrapper supplies Gradle. [The version catalog](https://github.com/Debanshu777/CaraML/blob/main/gradle/libs.versions.toml) and [native build configuration](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/build.gradle.kts) are authoritative when versions change.
+
+Desktop and iOS resolve [ShaderX](https://github.com/Debanshu777/ShaderX) from Maven Central for chat preview blur. Android uses platform effects to preserve API 28 support. Desktop and iOS share the chat background shader adapter in `app/composeApp/src/skiaMain/kotlin`. Gradle includes it automatically. A local ShaderX checkout and a separate preview decoder are unnecessary. Rebuild the native diffusion library alongside the app to enable live projections.
 
 The full Gradle build configures Android modules even when running desktop. Set `ANDROID_HOME` or create an untracked `local.properties` containing your actual `sdk.dir`. The [portable SDK test path](development.md#test-without-native-engines) avoids app/native producer configuration.
 
 Install the Android packages with Android Studio's SDK Manager, or with `sdkmanager` on your PATH:
 
 ```bash
-sdkmanager "platforms;android-37" "platform-tools" "ndk;28.1.13356709" "cmake;3.31.1"
+sdkmanager "platforms;android-37.0" "platforms;android-37.2" "platform-tools" "ndk;28.1.13356709" "ndk;28.2.13676358" "cmake;3.31.1"
 sdkmanager --licenses
 ```
 
@@ -69,7 +72,7 @@ adb install -r app/androidApp/build/outputs/apk/debug/androidApp-debug.apk
 
 Use a connected Android device with USB debugging enabled, or an emulator. Physical hardware is needed for meaningful inference performance measurements.
 
-The default build enables Vulkan on arm64 and packages an x86_64 CPU fallback. Install Vulkan and SPIR-V headers first:
+Gradle compiles the pinned speech JNI library with Android SDK CMake and the speech NDK. The first build downloads the source and wrapper. Install Vulkan and SPIR-V headers for the default Vulkan backend.
 
 ```bash
 # macOS
@@ -82,7 +85,17 @@ sudo apt-get install libvulkan-dev spirv-headers
 ./gradlew :app:androidApp:assembleDebug
 ```
 
-The shader compiler comes from the NDK. CPU remains a runtime option. Vulkan support and benefit depend on the model and device. See [native build details](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/README.md).
+The first Vulkan build fetches SHA-256-pinned Shaderc, glslang, SPIRV-Tools and SPIRV-Headers sources. The app compiles requested variants on the device without downloading anything. The Android launcher can reuse up to 32 MiB of compiled shaders in its private code cache across processes. The first run after eviction or a native build change may recompile shaders. To supply those sources locally, use `-PcaramlShadercSourceDir=/absolute/path/to/shaderc` with a populated Shaderc v2026.4 checkout. CPU remains a runtime option. Vulkan support and benefit depend on the model and device. See [native build details](https://github.com/Debanshu777/CaraML/blob/main/nativeEngine/README.md).
+
+#### Android and iOS onboarding setup
+
+A fresh Android or iOS install opens **Set up local AI**. The default is **209.2 MiB** for LFM2.5 350M QAD chat. At a steady 10 Mbit/s that transfer takes about 2 minutes 55 seconds before network overhead and verification. Choose **Dictation** (+98.8 MiB) or **Read aloud** (+35.8 MiB) independently. Both start unchecked. The button shows the selected download size. [Compare storage requirements](models.md#android-and-ios-onboarding-models) and [Pixel 9 results](benchmarks.md#small-chat-models-on-pixel-9).
+
+Gradle builds sherpa-onnx for the selected target. Android shares the text plugin’s ONNX Runtime. iOS uses the same Apple runtime archive as text inference and requires Xcode, CMake, Ninja, curl and Python 3. Run the first Apple build online so Gradle can cache the pinned Microsoft.ML.OnnxRuntime package from NuGet. A cached CocoaPods zip alone cannot supply this build. [Speech checks](development.md#offline-speech-verification)
+
+For iOS IDE builds, set `-PCMAKE_PATH` and `-PNINJA_PATH` to absolute executable paths if automatic discovery fails. [Speech build recovery](troubleshooting.md#speech-runtime-preparation-fails)
+
+Choose **Install models** to download your selection or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. If a restart pauses the download, choose **Resume setup**. The queue keeps your choices until it finishes. Reopen **Settings → Set up local AI** to resume, or **Local AI setup → Manage** once ready. Your existing chat model selection is kept when it remains available. Choose **Start chatting** as soon as chat is ready. Speech controls appear as each corresponding download verifies. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
 
 ### iOS
 
@@ -95,7 +108,9 @@ For separate native build diagnostics:
 ./gradlew :nativeEngine:mergeLlamaRunnerStaticIosSimulatorArm64
 ```
 
-Intel iOS simulators are not configured. The Kotlin framework and Xcode target use iOS 17.2 as the deployment minimum; use an Xcode SDK that can build it.
+Intel iOS simulators are not configured. The Kotlin framework and Xcode target use iOS 17.2 as the deployment minimum. Use an Xcode SDK that can build it. Gradle checks each speech archive for arm64 with Xcode’s `lipo`.
+
+The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requires Python 3.11+, ADB, `aapt2`, a local GGUF and a dedicated arm64 device. Its Gradle init script is specific to the isolated benchmark. The original comparison uses separate reference and production test APKs. The [inference protocol](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) also supports a separate candidate package. Only its dedicated build enables experimental native code. Build the app normally for everyday use.
 
 ## 4. Have your first conversation
 

@@ -6,6 +6,46 @@ CMake profile. It separates model loading, generation through PNG encoding, and
 the approximate times of sampling progress callbacks. It does not include model
 discovery, download, admission UI, or drawing the finished image.
 
+## Native engine upgrade
+
+The [Pixel 9 SD-Turbo record](results/pixel9-sd-turbo-upstream-2026-12-26.json)
+compares the native libraries from CaraML `0c82951f` with llama.cpp b13719
+and stable-diffusion.cpp master-1307. Each trial used a fresh process, the
+same Android instrumentation, model digest and seed 42. The prompt asked
+for a red ceramic teapot by a window. The isolated test package kept the
+model in private storage across runs. For the control we packaged all arm64
+libraries from the old APK with the same benchmark code and verified each
+library hash. Generated images remain in the local build directory.
+
+At 256 × 256 with one Euler step, EPS prediction, simple scheduling and CFG 1,
+the old Vulkan output showed colored noise. Both upgraded runs showed a
+recognizable teapot and produced byte-identical PNGs, including after the
+Android Q6_K change. The diffusion model and VAE ran on Vulkan, the text
+encoder ran on CPU, and weights were assigned to CPU on all three runs.
+
+| Trial in execution order | Load | Generation | Process PSS after generation |
+| --- | ---: | ---: | ---: |
+| Upgrade before Q6_K change | 1.19 s | 28.21 s | 2,096 MiB |
+| Previous libraries | 0.13 s | 15.83 s | 2,331 MiB |
+| Final upgrade | 1.17 s | 28.48 s | 2,229 MiB |
+
+This is a functional check on one prompt and one phone. First use includes
+the cost of setting up GPU pipelines. Process PSS was sampled after PNG
+encoding and can miss peaks. These trials cannot establish general quality
+or speed. The separate [macOS checks](results/macos-sd-turbo-smoke-2026-12-26.json)
+produced recognizable scenes on both CPU and Metal with both revisions.
+
+For a repeat with the [isolated candidate APK](../android/cpp-study/upstream.md#reproduce)
+and verified model in place, run the following command. Set a fresh tag for
+each trial. The control APK also needs the diffusion instrumentation declared
+in the current study manifest.
+
+```sh
+ANDROID_SERIAL=SERIAL python3 benchmarks/run.py diffusion android --study candidate \
+  --model sd-turbo --tag sd-check --transfer --backend VULKAN --threads 4 \
+  --size 256 --steps 1 --sampler 0 --prediction 0 --scheduler 6 --mmap 1 --vae-cpu 0
+```
+
 ## Model selection
 
 The five reference models are SD 1.5, SD-Turbo, SDXL Base, SDXL-Turbo, and
@@ -37,6 +77,8 @@ python3 benchmarks/run.py diffusion android --model sd-turbo \
   --tag sdturbo-vulkan-probe --backend VULKAN --steps 4 \
   --sampler 0 --prediction 0 --scheduler 6 --mmap 1 --vae-cpu 0
 ```
+
+For isolation, the [C++ study APK](../android/cpp-study/README.md) includes the same debug instrumentation. Add `--study candidate` for the tuned package or `--study control` for the baseline. Each has its own private model directory. Use `ANDROID_SERIAL` to select the phone. Omitting `--study` still targets the normal debug package.
 
 Use a unique `--tag` for every trial. The runner refuses to overwrite previous
 results. It force-stops only CaraML before each process and preserves installed
@@ -254,6 +296,46 @@ only the compact trial records; supporting evidence is maintained separately.
 PNGs, full logs and thermal snapshots remain in
 `build/diffusion-benchmark/results/` locally.
 
+## Checking the standalone native tools
+
+The separate [GPU probe](gpu_probe.cpp) runs the pinned C API directly, without
+the app's Vulkan CLIP and VAE overrides. It preloads model components before
+timing `sd_generate_image` and writes the PNG after the timer stops. A first
+call can still include deferred weight reads and backend setup. Keep these
+diagnostics separate from the Android JNI timings above.
+
+Check the probe and converter against both pinned headers from the repo root
+without loading weights or building the app.
+
+```sh
+c++ -std=c++17 -fsyntax-only -I libraries/stable-diffusion.cpp/include \
+  -I libraries/llama.cpp/ggml/include -isystem libraries/stable-diffusion.cpp/thirdparty \
+  benchmarks/diffusion/gpu_probe.cpp benchmarks/diffusion/convert_model.cpp
+```
+
+In the [macOS SD-Turbo smoke test](results/macos-sd-turbo-smoke-2026-12-26.json),
+each native revision produced identical PNGs on two runs per backend. Across
+revisions the 256×256 teapot scene remained recognizable, with a mean absolute
+difference of 1.35 on CPU and 0.10 on Metal per 8-bit RGB channel. Concurrent
+builds prevented a reliable timing comparison.
+
+To repeat, use the macOS link command below with `gpu_probe.cpp` in place of
+`convert_model.cpp`, both additional include paths from the header check,
+and `build/diffusion-benchmark/gpu-probe` as the output. With the verified
+SD-Turbo weights in place, run each backend twice in a fresh output directory.
+
+```sh
+probe_dir=$(mktemp -d)
+for backend in cpu metal; do
+  for run in 1 2; do
+    build/diffusion-benchmark/gpu-probe "$probe_dir" \
+      build/diffusion-benchmark/models/sd-turbo.gguf \
+      "$probe_dir/$backend-$run.png" "$backend" 1 256 || exit 1
+  done
+  shasum -a 256 "$probe_dir/$backend-"*.png
+done
+```
+
 ## Reproducing the SDXL-Turbo conversion on macOS
 
 Build the pinned desktop libraries before compiling the small converter. This
@@ -290,17 +372,21 @@ with `--model sdxl-turbo --quantized 1`; the original FP16 download is preserved
   512×512, 1–4 steps.
 - [TAESD model card](https://huggingface.co/madebyollin/taesd): an approximate
   preview decoder; SDXL needs different weights.
-- [Pinned native Z-Image instructions](../../libraries/stable-diffusion.cpp/docs/z_image.md):
+- [Pinned native Z-Image instructions](../../libraries/stable-diffusion.cpp/docs/models/z_image.md):
   Turbo uses eight steps and CFG 1; base uses guidance.
-- [Pinned native performance notes](../../libraries/stable-diffusion.cpp/docs/performance.md):
+- [Pinned native performance notes](../../libraries/stable-diffusion.cpp/docs/guides/performance.md):
   flash attention trades memory against backend-dependent speed; CPU weight
   residency and CPU graph execution are distinct settings.
 
 ## Recent Changes
 
-- Consolidated this suite from 19 files to 12 while preserving trial arguments,
-  model identities, review evidence and all existing Python tests. Named suites
-  replace separate matrix files; custom argument-array matrices remain supported.
+- Both [Pixel shader cache checks](results/pixel9-vulkan-sd-turbo-2026-12-26.json) reproduced the final upgrade’s SD-Turbo PNG byte for byte. Thermal throttling ruled out timing comparisons. To check reuse, repeat the [upgrade command](#native-engine-upgrade) with a new tag and omit `--transfer`.
+
+- Added the [Pixel 9 engine comparison](#native-engine-upgrade) and isolated Android test package selection.
+
+- Updated the standalone GPU probe to use checked options and result-owned
+  image tensors, and added a [header check](#checking-the-standalone-native-tools)
+  for both C++ tools.
 - Added pinned, checksummed downloads and foreground Android JNI measurements
   with failure records, PNG output, per-step progress, and thermal evidence.
 - Recorded five-model CPU/Vulkan comparisons, tuning tradeoffs, final APK

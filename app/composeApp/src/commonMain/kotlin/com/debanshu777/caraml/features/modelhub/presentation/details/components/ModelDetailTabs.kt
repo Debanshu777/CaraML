@@ -1,5 +1,7 @@
 package com.debanshu777.caraml.features.modelhub.presentation.details.components
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,8 @@ internal fun ModelDetailTabsBar(
     variantsLabel: String = "Variants",
 ) {
     Column(modifier.fillMaxWidth()) {
-        HorizontalDivider(Modifier.fillMaxWidth().testTag("detail-section-divider"))
+        HorizontalDivider(Modifier.fillMaxWidth().testTag("detail-section-divider"),
+            color = AppTheme.colors.outlineVariant.copy(alpha = .5f))
         ModelDetailTabs(listOf(variantsLabel, "Model card", "Technical details"), state, onSelect,
             Modifier.padding(start = startInset, end = endInset,
                 top = AppTheme.spacing.spacing4, bottom = AppTheme.spacing.spacing8
@@ -54,6 +57,7 @@ internal fun ModelDetailTabs(
 ) {
     val spacing = AppTheme.spacing
     val ink = AppTheme.colors.onSurface
+    val indicator = AppTheme.actionColor
     FlowRow(
         modifier.fillMaxWidth().selectableGroup().testTag("detail-tabs"),
         horizontalArrangement = Arrangement.spacedBy(spacing.spacing24),
@@ -61,17 +65,22 @@ internal fun ModelDetailTabs(
     ) {
         labels.forEachIndexed { index, label ->
             val selected = index == state.pager.currentPage
+            val reveal = animateFloatAsState(
+                if (selected) 1f else 0f, AppTheme.motion.statusSpec(), label = "Active model tab",
+            )
             Box(
                 Modifier.focusRequester(state.focusRequesters[index]).onFocusChanged {
                     if (it.isFocused) state.focusedTab = index
                     else if (state.focusedTab == index) state.focusedTab = -1
-                }.selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
+                }.clip(AppTheme.shapes.extraSmall).selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
                     .heightIn(min = spacing.spacing48)
                     .drawWithContent {
                         drawContent()
-                        if (selected) drawLine(ink,
-                            Offset(1.dp.toPx(), size.height - 2.dp.toPx()),
-                            Offset(size.width - 1.dp.toPx(), size.height - 2.dp.toPx()),
+                        val amount = reveal.value.coerceIn(0f, 1f)
+                        val inset = 5.dp.toPx() + (size.width * .5f - 5.dp.toPx()) * (1f - amount)
+                        if (amount > 0f) drawLine(indicator.copy(alpha = amount),
+                            Offset(inset, size.height - 2.dp.toPx()),
+                            Offset(size.width - inset, size.height - 2.dp.toPx()),
                             strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round
                         )
                     }

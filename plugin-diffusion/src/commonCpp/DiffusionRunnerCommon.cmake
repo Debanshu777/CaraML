@@ -24,6 +24,7 @@ set(DIFFUSION_RUNNER_JNI_SOURCE
 set(DIFFUSION_RUNNER_INCLUDE_DIRS
     "${DIFFUSION_RUNNER_COMMON_DIR}"
     "${SD_SRC}/include"
+    "${SD_SRC}/src"
     "${SD_SRC}"
     "${SD_SRC}/thirdparty"
 )

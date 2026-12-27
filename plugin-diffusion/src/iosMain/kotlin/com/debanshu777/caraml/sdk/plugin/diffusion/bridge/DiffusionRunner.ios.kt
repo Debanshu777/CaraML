@@ -16,6 +16,13 @@ import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_i
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_release
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_txt2img
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_free_result
+import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.PngResultFFI
+import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_enable_previews
+import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_take_preview
+import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.cpp.diffusion_runner_ios_progress
+import kotlinx.cinterop.IntVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CPointerVar
@@ -174,22 +181,18 @@ actual class DiffusionRunner {
                 handle, ffiConfig, loraPaths, loraStrengths, params.loraPaths.size
             )
 
-            if (result == null) {
-                null
-            } else {
-                val resultStruct = result.pointed
-                if (resultStruct.data == null || resultStruct.size <= 0) {
-                    diffusion_runner_ios_free_result(result)
-                    null
-                } else {
-                    try {
-                        resultStruct.data!!.readBytes(resultStruct.size)
-                    } finally {
-                        diffusion_runner_ios_free_png(resultStruct.data)
-                        diffusion_runner_ios_free_result(result)
-                    }
-                }
-            }
+            readPng(result)
+        }
+    }
+
+    private fun readPng(result: CPointer<PngResultFFI>?): ByteArray? {
+        if (result == null) return null
+        val png = result.pointed
+        return try {
+            png.data?.takeIf { png.size > 0 }?.readBytes(png.size)
+        } finally {
+            diffusion_runner_ios_free_png(png.data)
+            diffusion_runner_ios_free_result(result)
         }
     }
 
@@ -211,8 +214,16 @@ actual class DiffusionRunner {
         }
     }
 
-    // iOS doesn't poll native progress (generation returns all at once via the same thread)
-    actual fun getStepProgress(): IntArray = intArrayOf(0, 0)
+    actual fun getStepProgress(): IntArray = memScoped {
+        val step = alloc<IntVar>()
+        val total = alloc<IntVar>()
+        diffusion_runner_ios_progress(step.ptr, total.ptr)
+        intArrayOf(step.value, total.value)
+    }
+
+    actual fun enableImagePreviews() = diffusion_runner_ios_enable_previews(handle)
+
+    actual fun takeImagePreview(): ByteArray? = readPng(diffusion_runner_ios_take_preview(handle))
 
     actual fun getDiffusionModelMetadata(modelPath: String): DiffusionModelMetadata? {
         val result = diffusion_runner_ios_get_metadata(modelPath)

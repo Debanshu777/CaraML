@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
@@ -29,6 +28,7 @@ import com.debanshu777.caraml.core.ui.motion.modelTransitionContent
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.layout.ResponsiveContentPane
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeSourceRetention
 import dev.chrisbanes.haze.hazeSource
@@ -37,6 +37,8 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.roundToInt
+
+internal val LocalCompactImeLayout = staticCompositionLocalOf { false }
 
 /** Scroll content fills the window behind the glass. Insets belong inside each scroller,
  * keeping its first and last items clear of the fixed controls at rest. */
@@ -49,10 +51,16 @@ fun FrostedPageScaffold(
     scrollableHeader: Boolean = false,
     // A quieter brand wash and opaque chrome keep dense reading pages legible.
     mutedBackdrop: Boolean = false,
+    compactWhenIme: Boolean = false,
+    imeInsets: WindowInsets = WindowInsets.ime,
+    // Inline editors can inset just the scroller, keeping the chrome and artwork stationary.
+    contentHandlesIme: Boolean = false,
     bottomBar: (@Composable () -> Unit)? = null,
     snackbarHost: @Composable () -> Unit = {},
     // Drawn outside the scrolling haze source, without changing the page's top inset.
     stickyHeader: (@Composable () -> Unit)? = null,
+    // A stationary page illustration, underneath scrolling content and its touch targets.
+    backdrop: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val haze = rememberHazeState()
@@ -68,11 +76,21 @@ fun FrostedPageScaffold(
         colorEffects(listOf(HazeColorEffect.tint(surface.copy(alpha = effects.chromeTint))))
         fallbackColorEffect(HazeColorEffect.tint(surface))
     }
-    val chrome = if (glass) Modifier else Modifier.background(surface)
+    val chrome = if (glass || (mutedBackdrop && backdrop != null && AppTheme.softEffects)) Modifier
+        else Modifier.background(surface)
     // Blank chrome must also own its hit area; blurred rows behind it are not tap targets.
     val chromeHitArea = Modifier.pointerInput(Unit) { detectTapGestures { } }
-    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+    val pageInsets = if (contentHandlesIme) Modifier else Modifier.windowInsetsPadding(imeInsets)
+    BoxWithConstraints(modifier.fillMaxSize().then(pageInsets)) {
         val viewportHeight = maxHeight
+        val compactIme by remember(compactWhenIme, contentHandlesIme, imeInsets, density, viewportHeight) {
+            derivedStateOf {
+                if (!compactWhenIme) return@derivedStateOf false
+                val keyboard = imeInsets.getBottom(density)
+                val available = viewportHeight - if (contentHandlesIme) with(density) { keyboard.toDp() } else 0.dp
+                keyboard > 0 && available < 240.dp
+            }
+        }
         val maxHeaderHeight = maxHeight * .45f
         val headerOverflow = scrollableHeader && maxHeight < 480.dp
         Scaffold(
@@ -83,7 +101,7 @@ fun FrostedPageScaffold(
                 Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.then(chrome).then(chromeHitArea).testTag("page-sticky-chrome")) {
                     if (glass) ChromeBackdrop(haze, style, fadeAtBottom = true,
                         fade = if (stickyHeader == null) effects.chromeFade else 0.dp)
-                    if (header == null) {
+                    if (header == null || compactIme) {
                         // Scrolling page controls still need glass behind the status bar.
                         Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(safeInsets))
                     } else {
@@ -100,11 +118,18 @@ fun FrostedPageScaffold(
                 }
             },
             bottomBar = {
-                Box(Modifier.fillMaxWidth().then(chrome).then(chromeHitArea)) {
+                Box(Modifier.fillMaxWidth().then(
+                    if (compactIme) Modifier.heightIn(max = (viewportHeight - with(density) {
+                        safeInsets.getTop(density).toDp()
+                    }).coerceAtLeast(0.dp)) else Modifier,
+                ).then(chrome).then(chromeHitArea)) {
                     if (glass) ChromeBackdrop(haze, style, fadeAtBottom = false)
                     Column(Modifier.fillMaxWidth()) {
-                        if (bottomBar != null) ResponsiveContentPane(kind = kind, fillMaxHeight = false, modifier = Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))) { bottomBar() }
-                        Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(safeInsets))
+                        if (bottomBar != null) ResponsiveContentPane(kind = kind, fillMaxHeight = false, modifier = Modifier.windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal))) {
+                            CompositionLocalProvider(LocalCompactImeLayout provides compactIme) { bottomBar() }
+                        }
+                        val bottomInsets = if (contentHandlesIme) safeInsets.exclude(imeInsets) else safeInsets
+                        Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(bottomInsets))
                     }
                 }
             },
@@ -123,18 +148,18 @@ fun FrostedPageScaffold(
                     modifier = Modifier.modelTransitionContent().consumeWindowInsets(padding)
                         .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Horizontal)),
                 ) {
-                    content(PaddingValues(
-                        top = topChrome + topFade,
-                        bottom = bottomChrome + bottomFade,
-                    ))
+                    CompositionLocalProvider(LocalCompactImeLayout provides compactIme) {
+                        content(PaddingValues(
+                            top = topChrome + topFade,
+                            bottom = bottomChrome + bottomFade,
+                        ))
+                    }
                 }
             }
-            val backdropModifier = Modifier.then(if (glass) Modifier.hazeSource(haze) else Modifier)
-            AuroraBackdrop(
-                backdropModifier,
-                washStrength = if (!mutedBackdrop) 1f else if (surface.luminance() < .5f) .65f else .3f,
-            ) {
-                if (mutedBackdrop) {
+            // One field per page. Chat supplies its own reading transition and haze source.
+            Box(Modifier.fillMaxSize().background(surface).then(if (glass) Modifier.hazeSource(haze) else Modifier)) {
+                if (backdrop == null && !mutedBackdrop) AmbientCanvas(Modifier.matchParentSize())
+                if (mutedBackdrop && backdrop == null) {
                     // Blend the wash into opaque chrome. This fades only the background,
                     // so labels and avatars remain fully opaque as they approach the header.
                     val top = (topChrome / viewportHeight).coerceIn(0f, 1f)
@@ -149,6 +174,7 @@ fun FrostedPageScaffold(
                         1f to surface,
                     )))
                 }
+                backdrop?.invoke(this)
                 paneContent()
             }
         }
@@ -197,6 +223,8 @@ private fun BoxScope.ChromeBackdrop(haze: HazeState, style: HazeBlurStyle, fadeA
             }
             .hazeBlur(
                 input = HazeInput.Sources(haze, retention = HazeSourceRetention.ClearWhenUnavailable),
+                // Only the 20 dp blur is downsampled. The header, controls and mask retain native resolution.
+                performanceMode = HazePerformanceMode.Performance,
                 style = if (fadePx > 0f) style.then { mask(edgeMask) } else style,
             ),
     )

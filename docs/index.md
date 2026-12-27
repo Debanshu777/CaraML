@@ -9,15 +9,13 @@ hide:
 
 # CaraML
 
-Models separates recent visits from the discovery list with distinct section headings and compact search controls with lightly raised icon buttons and theme-aware contrast. Dark mode uses lighter raised surfaces, subtle borders, and dark shadows across navigation, workspaces, models, and settings.
-
-Model details keeps the owner and model name in one styled title, with a dotted-underlined link on the model name. The header uses search’s frosted treatment and reveals the model name after the expanded title scrolls out of view. Full model names and publisher descriptions remain expanded above every tab. Three flat swipeable tabs stay available below the top bar while scrolling and show variants, the complete model card with images/tables/relative links, and grouped technical facts. Section and file dividers remain edge-aligned. Configuration changes reuse loaded details and preserve the selected tab; tab changes reuse the prepared README. Reopening details refreshes installation status after a model is removed from Downloads. See [what details can show](models.md#model-details).
-
 CaraML runs language models and image generation on Android, iOS, and desktop. It is built with Kotlin and Compose Multiplatform, with model discovery and downloads through Hugging Face.
 
 [**Build and run →**](getting-started.md) · [Supported models](models.md) · [Demo](demo.md) · [Source](https://github.com/Debanshu777/CaraML)
 
-**Engines:** llama.cpp for GGUF chat, ONNX Runtime for supported text bundles, and stable-diffusion.cpp for image generation.
+Mobile setup downloads **209.2 MiB** for LFM2.5 chat by default, or **343.8 MiB** with both optional speech models. [Compare chat models on Pixel 9](benchmarks.md#small-chat-models-on-pixel-9) or [check storage requirements](models.md#android-and-ios-onboarding-models).
+
+**Engines:** llama.cpp for GGUF chat, ONNX Runtime for supported text bundles, stable-diffusion.cpp for image generation, and sherpa-onnx for Android/iOS dictation and read-aloud. CaraML owns verified speech model installation and audio controls. Read-aloud prepares longer replies in passages that fit the local voice model.
 
 <div class="showcase product-shots">
   <a href="assets/product/01-local-chat.png"><img src="assets/product/01-local-chat.webp" alt="Ideas in. Answers out. Real local chat on Pixel 9." width="540" height="960"></a>
@@ -37,20 +35,26 @@ Inference runs locally after model download. Browsing and downloading require a 
 | You want to… | Start here |
 | --- | --- |
 | Run the app on your own device | [Build and run](getting-started.md) |
-| Find a model that fits | [Formats, hardware, and compatibility](models.md) |
+| Find a model that fits or troubleshoot a download | [Formats, hardware, and compatibility](models.md) and [download recovery](models.md#download-cancellation) |
 | Learn from the KMP implementation | [Architecture and module map](architecture.md) |
 | Explore the experimental SDK | [SDK boundaries and limits](architecture.md#sdk-boundaries-and-ownership) |
 | Fix a bug or improve the docs | [Contribution guide](development.md) |
+| Check Vulkan memory and startup | [Graph replay and shader reuse](benchmarks.md#vulkan-graph-replay-and-shader-reuse) |
+| Compare the updated native engines | [Pixel 9 upgrade check](benchmarks.md#native-engine-upgrade) |
 | Evaluate performance claims | [Reproducible benchmarks](benchmarks.md) |
 
 ## What works today
 
-- **Streaming chat:** markdown responses, cancellation, and reasoning blocks for models that emit them.
+- **Finding a model** starts in [Models](models.md#find-and-manage-models). Hide oversized results, copy the exact repository ID from details, and manage saved files from the storage reading in Device. In Settings, **Sections** jumps to a group of controls.
+
+- **Streaming chat** uses separate thinking and writing cues, a frosted editor and compact token counts. Markdown replies use Source Serif 4, wrap table cells and keep code in monospace with its own Copy action. [See the chat screens](demo.md#current-chat-screens).
 - **Model management** includes paged Hugging Face search, match counts, author avatars, recent visits, and installed-variant counts. The Downloads page combines the durable transfer queue and searchable local models. Supported queue upgrades preserve records and checkpoints; unsafe legacy work stays quarantined. Installed models open their matching workspace, and ONNX removal respects shared companion files.
 - **Download recovery:** interrupted cancellation cleanup is retried, active work remains visible alongside failure history, and incomplete installations can be removed with shared-file protection. [Removal limits](models.md#removing-incomplete-installations).
-- **Image generation:** model-specific diffusion plans and configurable sampling. [Measured Android results](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/README.md) describe tested models and limits.
+- **Image generation:** model-specific diffusion plans, configurable sampling and [live image previews](models.md#diffusion-models) where available. [Measured Android results](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/README.md) describe tested models and limits.
 - **Native acceleration:** Vulkan for supported Android GGUF workloads and Metal on Apple platforms. Supported ONNX dynamic-cache exports currently use CPU in the app.
-- **Adaptive UI:** shared Compose screens with light/dark appearance, reduced-motion controls, and desktop navigation.
+- **Start with an idea.** Choose an illustration in Chat, Images or Videos to try an editable prompt. Shuffle shows a different set. Only Send starts generation. [See the starter screens](demo.md#current-chat-screens).
+- **Adaptive UI** carries the [same visual style](demo.md#current-app-screens) across setup, creation, model management and settings. Choose light or dark appearance, reduce motion or turn off Soft glass in Settings. The composer fits the draft and controls on one row in short keyboard viewports. Speaker playback controls retain 48 dp targets. Replies offer Copy and an expandable summary when metrics are available. [Current controls and captures](demo.md#composer-and-reply-controls)
+- **Android and iOS onboarding setup:** standard app builds include sherpa-onnx for multilingual dictation and English reply playback, and a fresh install opens local AI setup. Pixel 9 checks cover setup and speech. The 350M chat model can still give incorrect answers. Speech quality on a physical iPhone remains unverified for this build. [Setup and model details](models.md#android-and-ios-onboarding-models)
 
 ## Project status
 

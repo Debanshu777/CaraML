@@ -29,7 +29,6 @@ import com.debanshu777.caraml.core.recommendation.StableLoadFailure
 import com.debanshu777.caraml.core.recommendation.SuitabilityEngine
 import com.debanshu777.caraml.core.recommendation.VerifiedArtifactLoadTarget
 import com.debanshu777.caraml.core.recommendation.toInferenceObservationPlan
-import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.DiffusionModelConfig
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.DiffusionBackendDeviceType
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.DiffusionBackendKind
@@ -46,7 +45,6 @@ import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.generateImage
 import com.debanshu777.caraml.sdk.plugin.diffusion.bridge.generateVideo
 import com.debanshu777.caraml.core.platform.PlatformPaths
 import com.debanshu777.caraml.core.data.settings.SettingsRepository
-import com.debanshu777.caraml.core.download.diffusion.SdCppRecommendedParams
 import com.debanshu777.caraml.core.download.diffusion.getModelSetup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -95,6 +93,9 @@ class DiffusionInferenceRepository(
         val totalSteps: Int,
         val requestedSteps: Int,
         val elapsedSeconds: Int,
+        val previewPng: ByteArray? = null,
+        val aspectRatio: Float = 1f,
+        val messageId: String? = null,
     )
 
     private val _imageGenProgress = MutableStateFlow<DiffusionProgress?>(null)
@@ -288,7 +289,7 @@ class DiffusionInferenceRepository(
         )
     }
 
-    suspend fun generateImage(params: ImageGenParams): Result<ByteArray> =
+    suspend fun generateImage(params: ImageGenParams, messageId: String? = null): Result<ByteArray> =
         nativeSession.exclusive {
             withContext(Dispatchers.Default) {
                 val executionParams = exactExecutionState.applyTo(params)
@@ -298,37 +299,47 @@ class DiffusionInferenceRepository(
                 generationMemoryError(executionParams.width, executionParams.height, frames = 1)?.let {
                     return@withContext Result.failure(it)
                 }
-            val startMs = kotlin.time.TimeSource.Monotonic.markNow()
-            _imageGenProgress.value = DiffusionProgress(
-                step = 0, totalSteps = 0, requestedSteps = executionParams.steps, elapsedSeconds = 0,
-            )
-            val pollJob = launch {
-                while (isActive) {
-                    delay(250)
-                    val raw = runner.getStepProgress()
-                    _imageGenProgress.value = DiffusionProgress(
-                        step = raw.getOrElse(0) { 0 },
-                        totalSteps = raw.getOrElse(1) { 0 },
-                        requestedSteps = executionParams.steps,
-                        elapsedSeconds = startMs.elapsedNow().inWholeSeconds.toInt(),
-                    )
-                }
-            }
-            try {
-                val r = observeGeneration(executionParams.steps) {
-                    runner.generateImage(executionParams)
-                }
-                if (r.isFailure) AppLogger.e(TAG, "generateImage failed")
-                r.fold(
-                    onSuccess = { Result.success(it) },
-                    onFailure = { Result.failure(Exception("Generation failed. Please try again.")) },
+                val started = kotlin.time.TimeSource.Monotonic.markNow()
+                val initial = DiffusionProgress(
+                    step = 0, totalSteps = 0, requestedSteps = executionParams.steps, elapsedSeconds = 0,
+                    aspectRatio = executionParams.width.toFloat() / executionParams.height,
+                    messageId = messageId,
                 )
-            } finally {
-                pollJob.cancel()
-                _imageGenProgress.value = null
+                _imageGenProgress.value = initial
+                if (messageId != null) runner.enableImagePreviews()
+                val pollJob = launch {
+                    var last = initial
+                    while (isActive) {
+                        delay(250)
+                        val raw = runner.getStepProgress()
+                        val preview = if (messageId != null) runner.takeImagePreview() else null
+                        // A native call can end between reads. Keep the last known step and
+                        // projection until the owner hands off to the saved output.
+                        last = last.copy(
+                            step = raw.getOrNull(0)?.takeIf { it > 0 } ?: last.step,
+                            totalSteps = raw.getOrNull(1)?.takeIf { it > 0 } ?: last.totalSteps,
+                            elapsedSeconds = started.elapsedNow().inWholeSeconds.toInt(),
+                            previewPng = preview ?: last.previewPng,
+                        )
+                        _imageGenProgress.value = last
+                    }
+                }
+                try {
+                    val result = observeGeneration(executionParams.steps) {
+                        runner.generateImage(executionParams)
+                    }
+                    if (result.isFailure) AppLogger.e(TAG, "generateImage failed")
+                    result.fold(
+                        onSuccess = { Result.success(it) },
+                        onFailure = { Result.failure(Exception("Generation failed. Please try again.")) },
+                    )
+                } finally {
+                    pollJob.cancel()
+                    withContext(kotlinx.coroutines.NonCancellable) { pollJob.join() }
+                    _imageGenProgress.value = null
+                }
             }
         }
-    }
 
     suspend fun generateVideo(params: VideoGenParams): Result<List<ByteArray>> =
         nativeSession.exclusive {
@@ -431,11 +442,6 @@ class DiffusionInferenceRepository(
 
     /** Architecture string reported by the native layer for the currently loaded model. */
     fun getLastLoadedArchitecture(): String? = lastLoadedArchStr
-
-    /** Returns recommended inference parameters for the given model, or null for unknown/simple models. */
-    fun getRecommendedParams(model: LocalModelEntity): SdCppRecommendedParams? =
-        getModelSetup(model.modelId)?.recommendedParams
-
 }
 
 internal fun exactDiffusionNativePreflight(

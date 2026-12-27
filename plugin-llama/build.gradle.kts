@@ -124,7 +124,12 @@ kotlin {
             arch.binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach {
                 linkerOpts("-Wl,-force_load", merged, "-lc++", "-framework", "Metal",
                     "-framework", "Accelerate", "-framework", "Foundation")
-                linkTaskProvider.configure { dependsOn(mergeTask) }
+            }
+            arch.binaries.configureEach {
+                linkTaskProvider.configure {
+                    dependsOn(mergeTask)
+                    inputs.file(merged)
+                }
             }
 
             arch.binaries.getFramework("DEBUG").apply {

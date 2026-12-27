@@ -13,7 +13,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,17 +65,17 @@ fun DetailsScreen(
     modifier: Modifier = Modifier,
     preview: ModelDetailsPreview? = null,
 ) {
-    val modelDetail by viewModel.modelDetail.collectAsState()
-    val modelCardState by viewModel.modelCardState.collectAsState()
-    val isDetailLoading by viewModel.isDetailLoading.collectAsState()
-    val detailError by viewModel.detailError.collectAsState()
-    val ggufFiles by viewModel.ggufFiles.collectAsState()
-    val isDownloading by viewModel.isDownloading.collectAsState()
-    val activeDownloadArtifact by viewModel.activeDownloadArtifact.collectAsState()
-    val downloadError by viewModel.downloadError.collectAsState()
-    val showDownloadForLaterConfirmation by viewModel.showDownloadForLaterConfirmation.collectAsState()
-    val installBundleState by viewModel.installBundleState.collectAsState()
-    val recommendations by viewModel.recommendedModels.collectAsState()
+    val modelDetail by viewModel.modelDetail.collectAsStateWithLifecycle()
+    val modelCardState by viewModel.modelCardState.collectAsStateWithLifecycle()
+    val isDetailLoading by viewModel.isDetailLoading.collectAsStateWithLifecycle()
+    val detailError by viewModel.detailError.collectAsStateWithLifecycle()
+    val ggufFiles by viewModel.ggufFiles.collectAsStateWithLifecycle()
+    val isDownloading by viewModel.isDownloading.collectAsStateWithLifecycle()
+    val activeDownloadArtifact by viewModel.activeDownloadArtifact.collectAsStateWithLifecycle()
+    val downloadError by viewModel.downloadError.collectAsStateWithLifecycle()
+    val showDownloadForLaterConfirmation by viewModel.showDownloadForLaterConfirmation.collectAsStateWithLifecycle()
+    val installBundleState by viewModel.installBundleState.collectAsStateWithLifecycle()
+    val recommendations by viewModel.recommendedModels.collectAsStateWithLifecycle()
     val recommendationState = recommendations.firstOrNull { it.repositoryId == modelId }
     val snackbarHostState = remember { SnackbarHostState() }
     var recommendationSheetVisible by remember { mutableStateOf(false) }
@@ -124,15 +125,16 @@ fun DetailsScreen(
     val isDiffusion = hubBrowseMode == ModelHubBrowseMode.DiffusionImage ||
         hubBrowseMode == ModelHubBrowseMode.DiffusionVideo
 
-    var routeStarted by remember(modelId, hubBrowseMode) {
+    var routeStarted by remember(viewModel, modelId, hubBrowseMode) {
         mutableStateOf(viewModel.hasDetailRequest(modelId, hubBrowseMode))
     }
-    LaunchedEffect(modelId, hubBrowseMode) {
+    LifecycleStartEffect(viewModel, modelId, hubBrowseMode) {
         viewModel.ensureDetail(modelId, hubBrowseMode)
         routeStarted = true
+        onStopOrDispose { viewModel.stopObservingDetail(modelId, hubBrowseMode) }
     }
 
-    val downloadControlError by viewModel.downloadControlError.collectAsState()
+    val downloadControlError by viewModel.downloadControlError.collectAsStateWithLifecycle()
     LaunchedEffect(downloadControlError) {
         val message = downloadControlError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
@@ -141,12 +143,6 @@ fun DetailsScreen(
 
     LaunchedEffect(downloadError) {
         val error = downloadError ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(error)
-        viewModel.clearDownloadError()
-    }
-
-    LaunchedEffect(installBundleState.installError) {
-        val error = installBundleState.installError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(error)
         viewModel.clearDownloadError()
     }

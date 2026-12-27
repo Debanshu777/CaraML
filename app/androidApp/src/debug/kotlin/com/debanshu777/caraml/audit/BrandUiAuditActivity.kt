@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -41,6 +40,8 @@ import com.debanshu777.caraml.core.theme.ThemeMode
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.core.ui.components.AuroraBackdrop
 import com.debanshu777.caraml.features.chat.data.ChatMessage
+import com.debanshu777.caraml.features.chat.data.InferenceMetrics
+import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
@@ -141,7 +142,7 @@ private fun AuditScreen(options: AuditOptions) {
         backStack.clear()
         backStack.add(AppScreen.Search)
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime)) {
+    Box(Modifier.fillMaxSize()) {
         AppDrawerShell(modifier = Modifier.fillMaxSize(), backStack = backStack) {
             val drawerModes = com.debanshu777.caraml.core.drawer.LocalGenerationModeController.current
             androidx.compose.runtime.LaunchedEffect(drawerModes.mode) {
@@ -158,7 +159,7 @@ private fun AuditScreen(options: AuditOptions) {
                 if (backStack.lastOrNull() == AppScreen.Home) {
                     ChatScreenContent(
                         uiState = uiState,
-                        streamingState = streaming,
+                        streamingState = { streaming },
                         onSelectModel = { model -> (uiState as? ChatUiState.Ready)?.let { uiState = it.copy(selectedModel = model) } },
                         onSendMessage = { draft ->
                             val current = uiState as? ChatUiState.Ready
@@ -236,7 +237,7 @@ private fun fixture(state: AuditState): Pair<ChatUiState, StreamingState> {
     }
     val mode = if (state == AuditState.ImageProgress) GenerationMode.Image else GenerationMode.Text
     val output = when (state) {
-        AuditState.Completed -> "On the quiet side of the moon, a tiny noodle shop switched on its lantern. Its first customer was a comet, asking for something to go."
+        AuditState.Completed -> "On the quiet side of the moon, a **tiny noodle shop** switched on its lantern. Its first customer was a comet, asking for something to go."
         AuditState.Stopped -> "On the quiet side of the moon, a tiny noodle shop switched on its lantern."
         AuditState.GenerationError -> "The little astronaut had just opened the door when"
         else -> ""
@@ -251,11 +252,15 @@ private fun fixture(state: AuditState): Pair<ChatUiState, StreamingState> {
     val messages = persistentListOf(
         ChatMessage(id = "debug-user", role = MessageRole.User, text = if (mode == GenerationMode.Image)
             "A tiny noodle shop on the moon, in clay." else "Write a tiny story about a noodle shop on the moon."),
-        ChatMessage(id = "debug-reply", role = MessageRole.Assistant, text = output, delivery = delivery),
+        ChatMessage(
+            id = "debug-reply", role = MessageRole.Assistant, text = output, delivery = delivery,
+            inferenceMetrics = if (state == AuditState.Completed) InferenceMetrics(100.0, 42, 4100) else null,
+        ),
     )
     val stream = if (!active) StreamingState() else StreamingState(
         streamingMessageId = "debug-reply",
-        streamingText = if (state == AuditState.Writing) "On the quiet side of the moon, a tiny noodle shop switched on its lantern. Its first customer" else "",
+        liveStats = if (state == AuditState.Writing) LiveGenerationStats(120, 2048, 30, 10.0) else null,
+        streamingText = if (state == AuditState.Writing) "On the quiet side of the moon, a **tiny noodle shop** switched on its lantern. Its first customer" else "",
         streamingThinkingText = if (state == AuditState.Thinking) "A quiet moon, a tiny kitchen, and an unexpected first customer…" else "",
         pendingMediaGeneration = state == AuditState.ImageProgress,
         imageGenStep = if (state == AuditState.ImageProgress) 12 else 0,

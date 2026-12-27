@@ -54,7 +54,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
@@ -157,6 +156,7 @@ class ModelHubVisualEvidenceTest {
     @Test
     fun deviceReadingsAndUnavailableRecoveryAt390() = runComposeUiTest {
         var available by mutableStateOf(true)
+        var openedDownloads = false
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) {
@@ -170,7 +170,9 @@ class ModelHubVisualEvidenceTest {
                                     deviceHints = com.debanshu777.caraml.core.platform.DeviceHints(4, 8, 3072, true),
                                     hasSampled = true,
                                 ) else StorageInfoUiState(hasSampled = true),
-                                profile = null, onBack = {}, onRefresh = {}, onOpenProfile = null,
+                                profile = com.debanshu777.caraml.core.recommendation.RecommendationProfile(),
+                                onBack = {}, onRefresh = {}, onOpenProfile = {},
+                                onOpenDownloads = { openedDownloads = true },
                             )
                         }
                     }
@@ -179,6 +181,8 @@ class ModelHubVisualEvidenceTest {
         }
         onNodeWithText("Storage").assertIsDisplayed()
         saveModelHubEvidence("brand-390-device.png")
+        onNodeWithText("Manage downloads").performClick()
+        runOnIdle { assertTrue(openedDownloads) }
         runOnIdle { available = false }
         onNodeWithText("Check again").performScrollTo().assertIsDisplayed()
         saveModelHubEvidence("brand-390-device-unavailable.png")
@@ -382,11 +386,11 @@ private fun BrandedModelHubEvidence(scene: BrandEvidenceScene) {
                         toolbar = {},
                         summary = {},
                         command = { SearchBar(query = "", onQueryChange = {}, onSearch = {},
-                            placeholder = if (scene == BrandEvidenceScene.Library || scene == BrandEvidenceScene.EmptyLibrary) "Search your library" else "Find your next little brain",
+                            placeholder = if (scene == BrandEvidenceScene.Library || scene == BrandEvidenceScene.EmptyLibrary) "Search your library" else "Search models",
                             trailingAction = {
                                 ModelHubFilterButton(ModelHubBrowseMode.LanguageModels,
                                     ModelOrdering.Server(ModelSort.TRENDING), ParameterRange.ZERO, ParameterRange.SIX_B,
-                                    onApply = { _, _, _, _ -> })
+                                    onApply = { _, _, _, _, _ -> })
                             }) },
                         results = {
                             when (scene) {
@@ -457,10 +461,10 @@ private fun BrandedModelHubEvidence(scene: BrandEvidenceScene) {
     }
 }
 
-internal fun androidx.compose.ui.test.ComposeUiTest.saveModelHubEvidence(name: String) {
+internal fun androidx.compose.ui.test.ComposeUiTest.saveModelHubEvidence(name: String, tag: String = "visual-root") {
         val directory = System.getenv("CARAML_VISUAL_EVIDENCE_DIR")?.takeIf(String::isNotBlank)
             ?: return
-        val pixels = onNodeWithTag("visual-root").captureToImage().toPixelMap()
+        val pixels = onNodeWithTag(tag).captureToImage().toPixelMap()
         val image = BufferedImage(pixels.width, pixels.height, BufferedImage.TYPE_INT_ARGB)
         for (y in 0 until pixels.height) {
             for (x in 0 until pixels.width) {

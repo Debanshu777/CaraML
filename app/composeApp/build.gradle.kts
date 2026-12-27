@@ -1,3 +1,6 @@
+import com.debanshu777.caraml.gradle.IosSpeechTools
+import com.debanshu777.caraml.gradle.PrepareIosSherpaTask
+import com.debanshu777.caraml.gradle.SpeechBuildSupport
 import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -20,7 +23,12 @@ val minIos = "17.2"
 kotlin {
     android {
         namespace = "com.debanshu777.caraml.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        androidResources.enable = true
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_21)
@@ -38,19 +46,56 @@ kotlin {
         Triple(iosArm64(), "iPhoneOS", "iosArm64"),
         Triple(iosSimulatorArm64(), "iPhoneSimulator", "iosSimulatorArm64"),
     ).forEach { (target, sdkName, archName) ->
-        val mergeTaskName = "mergeLlamaRunnerStatic${archName.replaceFirstChar { it.uppercase() }}"
-        nativeEngineProject.tasks.findByName(mergeTaskName)?.let { mergeTask ->
-            tasks.matching { it.name.startsWith("link") && it.name.contains(archName) }.configureEach {
-                dependsOn(mergeTask)
+        val bzipOutput = layout.buildDirectory.dir("bzip2/${target.name}")
+        val prepareBzip2 = tasks.register<com.debanshu777.caraml.gradle.PrepareIosBzip2Task>("prepareBzip2${target.name.replaceFirstChar { it.uppercase() }}") {
+            this.target.set(target.name)
+            bridgeDirectory.set(layout.projectDirectory.dir("src/iosMain/cpp"))
+            outputDirectory.set(bzipOutput)
+        }
+        target.compilations.getByName("main").cinterops.create("bzip2") {
+            defFile("src/iosMain/cpp/bzip2.def")
+            compilerOpts("-I${projectDir}/src/iosMain/cpp")
+            extraOpts("-libraryPath", bzipOutput.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName).configure {
+                dependsOn(prepareBzip2)
+                inputs.file(bzipOutput.map { it.file("libcaraml_bzip2.a") })
             }
         }
+        val sherpaOutput = layout.buildDirectory.dir("sherpa/${target.name}")
+        val suffix = target.name.replaceFirstChar { it.uppercase() }
+        val prepareSherpa = tasks.register<PrepareIosSherpaTask>("prepareSherpa$suffix") {
+            dependsOn(":plugin-onnx:prepareOnnx$suffix")
+            this.target.set(target.name)
+            cmakeExecutable.set(IosSpeechTools.executable(providers, "cmake"))
+            ninjaExecutable.set(IosSpeechTools.executable(providers, "ninja"))
+            offline.set(gradle.startParameter.isOffline)
+            sourceVersion.set(SpeechBuildSupport.VERSION)
+            sourceSha256.set(SpeechBuildSupport.SOURCE_SHA256)
+            bridgeDirectory.set(layout.projectDirectory.dir("src/iosMain/cpp"))
+            onnxRuntimeArchive.set(project(":plugin-onnx").layout.buildDirectory.file("apple/${target.name}/runtime.a"))
+            onnxHeaders.set(project(":plugin-onnx").layout.buildDirectory.dir("apple/${target.name}/Headers"))
+            outputDirectory.set(sherpaOutput)
+            workspace.set(layout.buildDirectory.dir("sherpa-build/${target.name}"))
+        }
+        target.compilations.getByName("main").cinterops.create("sherpaBridge") {
+            defFile("src/iosMain/cpp/sherpa_bridge.def")
+            compilerOpts("-I${projectDir}/src/iosMain/cpp")
+            extraOpts("-libraryPath", sherpaOutput.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName).configure {
+                dependsOn(prepareSherpa)
+                inputs.file(sherpaOutput.map { it.file("libcaraml_sherpa_apple.a") })
+            }
+        }
+        val mergeTaskName = "mergeLlamaRunnerStatic${archName.replaceFirstChar { it.uppercase() }}"
         val libPath = nativeEngineBuildDir.resolve("llama-runner-ios/$sdkName/$archName").absolutePath
         val mergedLib = "$libPath/libllama_runner_merged.a"
-        target.binaries.framework {
-            baseName = "ComposeApp"
-            isStatic = false
-            freeCompilerArgs += "-Xbinary=bundleId=com.debanshu777.caraml"
-            freeCompilerArgs += "-Xoverride-konan-properties=osVersionMin.ios_simulator_arm64=$minIos;osVersionMin.ios_arm64=$minIos"
+        // Link both the app and its test executable against the exact archive that
+        // CMake produced. Depending on the merge alone can reuse stale Kotlin binaries.
+        target.binaries.configureEach {
+            linkTaskProvider.configure {
+                dependsOn(":nativeEngine:$mergeTaskName")
+                inputs.file(mergedLib)
+            }
             linkerOpts(
                 "-L$libPath",
                 "-Wl,-force_load",
@@ -63,8 +108,19 @@ kotlin {
                 "Foundation",
                 "-framework",
                 "UserNotifications",
+                "-framework",
+                "AVFoundation",
+                "-framework",
+                "AVFAudio",
+                "-lbz2",
                 "-Wl,-no_implicit_dylibs",
             )
+        }
+        target.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = false
+            freeCompilerArgs += "-Xbinary=bundleId=com.debanshu777.caraml"
+            freeCompilerArgs += "-Xoverride-konan-properties=osVersionMin.ios_simulator_arm64=$minIos;osVersionMin.ios_arm64=$minIos"
         }
     }
 
@@ -73,12 +129,19 @@ kotlin {
     sourceSets {
         // Share Java-compatible downloads; platform HTTP factories remain separate.
         androidMain { kotlin.srcDir("src/javaMain/kotlin") }
-        jvmMain { kotlin.srcDir("src/javaMain/kotlin") }
+        jvmMain {
+            kotlin.srcDir("src/javaMain/kotlin")
+            kotlin.srcDir("src/skiaMain/kotlin")
+        }
+        iosMain { kotlin.srcDir("src/skiaMain/kotlin") }
         // Opt-in physical-device harness; excluded from ordinary app/framework builds.
         if (providers.gradleProperty("iosBenchmark").orNull == "true") {
             iosMain { kotlin.srcDir("src/iosBenchmark/kotlin") }
         }
         androidMain.dependencies {
+            implementation(project(":plugin-speech"))
+            implementation(libs.commons.compress)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
@@ -139,12 +202,15 @@ kotlin {
             implementation(libs.ktor.serialization.kotlinx.json)
         }
         jvmMain.dependencies {
+            implementation(libs.shaderx)
+            implementation(libs.commons.compress)
             implementation(project(":native-runtime"))
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutinesSwing)
             implementation("org.slf4j:slf4j-simple:2.0.9")
         }
         iosMain.dependencies {
+            implementation(libs.shaderx)
             implementation(libs.ktor.client.darwin)
         }
     }

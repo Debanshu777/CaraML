@@ -1,9 +1,8 @@
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-index 45be2d347..2452d294a 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -15349,10 +15349,11 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
-         case GGML_OP_RMS_NORM:
+@@ -20621,10 +20621,11 @@
+         case GGML_OP_TRANSPOSE:
              return true;
          case GGML_OP_GROUP_NORM:
 -            return ggml_is_contiguous(op->src[0]);
@@ -13,15 +12,15 @@ index 45be2d347..2452d294a 100644
 +            return ggml_is_contiguous(op->src[0]) &&
 +                   op->src[0]->type == GGML_TYPE_F32 &&
 +                   op->type == GGML_TYPE_F32;
+         case GGML_OP_RMS_NORM:
+             return ggml_vk_is_float_elementwise(op) && op->type != GGML_TYPE_F16;
          case GGML_OP_ADD:
-         case GGML_OP_SUB:
-         case GGML_OP_MUL:
-@@ -15527,7 +15528,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+@@ -20791,7 +20792,7 @@
              return op->src[1]->type == GGML_TYPE_F32
                  && (op->type == GGML_TYPE_F32 || op->type == GGML_TYPE_F16);
          case GGML_OP_TIMESTEP_EMBEDDING:
 -            return op->src[0]->type == GGML_TYPE_F32;
 +            return op->src[0]->type == GGML_TYPE_F32 && op->type == GGML_TYPE_F32;
          case GGML_OP_CONV_2D_DW:
-             return (op->src[0]->type == GGML_TYPE_F32 || op->src[0]->type == GGML_TYPE_F16)
+             return (op->src[0]->type == GGML_TYPE_F32 || op->src[0]->type == GGML_TYPE_F16 || op->src[0]->type == GGML_TYPE_BF16)
                  && op->src[1]->type == GGML_TYPE_F32;

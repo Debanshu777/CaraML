@@ -38,7 +38,9 @@ jobs:
   verify:
     name: JVM verification
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
 
     steps:
       - name: Check out repository
@@ -82,10 +84,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install pinned Android CMake
+      - name: Install pinned Android NDK and CMake
         run: |
           android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root is unavailable}}"
-          "${android_sdk}/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.1"
+          "${android_sdk}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" "cmake;3.31.1"
 
       - name: Install Android Vulkan build headers
         run: |
@@ -106,7 +108,9 @@ jobs:
   desktop-artifact-fs:
     name: Desktop artifact filesystem (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
     strategy:
       fail-fast: false
       matrix:
@@ -153,7 +157,9 @@ jobs:
   native-preflight-linux:
     name: Native preflight parity (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
 
     steps:
       - name: Check out repository
@@ -181,7 +187,9 @@ jobs:
   native-preflight-macos:
     name: Native preflight compilation (macOS/iOS)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
 
     steps:
       - name: Check out repository
@@ -195,6 +203,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Set up Python for the existing Apple ONNX Runtime preparation task
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install iOS native build tools
+        run: brew install cmake ninja
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0

@@ -1,0 +1,108 @@
+{
+  "date": "2026-12-25",
+  "device": "Pixel 9",
+  "os": "Android 17",
+  "catalogVersion": 3,
+  "method": "Isolated Android debug installs, real model downloads and app UI checks via Android CLI and ADB. Network isolation used a replacement APK without android.permission.INTERNET and preserved app data. Device radios were unchanged.",
+  "apkSha256": {
+    "catalogV2": "690f8f3461f64bf71b161b87697a182354a0a3136940216de03f180ee8d32b9c",
+    "catalogV3": "2a50287c58f83ce6f3231f1689fd9583d8c84205de33ac9db9835fc57709c2d2",
+    "catalogV3WithoutInternet": "1b66af02aeef4508b7ed6d1a9cd1ecbd67eb35f4fcd9c16e002df631a5741437",
+    "catalogV3WithPausedSelectionFix": "570cac8bc966892b4cfce8ad2e5e89ceab5f2b1b7a5c1e948161a3d494fd860b"
+  },
+  "freshInstall": {
+    "defaultSelection": "LFM2.5 350M QAD Q4_0",
+    "optionalRowsCheckedInitially": [],
+    "displayedTotals": {
+      "default": "209.2 MiB download",
+      "withDictation": "308 MiB download",
+      "withReadAloud": "244.9 MiB download",
+      "withBoth": "343.8 MiB download",
+      "afterDeselectingBoth": "209.2 MiB download"
+    },
+    "verifiedAfterDefaultInstall": [
+      "chat"
+    ],
+    "coldStartSelection": "LFM2.5 350M QAD Q4_0",
+    "prompt": "Reply only with the number. What is two plus three?",
+    "reply": "5",
+    "dictationControl": false,
+    "readAloudControl": false
+  },
+  "settings": {
+    "addReadAloud": "35.8 MiB download",
+    "readyAfterReadAloud": [
+      "chat",
+      "read-aloud"
+    ],
+    "dictationControlBeforeWhisper": false,
+    "playbackPrompt": "Give one short fact about the Moon.",
+    "playbackReply": "The Moon is the only celestial body in our solar system that orbits a star.",
+    "assessment": "Factually incorrect. Playback reached Playing and returned to idle after Stop.",
+    "addDictation": "98.8 MiB download",
+    "readyAfterDictation": [
+      "chat",
+      "dictation",
+      "read-aloud"
+    ]
+  },
+  "upgradeFromV2": {
+    "initialPack": "235.2 MiB download",
+    "selectionAfterUpgrade": "SmolLM2 135M Instruct Q4_K_M",
+    "alreadyVerified": [
+      "dictation",
+      "read-aloud"
+    ],
+    "offeredDownload": "209.2 MiB download",
+    "verifiedAfterOptIn": [
+      "chat",
+      "dictation",
+      "read-aloud"
+    ],
+    "selectionAfterOptIn": "SmolLM2 135M Instruct Q4_K_M",
+    "pickerContainsBothChatModels": true
+  },
+  "limitations": "Functional checks on one phone. Playback was checked through the app controls. These checks do not measure audio quality, latency or general factual reliability.",
+  "offline": {
+    "selection": "LFM2.5 350M QAD Q4_0",
+    "input": "Existing speech fixture played to the microphone with one-time permission.",
+    "reference": "Give one short fact about the Moon.",
+    "firstDraft": "I'm going to get one short fact about the moon.",
+    "repeatWithLessLeadingSilence": "Give one short fact about the moon.",
+    "sentDraft": "second",
+    "reply": "The moon is made of rock and water.",
+    "playback": "Pause and Stop appeared, then the reply returned to idle."
+  },
+  "deferAndResume": {
+    "afterMaybeLaterAndColdStart": "Resume setup",
+    "resumedDefault": "209.2 MiB download",
+    "selectedBoth": "343.8 MiB download",
+    "lastObservedBeforeForceStop": "0 of 3 ready · 27.2 MiB of 343.8 MiB downloaded",
+    "afterForceStop": "Paused. Tapped Resume setup.",
+    "retainedChoices": [
+      "dictation",
+      "read-aloud"
+    ],
+    "verifiedAfterResume": [
+      "chat",
+      "dictation",
+      "read-aloud"
+    ],
+    "selectionAfterResume": "LFM2.5 350M QAD Q4_0"
+  },
+  "pausedSelectionRetest": {
+    "selected": "Chat and dictation",
+    "download": "308 MiB download",
+    "beforeForceStop": "0 of 2 ready · 31.4 MiB of 308 MiB downloaded",
+    "afterRestart": "Paused",
+    "interaction": "Tapped Dictation and Read aloud while paused. Dictation stayed checked, Read aloud stayed unchecked and the remaining size stayed the same.",
+    "verifiedAfterResume": [
+      "chat",
+      "dictation"
+    ],
+    "prompt": "Reply only with the number. What is two plus three?",
+    "reply": "5",
+    "dictationControl": true,
+    "readAloudControl": false
+  }
+}

@@ -43,6 +43,7 @@ import com.debanshu777.caraml.core.storage.catalog.InstalledModelPublicationCoor
 import com.debanshu777.caraml.core.storage.catalog.InstalledModelRemovalService
 import com.debanshu777.caraml.core.storage.evidence.InstalledModelEvidenceRepository
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelRepository
+import com.debanshu777.caraml.core.domain.ModelReadinessReconciler
 import com.debanshu777.caraml.core.download.ArtifactTransfer
 import com.debanshu777.caraml.core.download.BatchFinalizer
 import com.debanshu777.caraml.core.download.BundlePublisher
@@ -59,6 +60,9 @@ import com.debanshu777.caraml.core.download.DownloadRuntime
 import com.debanshu777.caraml.core.download.DownloadTaskStore
 import com.debanshu777.caraml.core.download.ModelCatalogPublisher
 import com.debanshu777.caraml.core.download.ModelDownloadFinalizer
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingChatCatalogPathRebinder
+import com.debanshu777.caraml.core.download.OnboardingSpeechBundlePublisher
 import com.debanshu777.caraml.core.download.RepositoryModelCatalogPublisher
 import com.debanshu777.caraml.core.download.storage.DownloadDatabase
 import com.debanshu777.caraml.core.download.storage.RoomDownloadTaskStore
@@ -98,6 +102,7 @@ import kotlin.time.Clock
 
 expect val platformHuggingFaceModule: Module
 internal expect fun platformIsDebugBuild(): Boolean
+internal expect fun platformIsIos(): Boolean
 
 val appModule = module {
     includes(platformHuggingFaceModule)
@@ -110,6 +115,7 @@ val appModule = module {
     single { ComponentRepository(get()) }
     single { InstalledModelEvidenceRepository(get()) }
     single { DownloadManager(get()) }
+    single { ModelReadinessReconciler(get(), get()) }
     single<ArtifactRootLifetime> { artifactRootLifetime(get()) }
     single { InstalledModelPublicationCoordinator() }
     single { installedModelManifestSource(get<DownloadManager>()::installedBundleForLoad) }
@@ -127,7 +133,19 @@ val appModule = module {
     single<DownloadCheckpointCleaner> { DownloadManagerCheckpointCleaner(get()) }
     single<BundlePublisher> { DownloadManagerBundlePublisher(get()) }
     single<ModelCatalogPublisher> { RepositoryModelCatalogPublisher(get(), get()) }
-    single<BatchFinalizer> { ModelDownloadFinalizer(get(), get(), get(), get()) }
+    single { OnboardingSpeechBundlePublisher(get(), get(), get()) }
+    single {
+        val downloadManager = get<DownloadManager>()
+        OnboardingChatCatalogPathRebinder(
+            catalog = get(),
+            storagePaths = get(),
+            verifiedManifest = downloadManager::validatedBundle,
+            publicationCoordinator = get(),
+            enabled = platformIsIos(),
+        )
+    }
+    single { OnboardingInstallRepository(get(), get(), get(), get(), get(), get(), get(), get<DownloadRuntimeScope>().scope, onboardingChatPathRebinder = get()) }
+    single<BatchFinalizer> { ModelDownloadFinalizer(get(), get(), get(), get(), get()) }
     single { DownloadBatchRunner(get(), get(), get(), { Clock.System.now().toEpochMilliseconds() }) }
     single { DownloadRuntimeScope(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single { PublishedDownloadReconciler(get(), get(), get(), get(), get(), get(), { Clock.System.now().toEpochMilliseconds() }, get()) }
@@ -191,6 +209,7 @@ val appModule = module {
             metadataSource = get(),
             manifestSource = get(),
             publicationCoordinator = get(),
+            onboardingChatPathRebinder = get(),
             codec = get(),
             clock = { Clock.System.now().toEpochMilliseconds() },
         )
@@ -324,9 +343,6 @@ val appModule = module {
     viewModel {
         DownloadedModelsViewModel(
             localModelRepository = get(),
-            storagePathProvider = get(),
-            componentRepository = get(),
-            downloadManager = get(),
             removalService = get(),
         )
     }

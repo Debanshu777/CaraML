@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,8 +26,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
@@ -41,6 +44,43 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChatBrandInteractionUiTest {
+    @Test
+    fun shuffledStarterCanBeReplacedUntilTheFirstEditAndNeverSendsItself() = runComposeUiTest {
+        val sent = mutableListOf<String>()
+        var resumed = 0
+        setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f),
+                LocalCreateSafeDrawingInsetsOverride provides WindowInsets(0),
+                LocalNavigationMenuAction provides {},
+            ) {
+                MaterialTheme {
+                    ChatScreenContent(
+                        uiState = ChatUiState.Ready(),
+                        onSelectModel = {}, onSendMessage = sent::add, onCancelGeneration = {}, onNavigateToSearch = {},
+                        showOnboardingSetupResume = true, onNavigateToOnboardingSetup = { resumed++ },
+                        modifier = Modifier.requiredSize(390.dp, 800.dp),
+                    )
+                }
+            }
+        }
+        onNodeWithTag("chat-resume-onboarding-setup").assertIsDisplayed().performClick()
+        onNodeWithTag("shuffle-ideas").performScrollTo().performClick()
+        onNodeWithText("Midnight mystery").performScrollTo().performClick()
+        onNode(hasSetTextAction()).assertIsFocused().assertTextContains("last train", substring = true)
+        onNodeWithTag("change-starter").performClick()
+        onNodeWithText("Midnight mystery").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("shuffle-ideas").performScrollTo().performClick()
+        onNodeWithText("Space noodles").performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextInput(" On Mars.")
+        onNode(hasSetTextAction()).assertTextContains("noodle shop. On Mars.", substring = true)
+        onAllNodesWithText("Change idea").assertCountEquals(0)
+        runOnIdle {
+            assertTrue(sent.isEmpty())
+            assertEquals(1, resumed)
+        }
+    }
+
     @Test
     fun mediaIdentityTracksReportedSamplingAndWaitsForTerminalCompletion() = runComposeUiTest {
         var step by mutableStateOf(0)
@@ -74,7 +114,7 @@ class ChatBrandInteractionUiTest {
         onAllNodesWithText("Finalizing").assertCountEquals(1)
         onAllNodesWithText("Done").assertCountEquals(0)
         runOnIdle { pending = false }
-        onNodeWithText("Done").assertIsDisplayed()
+        onAllNodesWithText("Done").assertCountEquals(0)
     }
 
     @Test
@@ -90,7 +130,6 @@ class ChatBrandInteractionUiTest {
                 MaterialTheme {
                     ChatScreenContent(
                         uiState = ChatUiState.Ready(generationMode = mode),
-                        streamingState = StreamingState(),
                         onSelectModel = {}, onSendMessage = sent::add, onCancelGeneration = {}, onNavigateToSearch = {},
 
                         modifier = Modifier.requiredSize(390.dp, 800.dp),
@@ -101,6 +140,7 @@ class ChatBrandInteractionUiTest {
         val prompt = "Write a story about a tiny astronaut who opens a noodle shop."
         onNodeWithText("Space noodles").performScrollTo().performClick()
         onNode(hasSetTextAction()).assertTextContains(prompt)
+        onAllNodesWithText("Space noodles").assertCountEquals(0)
         runOnIdle { assertTrue(sent.isEmpty(), "Starter ideas must only populate a draft") }
         onNode(hasScrollToIndexAction()).performScrollToIndex(1)
         runOnIdle { mode = GenerationMode.Image }
@@ -109,6 +149,43 @@ class ChatBrandInteractionUiTest {
         onNodeWithContentDescription("Send message").performScrollTo().performClick()
         runOnIdle { assertEquals(listOf(prompt), sent) }
         assertEquals("", onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun portraitKeyboardKeepsTheEntireStarterReadableBeforeSending() = runComposeUiTest {
+        var keyboardHeight by mutableStateOf(0.dp)
+        setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f),
+                LocalCreateSafeDrawingInsetsOverride provides WindowInsets(top = 52.dp, bottom = keyboardHeight),
+                LocalCreateImeInsetsOverride provides WindowInsets(bottom = keyboardHeight),
+                LocalNavigationMenuAction provides {},
+            ) {
+                MaterialTheme {
+                    ChatScreenContent(
+                        uiState = ChatUiState.Ready(),
+                        onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                        modifier = Modifier.requiredSize(360.dp, 808.dp),
+                    )
+                }
+            }
+        }
+        onNodeWithText("Space noodles").performScrollTo().performClick()
+        for (height in listOf(346.dp, 0.dp)) {
+            runOnIdle { keyboardHeight = height }
+            waitForIdle()
+            val layouts = mutableListOf<TextLayoutResult>()
+            onNodeWithTag("chat-composer").assertIsFocused()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = layouts.single()
+            assertTrue(text.layoutInput.softWrap && text.lineCount > 1 && !text.hasVisualOverflow,
+                "The starter must wrap in portrait, including after Back")
+            val viewport = onNodeWithTag("create-route-canvas").fetchSemanticsNode().boundsInRoot
+            val editor = onNodeWithTag("create-command").fetchSemanticsNode().boundsInRoot
+            assertTrue(editor.bottom <= viewport.bottom - height.value, "Keyboard covers the editor")
+            onNodeWithTag("change-starter").assertIsDisplayed()
+            onNodeWithTag("chat-send").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -123,7 +200,6 @@ class ChatBrandInteractionUiTest {
                 MaterialTheme {
                     ChatScreenContent(
                         uiState = ChatUiState.Ready(),
-                        streamingState = StreamingState(),
                         onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
                         modifier = Modifier.requiredSize(390.dp, viewportHeight),
                     )
@@ -145,7 +221,7 @@ class ChatBrandInteractionUiTest {
     }
 
     @Test
-    fun stoppedReplyRecoverySendsFollowupsAndNewIdeaKeepsHistory() = runComposeUiTest {
+    fun stoppedReplyRecoverySendsFollowupsAndPreservesDraftAndHistory() = runComposeUiTest {
         val sent = mutableListOf<String>()
         val prompt = "Tell me a moon story"
         val partial = "The little astronaut opened the door."
@@ -161,7 +237,6 @@ class ChatBrandInteractionUiTest {
                             ChatMessage("user", MessageRole.User, prompt),
                             ChatMessage("reply", MessageRole.Assistant, partial, delivery = MessageDelivery.Stopped),
                         )),
-                        streamingState = StreamingState(),
                         onSelectModel = {}, onSendMessage = sent::add, onCancelGeneration = {}, onNavigateToSearch = {},
                         modifier = Modifier.requiredSize(390.dp, 800.dp),
                     )
@@ -173,8 +248,8 @@ class ChatBrandInteractionUiTest {
         onNodeWithText("Try again").performClick()
         runOnIdle { assertEquals(listOf("Please continue your previous reply.", prompt), sent) }
         onNode(hasSetTextAction()).performTextInput("An unsent draft")
-        onNodeWithText("New idea").performClick()
-        assertEquals("", onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        onNodeWithText("Resume draft").performScrollTo().performClick()
+        assertEquals("An unsent draft", onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         onNodeWithText(partial).performScrollTo().assertIsDisplayed()
         runOnIdle { assertEquals(2, sent.size, "Starting a draft must not send or delete the conversation") }
     }

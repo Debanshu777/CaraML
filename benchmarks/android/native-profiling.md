@@ -174,6 +174,8 @@ aggregate operation costs; truncated groups and inconsistent totals fail parsing
 
 ## Vulkan shader compiler experiment
 
+The following experiment requires CaraML `0c82951f` and its pinned submodules. Newer builds use the runtime compiler in [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/pull/33639). A host `glslc` override no longer changes generated shaders. See the [current build instructions](../../nativeEngine/README.md#android-cmakeliststxt).
+
 The Pixel 9 diagnostic found matrix multiplication accounts for 99.50% of the
 11-token system prefill graph and 98.84% of the 22-token user prefill graph.
 Each graph takes about 3.1 seconds under the GPU timestamp logger; flash attention

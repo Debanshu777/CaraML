@@ -42,7 +42,7 @@ internal fun ModelAuthorAvatar(
                 Text(
                     text = author.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?",
                     style = AppTheme.typography.heading24,
-                    color = AppTheme.brandColors.ink,
+                    color = AppTheme.colors.onSurface,
                 )
             }
             avatarUrl?.takeIf(String::isNotBlank)?.let { url ->

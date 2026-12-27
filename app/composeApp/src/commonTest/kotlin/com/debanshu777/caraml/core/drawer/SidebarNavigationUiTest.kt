@@ -4,6 +4,7 @@ package com.debanshu777.caraml.core.drawer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -24,20 +25,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -62,6 +70,54 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SidebarNavigationUiTest {
+
+    @Test
+    fun shortModalSidebarKeepsCloseAndRowsClearOfEitherCutoutPreview() {
+        for (scale in listOf(1f, 2f)) runComposeUiTest {
+            var leftCutout by mutableStateOf(true)
+            var portrait by mutableStateOf(false)
+            val controller = DrawerController(initiallyOpen = true)
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                    MaterialTheme {
+                        Box(Modifier.requiredSize(if (portrait) 376.dp else 844.dp,
+                            if (portrait) 844.dp else 376.dp)) {
+                            AdaptiveNavigation(
+                                navigation = AppNavigationLayout.ModalSidebar,
+                                items = sidebarPrimaryItems().dropLast(1),
+                                footerItems = sidebarPrimaryItems().takeLast(1),
+                                selectedItemId = "create", onItemClick = {}, drawerController = controller,
+                                navigationInsets = WindowInsets(
+                                    left = if (!portrait && leftCutout) 52.dp else 0.dp,
+                                    right = if (!portrait && !leftCutout) 52.dp else 0.dp,
+                                    top = 24.dp, bottom = 16.dp,
+                                ), content = { Box(Modifier.fillMaxSize()) },
+                            )
+                        }
+                    }
+                }
+            }
+            for (left in listOf(true, false)) {
+                runOnIdle { leftCutout = left }
+                mainClock.advanceTimeBy(500)
+                waitForIdle()
+                val preview = onNodeWithTag("sidebar-page-surface").fetchSemanticsNode().boundsInRoot
+                val close = onNodeWithContentDescription("Close navigation menu")
+                    .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val chat = onNodeWithContentDescription("Chat, selected").performScrollTo()
+                    .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                assertTrue(close.right <= preview.left, "Close must be before preview at either cutout edge")
+                assertTrue(chat.right <= preview.left, "Selected row must be before preview at either cutout edge")
+                onNodeWithContentDescription("Models").performScrollTo().assertIsDisplayed()
+                assertEquals(close, onNodeWithContentDescription("Close navigation menu").fetchSemanticsNode().boundsInRoot,
+                    "Close stays pinned while routes scroll")
+                onNodeWithContentDescription("Settings").assertIsDisplayed()
+            }
+            runOnIdle { portrait = true }
+            runOnIdle { assertTrue(controller.isOpen) }
+            onNodeWithContentDescription("Close navigation menu").assertIsDisplayed()
+        }
+    }
 
     @Test
     fun persistentNavigationPaintsTheLeadingLandscapeSafeArea() = runComposeUiTest {
@@ -93,6 +149,45 @@ class SidebarNavigationUiTest {
         assertInsetPainted()
         runOnIdle { navigation = AppNavigationLayout.Sidebar }
         assertInsetPainted()
+    }
+
+    @Test
+    fun dismissingDrawerRestoresKeyboardFocusButLeavesTouchSearchClosed() {
+        for (mode in listOf(InputMode.Touch, InputMode.Keyboard)) runComposeUiTest {
+            val controller = DrawerController()
+            val search = FocusRequester()
+            val input = object : InputModeManager {
+                override val inputMode = mode
+                override fun requestInputMode(inputMode: InputMode) = inputMode == mode
+            }
+            setContent {
+                CompositionLocalProvider(LocalInputModeManager provides input) {
+                    MaterialTheme {
+                        AdaptiveNavigation(
+                            navigation = AppNavigationLayout.ModalSidebar,
+                            items = sidebarPrimaryItems(),
+                            selectedItemId = "create",
+                            onItemClick = {},
+                            drawerController = controller,
+                            modifier = Modifier.requiredSize(420.dp, 720.dp),
+                        ) {
+                            BasicTextField(
+                                value = "saved query",
+                                onValueChange = {},
+                                modifier = Modifier.focusRequester(search).testTag("query"),
+                            )
+                        }
+                    }
+                }
+            }
+            runOnIdle { search.requestFocus() }
+            onNodeWithTag("query").assertIsFocused()
+            runOnIdle { controller.open() }
+            onNodeWithContentDescription("Close navigation menu").assertIsFocused()
+            runOnIdle { controller.close() }
+            if (mode == InputMode.Keyboard) onNodeWithTag("query").assertIsFocused()
+            else onNodeWithTag("query").assertIsNotFocused()
+        }
     }
 
     @Test

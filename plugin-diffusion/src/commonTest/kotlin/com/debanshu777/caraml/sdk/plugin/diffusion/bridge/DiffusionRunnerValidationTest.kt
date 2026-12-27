@@ -101,6 +101,7 @@ class DiffusionRunnerValidationTest {
             modelConfig(wtype = 42),
             modelConfig(prediction = 6),
             modelConfig(flowShift = Float.NaN),
+            modelConfig(flowShift = -0.1f),
             modelConfig(segmentedCompute = true, maxVram = "0"),
             modelConfig(segmentedCompute = true, maxVram = "cuda0=0.0"),
         )

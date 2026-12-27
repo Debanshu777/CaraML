@@ -3,10 +3,14 @@
 #include "core/ggml_extend_backend.h"
 #include "model.h"
 #include "model_loader.h"
-#include "core/backend_fit.h"
-#include "core/ggml_graph_cut.h"
+#include "core/option_types.h"
+#include "weights/memory_budget.h"
+#ifdef CARAML_DIFFUSION_NATIVE_TESTING
+#include "api/options.h"
+#endif
 #include "diffusion_runner_preflight_internal.h"
 #include "diffusion_sampling_progress.h"
+#include "diffusion_preview.h"
 #include "scoped_context_publication.h"
 #include "ggml.h"
 #include "ggml-backend.h"
@@ -34,15 +38,20 @@ static_assert(DISCRETE_SCHEDULER == 0 && SGM_UNIFORM_SCHEDULER == 5 && SIMPLE_SC
               "Update the Kotlin scheduler contract when upstream enum values change");
 
 // Define STB_IMAGE_WRITE_IMPLEMENTATION for PNG encoding
+#define STB_IMAGE_WRITE_STATIC
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 
 #include <stb_image_write.h>
 
 struct SdHandle {
     sd_ctx_t *ctx = nullptr;
+    std::atomic<bool> previews_enabled{false};
+    caraml::diffusion::PreviewSlot preview;
     std::mutex operation_mutex;
     std::mutex cancellation_mutex;
     bool closing = false;
+    std::atomic<bool> cancel_requested{false};
+    bool free_params_immediately = false;
     float flow_shift = 0.0f;
     bool flow_shift_is_set = false;
     bool vae_tiling = false;
@@ -72,32 +81,35 @@ static std::shared_ptr<SdHandle> lookup_handle(int64_t handle_id) {
     return it == g_handles.end() ? nullptr : it->second;
 }
 
-static bool signal_cancellation(const std::shared_ptr<SdHandle> &handle, sd_cancel_mode_t mode) {
+static bool signal_cancellation(const std::shared_ptr<SdHandle> &handle) {
     if (!handle) return false;
     std::lock_guard<std::mutex> lock(handle->cancellation_mutex);
     if (!handle->ctx || handle->closing) return false;
-    sd_cancel_generation(handle->ctx, mode);
+    handle->cancel_requested.store(true);
+    sd_cancel_generation(handle->ctx, SD_CANCEL_ALL);
     return true;
 }
 
-static void free_images(sd_image_t *images, int count) {
-    if (!images) return;
-    for (int i = 0; i < count; ++i) {
-        free(images[i].data);
+using SdOptions = std::unique_ptr<sd_opt_t, decltype(&sd_opt_free)>;
+using SdResult = std::unique_ptr<sd_result_t, decltype(&sd_result_free)>;
+
+static void step_progress_callback(const sd_generation_progress_t *event, void *userdata) {
+    // sd_cancel_generation ignores requests while the context is idle. Replay
+    // cancellation that arrived between option setup and the first run event.
+    auto *handle = static_cast<SdHandle *>(userdata);
+    if (handle->cancel_requested.load()) {
+        sd_cancel_generation(handle->ctx, SD_CANCEL_ALL);
+        return;
     }
-    free(images);
+    g_sampling_progress.observe_event(event);
+    if (handle->previews_enabled.load()) handle->preview.observe(event);
 }
 
-struct SdImagesOwner {
-    SdImagesOwner(sd_image_t *owned_images, int owned_count)
-        : images(owned_images), count(owned_count > 0 ? owned_count : 0) {}
-    ~SdImagesOwner() { free_images(images, count); }
-    sd_image_t *images;
-    int count;
-};
-
-static void step_progress_callback(int step, int steps, float /*time*/, void* /*data*/) {
-    g_sampling_progress.observe(step, steps);
+static sd_ctx_t *begin_generation(SdHandle &handle) {
+    std::lock_guard<std::mutex> lock(handle.cancellation_mutex);
+    if (handle.closing || !handle.ctx) return nullptr;
+    handle.cancel_requested.store(false);
+    return handle.ctx;
 }
 
 void diffusion_runner_get_step_progress(int* step, int* total) {
@@ -112,12 +124,10 @@ class ScopedSamplingProgress {
 public:
     explicit ScopedSamplingProgress(int steps, bool exact_step_budget = true) {
         g_sampling_progress.begin(steps, exact_step_budget);
-        sd_set_progress_callback(step_progress_callback, nullptr);
         sd_set_backend_eval_callback(observe_backend, this);
     }
     ~ScopedSamplingProgress() {
         sd_set_backend_eval_callback(nullptr, nullptr);
-        sd_set_progress_callback(nullptr, nullptr);
         g_sampling_progress.end();
         // Counts describe scheduled graph nodes, not GPU utilization or kernel time.
         // Emit only backend categories; never log tensor contents, names or prompts.
@@ -150,16 +160,53 @@ private:
     }
 };
 
-// PNG encoding callback
-struct PngWriteContext {
-    std::vector<uint8_t> data;
-};
-
-static void png_write_callback(void *context, void *data, int size) {
-    auto *ctx = static_cast<PngWriteContext *>(context);
-    const uint8_t *bytes = static_cast<const uint8_t *>(data);
-    ctx->data.insert(ctx->data.end(), bytes, bytes + size);
+// A result owns immutable U8 [C,W,H] images, including individual video frames.
+// Encode directly from the borrowed view. The default STB allocator returns a
+// malloc-owned PNG, which matches the existing JNI and iOS release contract.
+static PngResult encode_png(const sd_tensor_t *image) {
+    if (!image || sd_tensor_type(image) != SD_TENSOR_U8 || sd_tensor_rank(image) != 3) return {};
+    const int64_t channels = sd_tensor_dim(image, 0);
+    const int64_t width = sd_tensor_dim(image, 1);
+    const int64_t height = sd_tensor_dim(image, 2);
+    if (channels <= 0 || channels > 4 || width <= 0 || width > 4096 || height <= 0 || height > 4096 ||
+        sd_tensor_byte_size(image) != static_cast<size_t>(width * height * channels)) return {};
+    const auto *pixels = static_cast<const uint8_t *>(sd_tensor_data(image));
+    if (!pixels) return {};
+    PngResult result;
+    result.data = stbi_write_png_to_mem(pixels, static_cast<int>(width * channels),
+        static_cast<int>(width), static_cast<int>(height), static_cast<int>(channels), &result.size, nullptr);
+    return result;
 }
+
+void diffusion_runner_enable_previews(int64_t id) {
+    if (auto handle = lookup_handle(id)) handle->previews_enabled.store(true);
+}
+
+PngResult diffusion_runner_take_preview(int64_t id) {
+    auto handle = lookup_handle(id);
+    if (!handle || handle->cancel_requested.load()) return {};
+    auto frame = handle->preview.take();
+    return frame ? encode_png(frame.get()) : PngResult{};
+}
+
+// Limit projection to opted-in image requests. Video and non-UI callers keep
+// the original progress callback. Unsupported models simply emit no frames.
+class ScopedImagePreview {
+public:
+    explicit ScopedImagePreview(SdHandle &handle) : handle_(handle) {
+        if (!handle.previews_enabled.load()) return;
+        const sd_progress_options_t options{false, {"proj", 1, true, false}};
+        installed_ = sd_ctx_set_progress_callback(handle.ctx, step_progress_callback,
+                                                   &handle, &options) == SD_STATUS_OK;
+    }
+    ~ScopedImagePreview() {
+        if (installed_) sd_ctx_set_progress_callback(handle_.ctx, step_progress_callback, &handle_, nullptr);
+        handle_.preview.clear();
+    }
+private:
+    SdHandle &handle_;
+    bool installed_ = false;
+};
 
 // Stable diffusion log callback
 static void sd_log_callback(sd_log_level_t level, const char * /*text*/, void * /*data*/) {
@@ -210,12 +257,12 @@ static void discard_ggml_log(ggml_log_level, const char *, void *) {}
 class ScopedNativeLogSuppression {
 public:
     ScopedNativeLogSuppression() {
-        sd_set_log_callback(discard_sd_log, nullptr);
+        sd_set_log_callback(discard_sd_log, nullptr, false);
         ggml_log_set(discard_ggml_log, nullptr);
     }
 
     ~ScopedNativeLogSuppression() {
-        sd_set_log_callback(sd_log_callback, nullptr);
+        sd_set_log_callback(sd_log_callback, nullptr, false);
         ggml_log_set(dr_ggml_log_callback, nullptr);
     }
 
@@ -237,7 +284,7 @@ static void dr_logf(DiffusionLogLevel level, const char *fmt, ...) {
 void diffusion_runner_core_set_logger(DiffusionLogFn fn) {
     std::lock_guard<std::mutex> operation_lock(g_operation_mutex);
     g_log_fn = fn;
-    sd_set_log_callback(sd_log_callback, nullptr);
+    sd_set_log_callback(sd_log_callback, nullptr, false);
     ggml_log_set(dr_ggml_log_callback, nullptr);
 }
 
@@ -257,7 +304,7 @@ void diffusion_runner_core_init(const char *backend_path) {
     if (!requested_path.empty()) {
         ggml_backend_load_all_from_path(requested_path.c_str());
     }
-    sd_set_log_callback(sd_log_callback, nullptr);
+    sd_set_log_callback(sd_log_callback, nullptr, false);
     ggml_log_set(dr_ggml_log_callback, nullptr);
     g_backend_path = requested_path;
     g_backend_initialized = true;
@@ -341,7 +388,7 @@ static bool valid_model_config_native(const DiffusionModelConfig &config) {
             config.sampling_scheduler == SGM_UNIFORM_SCHEDULER || config.sampling_scheduler == SIMPLE_SCHEDULER) &&
         (!config.prefetch || config.segmented_compute) &&
         (!config.flow_shift_is_set || (std::isfinite(config.flow_shift) &&
-            config.flow_shift >= -1000.0f && config.flow_shift <= 1000.0f));
+            config.flow_shift >= 0.0f && config.flow_shift <= 1000.0f));
 }
 
 static std::string lower_ascii(const char *value) {
@@ -567,7 +614,7 @@ static void append_assignment(std::string &spec, const char *module, const char 
 struct ResolvedModelPlan {
     std::string runtime_spec;
     std::string params_spec;
-    sd::ggml_graph_cut::MaxVramAssignment budgets;
+    sd::MaxVramAssignment budgets;
     bool valid = false;
 };
 
@@ -602,13 +649,20 @@ static ResolvedModelPlan resolve_model_plan(
         const ggml_type override_type = config.wtype >= 0
             ? static_cast<ggml_type>(config.wtype)
             : GGML_TYPE_COUNT;
-        if (!sd::backend_fit::derive_backend_specs(
-                *initialized_loader,
-                override_type,
-                plan.budgets,
-                plan.runtime_spec,
-                plan.params_spec)) {
-            return plan;
+        // Upstream now fits graphs lazily during generation. Resolve a concrete
+        // device and weight placement here so preflight and load both expose
+        // explicit assignments and never re-plan an admitted request.
+        const int64_t weights = initialized_loader->get_params_mem_size(nullptr, override_type);
+        if (weights < 0) return plan;
+        plan.runtime_spec = sd::weights::select_default_backend(plan.budgets);
+        const auto devices = sd::weights::gpu_device_budgets(plan.budgets);
+        const auto selected = std::find_if(devices.begin(), devices.end(), [&](const auto &device) {
+            return device.name == plan.runtime_spec;
+        });
+        if (selected == devices.end() || selected->bytes == 0) {
+            plan.runtime_spec = "cpu";
+        } else if (static_cast<uint64_t>(weights) > selected->bytes) {
+            plan.params_spec = "cpu";
         }
     } else if (!caraml::diffusion::explicit_runtime_backend_spec(
             config.runtime_backend,
@@ -640,39 +694,51 @@ static ResolvedModelPlan resolve_model_plan(
     return plan;
 }
 
-static bool resolve_and_apply_model_plan(
+static bool set_context_options(
+        sd_ctx_opt_t *params,
         const DiffusionModelConfig &config,
-        ModelLoader *initialized_loader,
-        ResolvedModelPlan &plan,
-        sd_ctx_params_t &params) {
-    plan = resolve_model_plan(config, initialized_loader);
-    if (!plan.valid) return false;
-    if (!plan.runtime_spec.empty()) params.backend = plan.runtime_spec.c_str();
-    if (!plan.params_spec.empty()) params.params_backend = plan.params_spec.c_str();
-    params.max_vram = config.max_vram[0] == '\0' ? nullptr : config.max_vram;
-    params.disable_segmented_compute = !config.segmented_compute;
-    params.disable_prefetch = !config.prefetch;
-    // The exact auto-fit result was resolved above. Do not let new_sd_ctx derive
-    // a second placement from a later memory/device snapshot.
-    params.auto_fit = false;
-    return true;
+        const ResolvedModelPlan &plan) {
+    if (!params || !plan.valid) return false;
+    const auto optional_string = [params](const char *key, const char *value) {
+        return !value[0] || sd_opt_set_string(params, key, value) == SD_STATUS_OK;
+    };
+    // Keep the admitted backend assignments fixed. Upstream defaults auto_fit
+    // to true and could otherwise change placement while executing a graph.
+    return sd_opt_set_bool(params, "auto_fit", false) == SD_STATUS_OK &&
+        sd_opt_set_string(params, "backend", plan.runtime_spec.c_str()) == SD_STATUS_OK &&
+        optional_string("params_backend", plan.params_spec.c_str()) &&
+        optional_string("max_vram", config.max_vram) &&
+        sd_opt_set_string(params, "segmented_compute", config.segmented_compute ? "on" : "off") == SD_STATUS_OK &&
+        sd_opt_set_bool(params, "disable_prefetch", !config.prefetch) == SD_STATUS_OK &&
+        sd_opt_set_string(params, has_split_components(config) ? "diffusion_model_path" : "model_path",
+                          config.model_path) == SD_STATUS_OK &&
+        optional_string("vae_path", config.vae_path) && optional_string("llm_path", config.llm_path) &&
+        optional_string("clip_l_path", config.clip_l_path) && optional_string("clip_g_path", config.clip_g_path) &&
+        optional_string("t5xxl_path", config.t5xxl_path) && optional_string("taesd_path", config.taesd_path) &&
+        sd_opt_set_bool(params, "diffusion_flash_attn", config.diffusion_flash_attn) == SD_STATUS_OK &&
+        sd_opt_set_bool(params, "enable_mmap", config.enable_mmap) == SD_STATUS_OK &&
+        sd_opt_set_bool(params, "diffusion_conv_direct", config.diffusion_conv_direct) == SD_STATUS_OK &&
+        (config.wtype < 0 || sd_opt_set_string(params, "wtype",
+            sd_type_name(static_cast<sd_type_t>(config.wtype))) == SD_STATUS_OK) &&
+        (config.prediction < 0 || sd_opt_set_string(params, "prediction",
+            sd_prediction_name(static_cast<prediction_t>(config.prediction))) == SD_STATUS_OK) &&
+        (config.n_threads < 0 || sd_opt_set_int(params, "n_threads", config.n_threads) == SD_STATUS_OK);
 }
 
 #ifdef CARAML_DIFFUSION_NATIVE_TESTING
 bool diffusion_runner_core_capture_context_params_for_test(
         const DiffusionModelConfig &config,
         DiffusionContextParamsForTest &captured) {
-    if (config.auto_fit) return false;
-    sd_ctx_params_t params = {};
-    sd_ctx_params_init(&params);
-    ResolvedModelPlan plan;
-    if (!resolve_and_apply_model_plan(config, nullptr, plan, params) || !params.backend) {
-        return false;
-    }
-    captured.backend = params.backend;
+    if (config.auto_fit || !valid_model_config_native(config)) return false;
+    SdOptions options(sd_ctx_opt_create(), sd_opt_free);
+    sd::OptConfig resolved;
+    if (!set_context_options(options.get(), config, resolve_model_plan(config, nullptr)) ||
+        sd::api::resolve(options.get(), sd::api::Context, resolved) != SD_STATUS_OK) return false;
+    const auto &params = resolved.context;
+    captured.backend = params.backend ? params.backend : "";
     captured.params_backend = params.params_backend ? params.params_backend : "";
     captured.max_vram = params.max_vram ? params.max_vram : "";
-    captured.segmented_compute = !params.disable_segmented_compute;
+    captured.segmented_compute = params.segmented_compute == SD_SEGMENTED_COMPUTE_ON;
     captured.prefetch = !params.disable_prefetch;
     captured.auto_fit = params.auto_fit;
     return !captured.backend.empty();
@@ -757,15 +823,10 @@ int64_t diffusion_runner_core_load_model(const DiffusionModelConfig &config) {
             return 0;
         }
     }
-    sd_ctx_params_t params = {};
-    sd_ctx_params_init(&params);
-    ResolvedModelPlan resolved_plan;
-    if (!resolve_and_apply_model_plan(
-            config,
-            config.auto_fit ? &fit_loader : nullptr,
-            resolved_plan,
-            params)) {
-        dr_logf(DIFFUSION_LOG_ERROR, "load_model: backend placement could not be resolved");
+    const auto resolved_plan = resolve_model_plan(config, config.auto_fit ? &fit_loader : nullptr);
+    SdOptions params(sd_ctx_opt_create(), sd_opt_free);
+    if (!set_context_options(params.get(), config, resolved_plan)) {
+        dr_logf(DIFFUSION_LOG_ERROR, "load_model: context options rejected");
         return 0;
     }
 
@@ -787,81 +848,24 @@ int64_t diffusion_runner_core_load_model(const DiffusionModelConfig &config) {
     }
 #endif
 
-    // Determine model path - if any of the component paths are set, use diffusion_model_path
-    if (strlen(config.vae_path) > 0 || strlen(config.llm_path) > 0 ||
-            strlen(config.clip_l_path) > 0 || strlen(config.clip_g_path) > 0 ||
-            strlen(config.t5xxl_path) > 0) {
-        params.diffusion_model_path = config.model_path;
-        if (strlen(config.vae_path) > 0) params.vae_path = config.vae_path;
-        if (strlen(config.llm_path) > 0) params.llm_path = config.llm_path;
-        if (strlen(config.clip_l_path) > 0) params.clip_l_path = config.clip_l_path;
-        if (strlen(config.clip_g_path) > 0) params.clip_g_path = config.clip_g_path;
-        if (strlen(config.t5xxl_path) > 0) params.t5xxl_path = config.t5xxl_path;
-        dr_logf(DIFFUSION_LOG_INFO, "load_model: using split-component path layout (diffusion_model_path)");
-    } else {
-        params.model_path = config.model_path;
-        dr_logf(DIFFUSION_LOG_INFO, "load_model: using single-file path layout (model_path)");
-    }
-
-    // sd.cpp's old offload_params_to_cpu / keep_clip_on_cpu / keep_vae_on_cpu / free_params_immediately
-    // bools were replaced by unified --backend / --params-backend module assignment strings
-    // (see libraries/stable-diffusion.cpp/docs/backend.md, "Compatibility flags"). free_params_immediately
-    // has no direct successor; params_backend=disk covers "reload+release" but that's a heavier
-    // behavior change than "free after first use" so it is intentionally not auto-mapped here.
-    // resolve_model_plan already encoded caller overrides and Vulkan's text-encoder CPU
-    // safety into this exact assignment. An unrelated registered Vulkan device does
-    // not mutate an explicit CUDA or Metal plan.
-    params.diffusion_flash_attn = config.diffusion_flash_attn;
-    params.enable_mmap = config.enable_mmap;
-    params.diffusion_conv_direct = config.diffusion_conv_direct;
-
-    if (config.wtype >= 0) {
-        params.wtype = static_cast<sd_type_t>(config.wtype);
-        dr_logf(DIFFUSION_LOG_INFO, "load_model: caller wtype override = %d", config.wtype);
-    }
-    if (config.n_threads > 0) {
-        params.n_threads = config.n_threads;
-    } else if (config.n_threads == -1) {
-        params.n_threads = sd_get_num_physical_cores();
-    }
-    dr_logf(DIFFUSION_LOG_INFO, "load_model: resolved n_threads=%d", params.n_threads);
-
-    // Explicit prediction type overrides auto-detection.
-    // Critically: setting this skips is_using_v_parameterization_for_sd2() which
-    // runs a test UNet compute — that test can abort() on Vulkan for some models.
-    if (config.prediction >= 0 && config.prediction < PREDICTION_COUNT) {
-        params.prediction = static_cast<prediction_t>(config.prediction);
-        dr_logf(DIFFUSION_LOG_INFO, "load_model: explicit prediction=%d (skips v_param probe)", config.prediction);
-    } else {
-        dr_logf(DIFFUSION_LOG_WARN,
-                "load_model: prediction=auto — sd.cpp will run is_using_v_parameterization_for_sd2() "
-                "probe. This can crash on Vulkan for some SD2 models.");
-    }
-
-    // TAESD: tiny autoencoder — replaces full VAE decode for fast preview.
-    if (config.taesd_path && strlen(config.taesd_path) > 0) {
-        params.taesd_path = config.taesd_path;
-    }
-
-    dr_logf(DIFFUSION_LOG_INFO,
-            "load_model: → calling new_sd_ctx(wtype=%d, backend='%s', params_backend='%s', "
-            "flash_attn=%d, prediction=%d)",
-            (int)params.wtype, params.backend ? params.backend : "",
-            params.params_backend ? params.params_backend : "",
-            (int)params.diffusion_flash_attn, (int)params.prediction);
-
-    // Create context
-    sd_ctx_t *raw_context = new_sd_ctx(&params);
-    if (!raw_context) {
-        dr_logf(DIFFUSION_LOG_ERROR, "load_model: new_sd_ctx returned NULL");
-        return 0;  // Failed to load
+    // Creating a context now copies options only. Do not publish a handle
+    // before the upstream loader has actually validated the model components.
+    auto pending = std::make_shared<SdHandle>();
+    sd_ctx_t *raw_context = nullptr;
+    const auto status = sd_ctx_create(params.get(), &raw_context);
+    std::unique_ptr<sd_ctx_t, decltype(&sd_ctx_free)> owner(raw_context, sd_ctx_free);
+    pending->ctx = owner.get();
+    if (status != SD_STATUS_OK || !owner ||
+        sd_ctx_set_progress_callback(owner.get(), step_progress_callback, pending.get(), nullptr) != SD_STATUS_OK ||
+        sd_ctx_preload_models(owner.get()) != SD_STATUS_OK) {
+        dr_logf(DIFFUSION_LOG_ERROR, "load_model: context creation or model preload failed");
+        return 0;
     }
     const int64_t handle_id = caraml::publish_owned_context(
-        raw_context,
-        [](sd_ctx_t *context) { free_sd_ctx(context); },
-        [&config](sd_ctx_t *context) {
-            auto handle = std::make_shared<SdHandle>();
-            handle->ctx = context;
+        owner.release(), sd_ctx_free,
+        [&config, &pending](sd_ctx_t *context) {
+            auto &handle = pending;
+            handle->free_params_immediately = config.free_params_immediately;
             handle->flow_shift = config.flow_shift;
             handle->flow_shift_is_set = config.flow_shift_is_set;
             handle->vae_tiling = config.vae_tiling;
@@ -885,10 +889,64 @@ int64_t diffusion_runner_core_load_model(const DiffusionModelConfig &config) {
             return id;
         });
 
-    dr_logf(DIFFUSION_LOG_INFO, "load_model: new_sd_ctx OK");
     dr_logf(DIFFUSION_LOG_INFO, "load_model: handle_id=%lld", (long long)handle_id);
     return handle_id;
 }
+
+static void release_idle_weights(const SdHandle &handle) {
+    // Results own the tensors independently of the model cache. The context
+    // keeps its options and reloads components on the next request.
+    if (handle.free_params_immediately &&
+        sd_dgl_ctx_unload_models(sd_ctx_get_dgl_ctx(handle.ctx)) != SD_STATUS_OK) {
+        dr_logf(DIFFUSION_LOG_WARN, "could not release idle diffusion model weights");
+    }
+}
+
+template <typename Config>
+static bool set_generation_options(sd_opt_t *params, const SdHandle &handle, const Config &config) {
+    if (!params || config.sample_method < 0 || config.sample_method >= SAMPLE_METHOD_COUNT ||
+        sd_opt_set_string(params, "prompt", config.prompt) != SD_STATUS_OK ||
+        sd_opt_set_string(params, "negative_prompt", config.negative_prompt) != SD_STATUS_OK ||
+        sd_opt_set_int(params, "width", config.width) != SD_STATUS_OK ||
+        sd_opt_set_int(params, "height", config.height) != SD_STATUS_OK ||
+        sd_opt_set_int(params, "seed", config.seed) != SD_STATUS_OK ||
+        sd_opt_set_int(params, "sample.steps", config.steps) != SD_STATUS_OK ||
+        sd_opt_set_float(params, "sample.guidance.txt_cfg", config.cfg_scale) != SD_STATUS_OK ||
+        sd_opt_set_string(params, "sample.method",
+            sd_sample_method_name(static_cast<sample_method_t>(config.sample_method))) != SD_STATUS_OK ||
+        sd_opt_set_bool(params, "vae_tiling.enabled", config.vae_tiling || handle.vae_tiling) != SD_STATUS_OK) {
+        return false;
+    }
+    if (handle.sampling_scheduler >= 0 && sd_opt_set_string(params, "sample.scheduler",
+            sd_scheduler_name(static_cast<scheduler_t>(handle.sampling_scheduler))) != SD_STATUS_OK) return false;
+    if ((config.flow_shift_is_set || handle.flow_shift_is_set) && sd_opt_set_float(params, "sample.flow_shift",
+            config.flow_shift_is_set ? config.flow_shift : handle.flow_shift) != SD_STATUS_OK) return false;
+    if (config.lora_count == 0) return true;
+    if (config.lora_count < 0 || config.lora_count > 32 || !config.lora_paths || !config.lora_strengths) return false;
+    std::vector<sd_lora_t> loras;
+    loras.reserve(config.lora_count);
+    for (int i = 0; i < config.lora_count; ++i) {
+        loras.push_back({false, config.lora_strengths[i], config.lora_paths[i]});
+    }
+    return sd_opt_set_loras(params, "loras", loras.data(), loras.size()) == SD_STATUS_OK;
+}
+
+#ifdef CARAML_DIFFUSION_NATIVE_TESTING
+bool diffusion_runner_core_set_generation_options_for_test(
+        sd_opt_t *params, const DiffusionModelConfig &model, const ImageGenConfig &image) {
+    if (!valid_model_config_native(model)) return false;
+    SdHandle handle;
+    handle.flow_shift = model.flow_shift;
+    handle.flow_shift_is_set = model.flow_shift_is_set;
+    handle.vae_tiling = model.vae_tiling;
+    handle.sampling_scheduler = model.sampling_scheduler;
+    return set_generation_options(params, handle, image);
+}
+
+PngResult diffusion_runner_core_encode_png_for_test(const sd_tensor_t *image) {
+    return encode_png(image);
+}
+#endif
 
 PngResult diffusion_runner_core_txt2img(int64_t handle_id, const ImageGenConfig &config) {
     PngResult result = {nullptr, 0};
@@ -910,100 +968,23 @@ PngResult diffusion_runner_core_txt2img(int64_t handle_id, const ImageGenConfig 
 
     std::lock_guard<std::mutex> global_operation_lock(g_operation_mutex);
     std::lock_guard<std::mutex> operation_lock(handle->operation_mutex);
-    sd_ctx_t *ctx = nullptr;
-    {
-        std::lock_guard<std::mutex> cancel_lock(handle->cancellation_mutex);
-        ctx = handle->ctx;
-        if (ctx && !handle->closing) sd_cancel_generation(ctx, SD_CANCEL_RESET);
-        else ctx = nullptr;
-    }
+    sd_ctx_t *ctx = begin_generation(*handle);
     if (!ctx) return result;
 
-    // Set up generation parameters
-    sd_img_gen_params_t gen_params = {};
-    sd_img_gen_params_init(&gen_params);
-
-    gen_params.prompt = config.prompt;
-    gen_params.negative_prompt = config.negative_prompt;
-    gen_params.width = config.width;
-    gen_params.height = config.height;
-    gen_params.seed = config.seed;
-    gen_params.batch_count = 1;
-
-    // Set up sampling parameters
-    sd_sample_params_t sample_params = {};
-    sd_sample_params_init(&sample_params);
-    sample_params.sample_steps = config.steps;
-    if (handle->sampling_scheduler >= 0) {
-        sample_params.scheduler = static_cast<scheduler_t>(handle->sampling_scheduler);
-    }
-    sample_params.guidance.txt_cfg = config.cfg_scale;
-    sample_params.sample_method = static_cast<sample_method_t>(config.sample_method);
-    if (config.flow_shift_is_set) {
-        sample_params.flow_shift = config.flow_shift;
-    } else if (handle->flow_shift_is_set) {
-        sample_params.flow_shift = handle->flow_shift;
-    }
-
-    gen_params.sample_params = sample_params;
-
-    // VAE tiling: enable when requested at gen-time or inherited from model config.
-    if (config.vae_tiling || handle->vae_tiling) {
-        gen_params.vae_tiling_params.enabled = true;
-        // tile_size_x/y = 0 → library auto-picks via first_stage_model->get_tile_sizes()
-    }
-
-    // Set up LoRA if provided
-    std::vector<sd_lora_t> lora_configs;
-    if (config.lora_count > 0 && config.lora_paths && config.lora_strengths) {
-        lora_configs.reserve(config.lora_count);
-        for (int i = 0; i < config.lora_count; i++) {
-            sd_lora_t lora = {};
-            lora.path = config.lora_paths[i];
-            lora.multiplier = config.lora_strengths[i];
-            lora_configs.push_back(lora);
-        }
-        gen_params.loras = lora_configs.data();
-        gen_params.lora_count = config.lora_count;
-    }
-
-    // Register step-progress callback. Reset to (0,0) — the callback will fill in the real
-    // total when the sampling loop actually starts. Pre-sampling work (text encoding, latent
-    // prep) doesn't fire the callback, so leaving total=0 lets the UI show "Preparing…" rather
-    // than misleadingly claiming "Step 0 / 20".
+    SdOptions options(sd_img_gen_opt_create(), sd_opt_free);
+    if (!set_generation_options(options.get(), *handle, config)) return result;
     ScopedSamplingProgress sampling_progress(config.steps);
-
-    // Generate image
-    dr_logf(DIFFUSION_LOG_INFO, "txt2img: → calling generate_image (this is where Vulkan CLIP crashes if mis-configured)");
-    sd_image_t *images = nullptr;
-    int num_images_out = 0;
-    bool gen_ok = generate_image(ctx, &gen_params, &images, &num_images_out);
-    SdImagesOwner images_owner(images, num_images_out);
-    if (!gen_ok || !images || num_images_out <= 0 || !images[0].data) {
-        dr_logf(DIFFUSION_LOG_ERROR, "txt2img: generate_image returned NULL or empty (success path failed quietly)");
+    ScopedImagePreview preview(*handle);
+    sd_result_t *raw = nullptr;
+    const auto status = sd_generate_image(ctx, options.get(), &raw);
+    SdResult images(raw, sd_result_free);
+    release_idle_weights(*handle);
+    if (status != SD_STATUS_OK || !images || sd_result_get_kind(images.get()) != SD_RESULT_IMAGE ||
+        sd_result_get_image_count(images.get()) != 1) {
+        dr_logf(DIFFUSION_LOG_ERROR, "txt2img: generation failed (status=%d)", static_cast<int>(status));
         return result;
     }
-    dr_logf(DIFFUSION_LOG_INFO, "txt2img: generate_image OK %dx%d ch=%d",
-            images[0].width, images[0].height, images[0].channel);
-
-    // Convert to PNG
-    PngWriteContext png_ctx;
-    int success = stbi_write_png_to_func(png_write_callback, &png_ctx,
-            images[0].width, images[0].height,
-            images[0].channel, images[0].data,
-            images[0].width * images[0].channel);
-
-    // Free the original image data
-    if (success && !png_ctx.data.empty()) {
-        // Allocate result data
-        result.data = static_cast<uint8_t *>(malloc(png_ctx.data.size()));
-        if (result.data) {
-            memcpy(result.data, png_ctx.data.data(), png_ctx.data.size());
-            result.size = static_cast<int>(png_ctx.data.size());
-        }
-    }
-
-    return result;
+    return encode_png(sd_result_get_image(images.get(), 0));
 }
 
 VideoGenResultNative diffusion_runner_core_video_gen(int64_t handle_id, const VideoGenConfig &config) {
@@ -1016,111 +997,45 @@ VideoGenResultNative diffusion_runner_core_video_gen(int64_t handle_id, const Vi
 
     std::lock_guard<std::mutex> global_operation_lock(g_operation_mutex);
     std::lock_guard<std::mutex> operation_lock(handle->operation_mutex);
-    sd_ctx_t *ctx = nullptr;
-    {
-        std::lock_guard<std::mutex> cancel_lock(handle->cancellation_mutex);
-        ctx = handle->ctx;
-        if (ctx && !handle->closing) sd_cancel_generation(ctx, SD_CANCEL_RESET);
-        else ctx = nullptr;
-    }
+    sd_ctx_t *ctx = begin_generation(*handle);
     if (!ctx) return output;
 
-    // Set up generation parameters
-    sd_vid_gen_params_t gen_params = {};
-    sd_vid_gen_params_init(&gen_params);
-
-    gen_params.prompt = config.prompt;
-    gen_params.negative_prompt = config.negative_prompt;
-    gen_params.width = config.width;
-    gen_params.height = config.height;
-    gen_params.video_frames = config.video_frames;
-    gen_params.seed = config.seed;
-
-    // Set up sampling parameters
-    sd_sample_params_t sample_params = {};
-    sd_sample_params_init(&sample_params);
-    sample_params.sample_steps = config.steps;
-    if (handle->sampling_scheduler >= 0) {
-        sample_params.scheduler = static_cast<scheduler_t>(handle->sampling_scheduler);
-    }
-    sample_params.guidance.txt_cfg = config.cfg_scale;
-    sample_params.sample_method = static_cast<sample_method_t>(config.sample_method);
-    if (config.flow_shift_is_set) {
-        sample_params.flow_shift = config.flow_shift;
-    } else if (handle->flow_shift_is_set) {
-        sample_params.flow_shift = handle->flow_shift;
-    }
-
-    gen_params.sample_params = sample_params;
-
-    // VAE tiling: enable when requested at gen-time or inherited from model config.
-    if (config.vae_tiling || handle->vae_tiling) {
-        gen_params.vae_tiling_params.enabled = true;
-    }
-
-    // Set up LoRA if provided
-    std::vector<sd_lora_t> lora_configs;
-    if (config.lora_count > 0 && config.lora_paths && config.lora_strengths) {
-        lora_configs.reserve(config.lora_count);
-        for (int i = 0; i < config.lora_count; i++) {
-            sd_lora_t lora = {};
-            lora.path = config.lora_paths[i];
-            lora.multiplier = config.lora_strengths[i];
-            lora_configs.push_back(lora);
-        }
-        gen_params.loras = lora_configs.data();
-        gen_params.lora_count = config.lora_count;
-    }
+    // A model may align the requested frame count upward. Apply the same
+    // combined pixel budget as Kotlin to that actual count before sampling.
+    const int aligned_frames = sd_ctx_get_video_frame_count(ctx, nullptr, config.video_frames);
+    if (aligned_frames <= 0 || aligned_frames > 256 || config.width <= 0 || config.width > 4096 ||
+        config.height <= 0 || config.height > 4096 ||
+        int64_t{config.width} * config.height * aligned_frames > 16'777'216) return output;
+    SdOptions options(sd_vid_gen_opt_create(), sd_opt_free);
+    if (!set_generation_options(options.get(), *handle, config) ||
+        sd_opt_set_int(options.get(), "video_frames", config.video_frames) != SD_STATUS_OK) return output;
 
     // Video can split its budget between high- and low-noise sampling stages.
-    // Preserve upstream stage progress; the exact-budget filter is image-only.
     ScopedSamplingProgress sampling_progress(config.steps, false);
-
-    // Generate video frames
-    int num_frames_out = 0;
-    int fps_out = 0;
-    sd_image_t *images = nullptr;
-    sd_audio_t *audio_out = nullptr;
-    bool gen_ok = generate_video(
-        ctx, &gen_params, &images, &num_frames_out, &audio_out, &fps_out);
-    SdImagesOwner images_owner(images, num_frames_out);
-    if (audio_out) {
-        free_sd_audio(audio_out);
-    }
-    if (!gen_ok || !images || num_frames_out <= 0) {
-        return output;
-    }
-
-    // Convert each frame to PNG
-    output.frames.reserve(num_frames_out);
-    for (int i = 0; i < num_frames_out; i++) {
-        PngResult result = {nullptr, 0};
-
-        if (images[i].data) {
-            PngWriteContext png_ctx;
-            int success = stbi_write_png_to_func(png_write_callback, &png_ctx,
-                    images[i].width, images[i].height,
-                    images[i].channel, images[i].data,
-                    images[i].width * images[i].channel);
-
-            if (success && !png_ctx.data.empty()) {
-                result.data = static_cast<uint8_t *>(malloc(png_ctx.data.size()));
-                if (result.data) {
-                    memcpy(result.data, png_ctx.data.data(), png_ctx.data.size());
-                    result.size = static_cast<int>(png_ctx.data.size());
-                }
-            }
+    sd_result_t *raw = nullptr;
+    const auto status = sd_generate_video(ctx, options.get(), &raw);
+    SdResult frames(raw, sd_result_free);
+    release_idle_weights(*handle);
+    if (status != SD_STATUS_OK || !frames || sd_result_get_kind(frames.get()) != SD_RESULT_VIDEO) return output;
+    // Avoid sd_result_get_video(), which collects all frames into another full-sized tensor.
+    const size_t count = sd_result_get_image_count(frames.get());
+    if (count == 0 || count > static_cast<size_t>(aligned_frames)) return output;
+    output.frames.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        auto png = encode_png(sd_result_get_image(frames.get(), i));
+        if (!png.data) {
+            for (const auto &frame : output.frames) std::free(frame.data);
+            return {};
         }
-
-        output.frames.push_back(result);
+        output.frames.push_back(png);
     }
-
-    if (!output.frames.empty() && fps_out > 0) output.effective_fps = fps_out;
+    const int fps = sd_result_get_fps(frames.get());
+    if (!output.frames.empty() && fps > 0) output.effective_fps = fps;
     return output;
 }
 
 bool diffusion_runner_core_cancel_generation(int64_t handle_id) {
-    return signal_cancellation(lookup_handle(handle_id), SD_CANCEL_ALL);
+    return signal_cancellation(lookup_handle(handle_id));
 }
 
 void diffusion_runner_core_release(int64_t handle_id) {
@@ -1137,6 +1052,7 @@ void diffusion_runner_core_release(int64_t handle_id) {
     {
         std::lock_guard<std::mutex> cancel_lock(handle->cancellation_mutex);
         handle->closing = true;
+        handle->cancel_requested.store(true);
         if (handle->ctx) sd_cancel_generation(handle->ctx, SD_CANCEL_ALL);
     }
     std::lock_guard<std::mutex> global_operation_lock(g_operation_mutex);
@@ -1147,7 +1063,7 @@ void diffusion_runner_core_release(int64_t handle_id) {
         ctx = handle->ctx;
         handle->ctx = nullptr;
     }
-    if (ctx) free_sd_ctx(ctx);
+    if (ctx) sd_ctx_free(ctx);
 }
 
 DiffusionBackendCapabilitiesNative diffusion_runner_core_backend_capabilities() {

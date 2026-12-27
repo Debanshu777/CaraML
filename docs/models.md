@@ -12,13 +12,42 @@ CaraML discovers models through Hugging Face Hub. Being visible in search does n
 | ONNX text chat | ONNX Runtime | A complete supported decoder bundle, not an isolated `.onnx` file |
 | Text to image | stable-diffusion.cpp | A model and component set listed in the diffusion report |
 
+## Android and iOS onboarding models
+
+On Android and iOS, **Install models** starts with [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf) under the [LFM Open License v1.0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LICENSE). Both speech options are off by default. Choose **Maybe later** to skip the downloads or use **Models** for another GGUF. [Compare sample answers and speed](benchmarks.md#small-chat-models-on-pixel-9).
+
+| Setup choice | Download | Model files on disk |
+| --- | ---: | ---: |
+| **Chat only (default)** | **209.2 MiB** | **209.2 MiB** |
+| Chat and multilingual dictation | 308.0 MiB | 308.0 MiB |
+| Chat and English read-aloud | 244.9 MiB | 277.3 MiB |
+| All three | 343.8 MiB | 376.1 MiB |
+
+The version 3 [catalog](https://github.com/Debanshu777/CaraML/blob/main/app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/download/OnboardingModelCatalog.kt) pins 219,312,832 bytes for chat. Whisper tiny INT8 adds 103,609,903 bytes. KittenTTS Nano v0.8 INT8 adds 37,526,463 bytes, plus 33,954,515 bytes of prepared voice files on disk. Totals use exact bytes before rounding. Allow extra space for the app, temporary files, metadata and other models.
+
+**Start chatting** is available once chat verifies. To add speech later, open **Settings → Local AI setup → Manage**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Set up local AI** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
+
+Whisper and Kitten run through sherpa-onnx. The [Whisper bundle](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) includes the encoder, decoder and token table. **Dictate** asks for microphone access. Recordings are limited to 120 seconds on Android and 60 seconds on iOS. CaraML splits them into balanced clips of at most 29 seconds without overlap or voice activity detection. Words near the cuts can be missed. Setup checks each capability separately and offers repair if files go missing. [Original model research](research/onboarding-models.md#model-selection)
+
+The original preview’s GGML dictation file has its own storage identity. Select **Dictation** in setup to install the current ONNX bundle.
+
+Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Within those limits, CaraML splits English text into passages that fit Kitten’s 400-token input and joins their audio for playback. Both platforms limit generated audio to three minutes.
+
+## Chat and speech controls
+
+Model selection, speech and Send/Stop share one compact toolbar. At normal text size the selected model is a quiet text action; enlarged text and recording use a model icon. The full model identity remains in its accessibility label and picker. The microphone starts dictation; recording exposes Stop recording and Discard icons, while transcription exposes Cancel. Icon actions retain 48dp targets, names, tooltips and keyboard focus. A speaker icon reads the reply, changing to Pause/Resume with a separate Stop playback action. Token count, speed (`tok/s`) and elapsed seconds are visible directly below the answer and wrap without splitting their units. Routine You/CaraML/Done labels and the privacy subtitle are omitted; incomplete/error notices and real generation phases remain explicit. This changes presentation, not inference, recording, or installation policy.
+
 ## Find and manage models
 
-The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters, and search-clear share a subtle raised icon-button style, with the same ink shadow as text buttons and the shared subtle border and lighter raised face in dark mode. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
+The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters and Clear use 22 dp icons inside 48 dp touch targets. Downloads shows the combined recorded size of the visible models when all sizes are available. This value changes with your search. Device shows total disk use separately from model storage. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
 
 Use **Filters** to select the model type, text format, sort order, and eligible GGUF parameter range. The badge counts applied groups. The default Text, GGUF, and up-to-6B range shows 3. Text with ONNX shows 2, and Image or Video shows 1. Use **View models** to apply changes. **Reset** restores the defaults in the panel.
 
-The initial search page shows up to four recently viewed models in a subdued two-column grid. History retains up to 20 compact display summaries; recording a visit does not delay the model’s file list. A separate **Explore models** heading introduces discovery results and changes to **Search results** after search or filter interaction. The section hides for the rest of the visit after you type a query or apply filters. Search results show how many complete variants you have downloaded for that repository. A complete sharded model or ONNX bundle contributes one variant. Counts use committed artifact identities and current file sizes without rereading full model payloads; full integrity validation remains separate. Open the result to inspect the installed files and review device fit. Removing an ONNX installation also removes its unreferenced companion files, including files in the same repository; shared companions remain while another installation references them.
+The initial search page shows up to four recently viewed models. A single recent model uses the full row, as do entries at large text sizes. History retains up to 20 summaries. Typing a query or applying filters hides the recent section for the rest of the visit. **Search results** indicates an active query. A complete sharded model or ONNX bundle counts as one downloaded variant. Counts use committed artifact identities and current file sizes. Full integrity checks run separately.
+
+**Hide oversized** removes loaded entries with an explicit **Too large** memory estimate. Models marked **Tight fit** or lacking a reading stay visible. **Show all** restores the list. If every loaded result is hidden, you can reveal it or request the next page when one is available. This filter runs locally and does not authorize loading.
+
+Use **Copy model ID** in details to copy the full `owner/model` identifier. In **Device**, choose **Manage downloads** to inspect the files behind your storage total. Choose **Select** or long-press a file to enter selection mode. Search keeps selected files visible. Back cancels selection before leaving Downloads. Removing an ONNX installation also removes unreferenced companion files. Files shared with other installations remain.
 
 Open **Downloads** to manage the active queue or find local models by repository, filename, or author. Long-press a local model to select downloads for removal. Going back restores the previous search.
 
@@ -58,11 +87,15 @@ Hugging Face separates [model-card metadata from its prose](https://huggingface.
 
 ## GGUF language models
 
+The chat bridge distinguishes user text from model control tokens in structured chat templates. The engine update does not expand the app’s validated model or quantization lists.
+
 For an initial smoke test, the project has exercised small models from the SmolLM2, Qwen2.5, Qwen3, Gemma 3, and LFM2 families. Exact checkpoints, quantizations, and results are in the [benchmark reports](benchmarks.md). A different export of the same family can behave differently.
 
 Choose an **instruct/chat** variant and check its model card. Projector, adapter, and auxiliary GGUF files are not standalone chat models. Download all shards when the selected model is split.
 
 Smaller quantizations usually reduce weight storage, but quality and runtime memory vary. Context length, KV cache, batch size, and native working buffers also consume memory. CaraML's admission checks can reject a model that fits on disk but does not fit the current memory budget.
+
+On Android, LFM2 models with tied embeddings can share file data between CPU input lookups and a separate Vulkan output projection. After upload, the loader lets Android reclaim complete pages of the input mapping. Savings depend on which rows the conversation uses. The [Pixel 9 study](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) measures this separately from GPU buffers.
 
 ## ONNX bundles
 
@@ -76,6 +109,8 @@ The app uses CPU for the validated dynamic-cache exports. Provider availability 
 
 Some models need additional text encoders or a VAE. Use the app's model-specific install plan; downloading a single weight file may be insufficient. Start from the [five-model Android diffusion report](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/diffusion/README.md), which records image size, steps, backend, outputs, and limitations.
 
+During generation, compatible image models can show a rough color projection. Its colors and shapes can differ substantially from the final decoded image. Short jobs can finish between polls, and some architectures have no projection. An illustrated sky fills the waiting area in those cases. A preview needs no extra decoder download. The step counter tracks sampling only, so the image can still be decoding after the last step.
+
 Image generation can take considerably longer and use more memory than a short chat response. SDK diffusion support is narrower than the app's install pipeline: see [SDK limits](architecture.md#current-sdk-limits). The presence of a Videos navigation destination does not establish a validated video-generation workflow.
 
 ## Removing incomplete installations
@@ -84,6 +119,11 @@ Downloads can remove selected partial or damaged installations even when payload
 
 ## Download cancellation
 
+If a download fails on the details page, check the message before retrying.
+For a storage warning, compare the required and available space. If storage is
+inaccessible, check access to the model directory. You can return to Downloads
+to see the current transfer state.
+
 The download queue shows cancellation as pending until the platform has stopped and staged checkpoints are cleaned. **Cancellation cleanup pending** remains visible if cleanup is interrupted or fails; choose **Retry cancellation** to retry. Startup also retries persisted cleanup. Published completed files are retained. Terminal failure history does not displace active or paused downloads from the queue, and Details controls resolve the exact persisted task.
 
 ## Network access and model licenses
@@ -91,3 +131,7 @@ The download queue shows cancellation as pending until the platform has stopped 
 Public model browsing and downloads use the network. Gated repositories may require a Hugging Face token and prior acceptance of their access terms. Never paste tokens into bug reports or recordings.
 
 Model weights retain their own licenses and usage restrictions. CaraML's license does not grant rights to third-party models, and a model's license does not grant commercial rights to CaraML. Review both before use.
+
+In short landscape windows with the keyboard open, Chat places the draft beside its model, microphone, Send and navigation icons. The editor scrolls horizontally on one line so the controls retain 48dp touch targets. Closing the keyboard restores the normal composer layout and conversation header. If editing began in the short layout, that focused editing session stays single-line until focus leaves the field; the next normal session supports multiline editing. Opening navigation from that compact row ends editing focus and dismisses the keyboard before revealing the panel; the draft is retained. Existing-conversation rotation retains the draft and active editing session; an open modal panel stays open. Initial empty-chat rotation currently preserves the draft but can lose editor focus and IME when navigation becomes persistent. An enlarged drawer can also retain a scroll offset that partly clips its header after return to portrait; Close remains usable.
+
+Models filters keep their Apply action visible in short landscape sheets. The Type/Sort/Size section list and filter choices scroll within the remaining space; drafts remain staged until **View models** is selected.

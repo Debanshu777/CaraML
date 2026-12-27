@@ -1,5 +1,9 @@
 package com.debanshu777.caraml.core.drawer
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
@@ -31,14 +35,17 @@ fun DrawerItemView(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showLabel: Boolean = true,
+    dense: Boolean = false,
 ) {
+    val ink = AppTheme.colors.onSurface
+    val backdrop = AppTheme.colors.primary.copy(alpha = .17f).compositeOver(AppTheme.colors.surface)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .heightIn(min = 58.dp)
+            .heightIn(min = if (dense) 48.dp else 58.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) AppTheme.colors.primary else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected) backdrop else Color.Transparent)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -53,30 +60,24 @@ fun DrawerItemView(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = if (showLabel) AppTheme.spacing.spacing16 else AppTheme.spacing.spacing12, vertical = AppTheme.spacing.spacing16),
+                .padding(horizontal = if (showLabel) AppTheme.spacing.spacing16 else AppTheme.spacing.spacing12, vertical = if (dense) AppTheme.spacing.spacing8 else AppTheme.spacing.spacing16),
             horizontalArrangement = if (showLabel) Arrangement.spacedBy(14.dp) else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = item.icon,
                 contentDescription = null,
-                modifier = Modifier.size(21.dp),
-                tint = if (selected) {
-                    AppTheme.colors.onPrimary
-                } else {
-                    AppTheme.colors.onSurface
-                },
+                modifier = Modifier.size(22.dp),
+                tint = if (selected) AppTheme.actionColor else ink,
             )
             if (showLabel) {
                 Text(
                     text = item.title,
                     style = AppTheme.typography.sidebarLabel16,
-                    color = if (selected) {
-                        AppTheme.colors.onPrimary
-                    } else {
-                        AppTheme.colors.onSurface
-                    },
+                    color = ink,
+                    modifier = Modifier.weight(1f),
                 )
+                if (selected) Box(Modifier.size(7.dp).background(AppTheme.actionColor, CircleShape))
             }
         }
     }

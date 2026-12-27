@@ -6,4 +6,3 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * Model loading and first-token readiness are measured separately by PerformanceTrace.
  */
 val LocalAppStartupReporter = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
-val LocalChatInventoryReporter = staticCompositionLocalOf<(Boolean) -> Unit> { {} }

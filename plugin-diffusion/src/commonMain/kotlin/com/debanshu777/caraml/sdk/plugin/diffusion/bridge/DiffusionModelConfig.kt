@@ -25,9 +25,10 @@ data class DiffusionModelConfig(
     /** Release weights from RAM/VRAM after each generation; weights reload on next gen. */
     val freeParamsImmediately: Boolean = false,
     val wtype: Int = -1,
+    /** Automatic when positive infinity, otherwise a non-negative shift up to 1000. */
     val flowShift: Float = Float.POSITIVE_INFINITY,
     val nThreads: Int = -1,
-    /** Prediction type: -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=FLUX2_FLOW */
+    /** Prediction type: -1=auto-detect, 0=EPS, 1=V_PRED, 2=EDM_V_PRED, 3=FLOW, 4=FLUX_FLOW, 5=SEFI_FLOW */
     val prediction: Int = -1,
     /** -1=model default, 0=discrete, 5=SGM uniform, 6=simple (Turbo trailing timesteps). */
     val samplingScheduler: Int = -1,
@@ -40,10 +41,10 @@ data class DiffusionModelConfig(
      * backend assignments such as `cuda0=6,vulkan0=2`.
      */
     val maxVram: String = "",
-    /** Allow the native engine to split the graph within [maxVram]. */
+    /** Request segmented execution within [maxVram] when supported. */
     val segmentedCompute: Boolean = false,
     /** Prefetch the next segment while the current segment executes. */
     val prefetch: Boolean = false,
-    /** Ask the pinned native engine to derive component backend placement from model metadata. */
+    /** Choose a device from the upstream memory budgets and use CPU weights when needed. */
     val autoFit: Boolean = false,
 )

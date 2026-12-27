@@ -45,7 +45,6 @@ import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.core.ui.components.AuroraBackdrop
 import com.debanshu777.caraml.features.chat.presentation.ChatScreenContent
 import com.debanshu777.caraml.features.chat.presentation.ChatUiState
-import com.debanshu777.caraml.features.chat.presentation.StreamingState
 import com.debanshu777.caraml.features.modelhub.presentation.search.saveModelHubEvidence
 import kotlin.test.Test
 
@@ -120,7 +119,6 @@ class BrandSidebarVisualEvidenceTest {
                             AuroraBackdrop {
                                 ChatScreenContent(
                                     uiState = ChatUiState.Ready(),
-                                    streamingState = StreamingState(),
                                     onSelectModel = {},
                                     onSendMessage = {},
                                     onCancelGeneration = {},

@@ -1,0 +1,548 @@
+{
+  "date": "2026-12-26",
+  "baseline": "3b864c4a",
+  "device": "Pixel 9",
+  "android": "17",
+  "model": "LFM2.5-350M-QAD-Q4_0.gguf",
+  "model_sha256": "3d10b6ab8fc91a919534b9558e266255aca0bbc7f6d015963599aa9e74e05b1d",
+  "context": 4096,
+  "method": "Isolated fresh Android processes. Each used the fixed speed prompt, 32 warmup tokens, 96 timed tokens and 24 follow-up tokens. These exploratory memory snapshots used instrumented Vulkan libraries. All runs had nonzero Android thermal status. No speed summary is valid. Cache counts are compiler observations for the preliminary one-slot-per-recipe design only. The final four-probe cache has a separate build ID.",
+  "readings": "Process and graphics PSS are KiB. Graphics is included in total. Replay counters are sampled after synchronized graph cleanup. The idle and released snapshots follow waits of 1.5 seconds after generation and unload, respectively.",
+  "trials": [
+    {
+      "name": "empty",
+      "settings": "Upstream graph capture, initial cache fill",
+      "apk_sha256": "6a429174cf03db9c276fc22ac94bb81eae72b0e21a97babef260983031da0c49",
+      "vulkan_sha256": "987751cdd25be5ae97e959e1099777a886cb5e1f11a7eda48a5fb69b4330b4f4",
+      "engine": "llama.cpp-1.2.0-dev",
+      "layers": 17,
+      "cpu_mask": "4,5,6,7",
+      "thermal_start": 2,
+      "thermal_end": 2,
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 778235,
+          "thermal": 2,
+          "replay": {
+            "lookups": 33,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 932464,
+          "thermal": 2,
+          "replay": {
+            "lookups": 131,
+            "entries": 2,
+            "captures": 2,
+            "command_buffers": 7,
+            "descriptor_sets": 685,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 938446,
+          "thermal": 2,
+          "replay": {
+            "lookups": 156,
+            "entries": 2,
+            "captures": 2,
+            "command_buffers": 7,
+            "descriptor_sets": 685,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        }
+      ],
+      "memory": [
+        {
+          "phase": "start",
+          "pss_kib": 168534,
+          "graphics_kib": 29696,
+          "native_heap_kib": 10520
+        },
+        {
+          "phase": "loaded",
+          "pss_kib": 490605,
+          "graphics_kib": 302308,
+          "native_heap_kib": 38912
+        },
+        {
+          "phase": "warm",
+          "pss_kib": 647845,
+          "graphics_kib": 406452,
+          "native_heap_kib": 87634
+        },
+        {
+          "phase": "generated",
+          "pss_kib": 946082,
+          "graphics_kib": 689372,
+          "native_heap_kib": 85117
+        },
+        {
+          "phase": "idle",
+          "pss_kib": 795574,
+          "graphics_kib": 532004,
+          "native_heap_kib": 84365
+        },
+        {
+          "phase": "unloaded",
+          "pss_kib": 786926,
+          "graphics_kib": 532004,
+          "native_heap_kib": 73125
+        },
+        {
+          "phase": "released",
+          "pss_kib": 319820,
+          "graphics_kib": 58444,
+          "native_heap_kib": 72085
+        },
+        {
+          "phase": "shutdown",
+          "pss_kib": 325956,
+          "graphics_kib": 58444,
+          "native_heap_kib": 71249
+        },
+        {
+          "phase": "settled",
+          "pss_kib": 277403,
+          "graphics_kib": 58444,
+          "native_heap_kib": 68252
+        }
+      ]
+    },
+    {
+      "name": "cached",
+      "settings": "One graph slot, compact capture and transient pool release, cache reuse",
+      "apk_sha256": "6a429174cf03db9c276fc22ac94bb81eae72b0e21a97babef260983031da0c49",
+      "vulkan_sha256": "987751cdd25be5ae97e959e1099777a886cb5e1f11a7eda48a5fb69b4330b4f4",
+      "engine": "llama.cpp-1.2.0-dev",
+      "layers": 17,
+      "cpu_mask": "4,5,6,7",
+      "thermal_start": 2,
+      "thermal_end": 2,
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 759985,
+          "thermal": 2,
+          "replay": {
+            "lookups": 33,
+            "entries": 1,
+            "captures": 1,
+            "command_buffers": 1,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 7
+          }
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 790013,
+          "thermal": 2,
+          "replay": {
+            "lookups": 131,
+            "entries": 1,
+            "captures": 1,
+            "command_buffers": 1,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 7
+          }
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 769004,
+          "thermal": 2,
+          "replay": {
+            "lookups": 156,
+            "entries": 1,
+            "captures": 1,
+            "command_buffers": 1,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 7
+          }
+        }
+      ],
+      "memory": [
+        {
+          "phase": "start",
+          "pss_kib": 167083,
+          "graphics_kib": 29696,
+          "native_heap_kib": 10298
+        },
+        {
+          "phase": "loaded",
+          "pss_kib": 488387,
+          "graphics_kib": 302308,
+          "native_heap_kib": 38878
+        },
+        {
+          "phase": "warm",
+          "pss_kib": 667197,
+          "graphics_kib": 421680,
+          "native_heap_kib": 78106
+        },
+        {
+          "phase": "generated",
+          "pss_kib": 774715,
+          "graphics_kib": 539348,
+          "native_heap_kib": 73541
+        },
+        {
+          "phase": "idle",
+          "pss_kib": 591059,
+          "graphics_kib": 348832,
+          "native_heap_kib": 72949
+        },
+        {
+          "phase": "unloaded",
+          "pss_kib": 584215,
+          "graphics_kib": 348832,
+          "native_heap_kib": 63957
+        },
+        {
+          "phase": "released",
+          "pss_kib": 300147,
+          "graphics_kib": 58444,
+          "native_heap_kib": 63833
+        },
+        {
+          "phase": "shutdown",
+          "pss_kib": 306003,
+          "graphics_kib": 58444,
+          "native_heap_kib": 62809
+        },
+        {
+          "phase": "settled",
+          "pss_kib": 312811,
+          "graphics_kib": 58444,
+          "native_heap_kib": 62809
+        }
+      ]
+    },
+    {
+      "name": "target-first",
+      "settings": "Skip prompt capture on Mali-G715, initial cache fill for new binary",
+      "apk_sha256": "f50489b5f4430ce437e62a2dc399d3fb6fea88ebe9659b49d43b68d6f8921447",
+      "vulkan_sha256": "2a2ed3a99ec2c2d103b945f53a2a33f64fb93efcb575fde88971646183a38c96",
+      "engine": "llama.cpp-1.2.0-dev",
+      "layers": 17,
+      "cpu_mask": "4,5,6,7",
+      "thermal_start": 1,
+      "thermal_end": 1,
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 765230,
+          "thermal": 1,
+          "replay": {
+            "lookups": 33,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 803672,
+          "thermal": 1,
+          "replay": {
+            "lookups": 131,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 791353,
+          "thermal": 1,
+          "replay": {
+            "lookups": 156,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        }
+      ],
+      "memory": [
+        {
+          "phase": "start",
+          "pss_kib": 165563,
+          "graphics_kib": 29696,
+          "native_heap_kib": 10448
+        },
+        {
+          "phase": "loaded",
+          "pss_kib": 478713,
+          "graphics_kib": 302308,
+          "native_heap_kib": 38773
+        },
+        {
+          "phase": "warm",
+          "pss_kib": 633020,
+          "graphics_kib": 400796,
+          "native_heap_kib": 90807
+        },
+        {
+          "phase": "generated",
+          "pss_kib": 798685,
+          "graphics_kib": 552424,
+          "native_heap_kib": 87431
+        },
+        {
+          "phase": "idle",
+          "pss_kib": 606273,
+          "graphics_kib": 353028,
+          "native_heap_kib": 86711
+        },
+        {
+          "phase": "unloaded",
+          "pss_kib": 597353,
+          "graphics_kib": 353028,
+          "native_heap_kib": 75792
+        },
+        {
+          "phase": "released",
+          "pss_kib": 308921,
+          "graphics_kib": 58440,
+          "native_heap_kib": 74748
+        },
+        {
+          "phase": "shutdown",
+          "pss_kib": 314997,
+          "graphics_kib": 58440,
+          "native_heap_kib": 73988
+        },
+        {
+          "phase": "settled",
+          "pss_kib": 273260,
+          "graphics_kib": 58440,
+          "native_heap_kib": 70019
+        }
+      ],
+      "shader_compiler": {
+        "saved": 36
+      }
+    },
+    {
+      "name": "target-hit",
+      "settings": "Skip prompt capture on Mali-G715, cache reuse",
+      "apk_sha256": "f50489b5f4430ce437e62a2dc399d3fb6fea88ebe9659b49d43b68d6f8921447",
+      "vulkan_sha256": "2a2ed3a99ec2c2d103b945f53a2a33f64fb93efcb575fde88971646183a38c96",
+      "engine": "llama.cpp-1.2.0-dev",
+      "layers": 17,
+      "cpu_mask": "4,5,6,7",
+      "thermal_start": 1,
+      "thermal_end": 1,
+      "turns": [
+        {
+          "label": "warmup",
+          "tokens": 32,
+          "used": 72,
+          "events_sha256": "1e530ee6a7c4e85f37875e8907d8c190db7073e35ed88ef6bedbef9336506082",
+          "content_sha256": "504a913b473eef2e09e18143e93e3f59ac3bc1df2da6131bb7654acaf095a586",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 758006,
+          "thermal": 1,
+          "replay": {
+            "lookups": 33,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "speed",
+          "tokens": 96,
+          "used": 136,
+          "events_sha256": "102d9557bdb7f1b905ece72b70c91a24263a60744a6e8a5bffc52629c2d82aa8",
+          "content_sha256": "fafc68ebdd072c2e392e97cbdd444776cf82187e20d7bba6b8f25e97fd046da8",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 807263,
+          "thermal": 1,
+          "replay": {
+            "lookups": 131,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        },
+        {
+          "label": "followup",
+          "tokens": 24,
+          "used": 180,
+          "events_sha256": "21d10b4a51b96a5dda7473762579a44dd831f74cd892a8b01d5423bc00c77627",
+          "content_sha256": "6a78c98250d6ef9bd539da6294a2e31667b7dd63d49268769eb9a248d0dbde61",
+          "reasoning_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stop": 2,
+          "peak_pss_kib": 770712,
+          "thermal": 1,
+          "replay": {
+            "lookups": 156,
+            "entries": 2,
+            "captures": 1,
+            "command_buffers": 3,
+            "descriptor_sets": 211,
+            "last_nodes": 584,
+            "last_mflop": 714,
+            "mode": 0
+          }
+        }
+      ],
+      "memory": [
+        {
+          "phase": "start",
+          "pss_kib": 167932,
+          "graphics_kib": 29696,
+          "native_heap_kib": 10506
+        },
+        {
+          "phase": "loaded",
+          "pss_kib": 480628,
+          "graphics_kib": 302308,
+          "native_heap_kib": 38874
+        },
+        {
+          "phase": "warm",
+          "pss_kib": 643019,
+          "graphics_kib": 406436,
+          "native_heap_kib": 78714
+        },
+        {
+          "phase": "generated",
+          "pss_kib": 778124,
+          "graphics_kib": 550216,
+          "native_heap_kib": 75336
+        },
+        {
+          "phase": "idle",
+          "pss_kib": 588196,
+          "graphics_kib": 353024,
+          "native_heap_kib": 74864
+        },
+        {
+          "phase": "unloaded",
+          "pss_kib": 580464,
+          "graphics_kib": 353024,
+          "native_heap_kib": 64724
+        },
+        {
+          "phase": "released",
+          "pss_kib": 290428,
+          "graphics_kib": 58452,
+          "native_heap_kib": 62616
+        },
+        {
+          "phase": "shutdown",
+          "pss_kib": 297264,
+          "graphics_kib": 58452,
+          "native_heap_kib": 62616
+        },
+        {
+          "phase": "settled",
+          "pss_kib": 256363,
+          "graphics_kib": 58452,
+          "native_heap_kib": 58331
+        }
+      ],
+      "shader_compiler": {
+        "hit": 30,
+        "saved": 6
+      }
+    }
+  ]
+}

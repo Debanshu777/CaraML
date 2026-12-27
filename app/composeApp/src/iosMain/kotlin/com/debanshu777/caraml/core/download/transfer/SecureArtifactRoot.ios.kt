@@ -185,6 +185,15 @@ internal actual class SecureArtifactRoot actual constructor(modelRoot: Path) {
         }
     }
 
+    /** Removes an empty directory through the pinned root without following a path component. */
+    internal fun removeEmptyDirectory(relativePath: String) {
+        withParent(relativePath) { parent, name ->
+            if (unlinkat(parent, name, AT_REMOVEDIR) != 0 && errno != ENOENT) {
+                throw ArtifactFileAccessException()
+            }
+        }
+    }
+
     actual fun syncFile(relativePath: String) {
         val descriptor = openFile(relativePath, O_RDONLY or O_CLOEXEC or O_NOFOLLOW)
         try {
@@ -304,7 +313,16 @@ private fun openPinnedRoot(modelRoot: String, create: Boolean = true): PinnedRoo
     if (runCatching { validateModelId("$ownerName/$modelName") }.getOrNull() == null) {
         throw ArtifactFileAccessException()
     }
-    var current = openAbsoluteDirectory(modelsRoot, create)
+    val documentsRoot = modelsRoot.substringBeforeLast('/', "")
+    if (modelsRoot.substringAfterLast('/') != "models" || documentsRoot.isBlank()) {
+        throw ArtifactFileAccessException()
+    }
+    var current = if (documentsRoot == iosDocumentsDirectory()) {
+        openModelsDirectoryFromDocuments(documentsRoot, create)
+    } else {
+        // Preserve strict component-by-component validation for generic roots such as test roots.
+        openAbsoluteDirectory(modelsRoot, create)
+    }
     try {
         listOf(ownerName, modelName).forEach { segment ->
             var next = openat(current, segment, O_RDONLY or O_DIRECTORY or O_NOFOLLOW or O_CLOEXEC)
@@ -326,6 +344,33 @@ private fun openPinnedRoot(modelRoot: String, create: Boolean = true): PinnedRoo
     }
 }
 
+/** Opens the Foundation-provided Documents boundary, then pins its no-follow `models` child. */
+private fun openModelsDirectoryFromDocuments(documentsPath: String, create: Boolean): Int {
+    val documents = openTrustedDirectory(documentsPath)
+    try {
+        var models = openat(documents, "models", O_RDONLY or O_DIRECTORY or O_NOFOLLOW or O_CLOEXEC)
+        if (models < 0 && create && errno == ENOENT) {
+            if (mkdirat(documents, "models", 448u) != 0 || fsync(documents) != 0) {
+                throw ArtifactFileAccessException()
+            }
+            models = openat(documents, "models", O_RDONLY or O_DIRECTORY or O_NOFOLLOW or O_CLOEXEC)
+        }
+        if (models < 0) throw ArtifactFileAccessException()
+        return models
+    } finally {
+        close(documents)
+    }
+}
+
+/** Opens a framework-provided absolute directory without opening its sandbox ancestors one by one. */
+private fun openTrustedDirectory(path: String): Int {
+    if (!path.startsWith('/') || path.length > 4096) throw ArtifactFileAccessException()
+    val descriptor = open(path, O_RDONLY or O_DIRECTORY or O_NOFOLLOW or O_CLOEXEC)
+    if (descriptor < 0) throw ArtifactFileAccessException()
+    return descriptor
+}
+
+/** Strict fallback for non-Documents roots; reject any symlink or traversal in every component. */
 private fun openAbsoluteDirectory(path: String, create: Boolean = false): Int {
     if (!path.startsWith('/') || path.length > 4096) throw ArtifactFileAccessException()
     var current = open("/", O_RDONLY or O_DIRECTORY or O_NOFOLLOW or O_CLOEXEC)

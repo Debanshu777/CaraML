@@ -1,0 +1,21 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -1087,7 +1087,16 @@
+     VK_LOG_DEBUG("ggml_vk_command_pool_cleanup()");
+ 
+     // Requires command buffers to be done
+-    device->device.resetCommandPool(p.pool);
++#ifdef __ANDROID__
++    // On the Pixel 9 Mali-G715, return completed recording storage to the
++    // driver at the existing synchronized reset. Keep command buffer handles.
++    if (device->vendor_id == 0x13b5 && device->properties.deviceID == 0xb8a20000) {
++        device->device.resetCommandPool(p.pool, vk::CommandPoolResetFlagBits::eReleaseResources);
++    } else
++#endif
++    {
++        device->device.resetCommandPool(p.pool);
++    }
+     // Don't clear the command buffers and mark them as not in use.
+     // This allows us to reuse them
+     for (auto& cmd_buffer : p.cmd_buffers) {

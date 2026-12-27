@@ -1,8 +1,5 @@
 package com.debanshu777.caraml.features.modelhub.presentation.details.components
 
-import com.debanshu777.caraml.core.ui.icons.AppIcons
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,22 +11,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import com.debanshu777.caraml.core.theme.AppTheme
-import com.debanshu777.caraml.core.ui.components.BrandIconButton
 import com.debanshu777.caraml.core.download.DownloadArtifactState
+import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
-import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
+import com.debanshu777.caraml.core.ui.components.BrandIconButton
+import com.debanshu777.caraml.core.ui.components.ProgressTicks
+import com.debanshu777.caraml.core.ui.icons.AppIcons
 
 @Composable
 internal fun GgufFileAction(
@@ -126,17 +120,8 @@ internal fun GgufFileAction(
 
 @Composable
 private fun ArtifactActionProgress(reportedProgress: Float) {
-    val motion = LocalAuroraMotionPolicy.current
-    val animatedProgress by animateFloatAsState(
-        targetValue = reportedProgress,
-        animationSpec = tween(durationMillis = if (motion.spatialTransitionsEnabled) 180 else 0),
-    )
-    val displayedProgress = if (motion.spatialTransitionsEnabled) animatedProgress else reportedProgress
     Row(verticalAlignment = Alignment.CenterVertically) {
-        LinearProgressIndicator(
-            modifier = Modifier.width(AppTheme.dimensions.size120),
-            progress = { displayedProgress }
-        )
+        ProgressTicks(reportedProgress, Modifier.width(AppTheme.dimensions.size120), steps = 24)
         Spacer(Modifier.width(AppTheme.spacing.spacing8))
         Text(
             "${(reportedProgress * 100f).toInt()}%",

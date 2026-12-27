@@ -74,7 +74,12 @@ caraml_assert_patched_source_contains(
 )
 caraml_assert_patched_source_contains(
     "${LLAMA_SRC}/common/fit.cpp"
-    "ScopedRestore<ggml_log_callback, void *>"
+    "common_fit_log_scope log_scope(log_level);"
+    "Upstream fit-probe logging guard is missing"
+)
+caraml_assert_patched_source_contains(
+    "${LLAMA_SRC}/common/fit.cpp"
+    "common_fit_loaded resources;"
     "CaraML fit-probe cleanup patch is missing"
 )
 
@@ -155,6 +160,34 @@ add_test(NAME llama_runner_hardening_test COMMAND llama_runner_hardening_test)
 add_test(NAME llama_chat_history_test COMMAND llama_chat_history_test)
 add_test(NAME llama_stream_finalization_test COMMAND llama_stream_finalization_test)
 add_test(NAME llama_fit_memory_test COMMAND llama_fit_memory_test)
+
+add_executable(llama_vulkan_prompt_policy_test
+    "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/vulkan_prompt_policy_test.cpp")
+target_link_libraries(llama_vulkan_prompt_policy_test PRIVATE ggml-base)
+target_include_directories(llama_vulkan_prompt_policy_test PRIVATE $<TARGET_PROPERTY:ggml-base,INCLUDE_DIRECTORIES>)
+target_compile_definitions(llama_vulkan_prompt_policy_test PRIVATE $<TARGET_PROPERTY:ggml-base,COMPILE_DEFINITIONS>)
+add_test(NAME llama_vulkan_prompt_policy_test COMMAND llama_vulkan_prompt_policy_test)
+
+if(CMAKE_SYSTEM_NAME MATCHES "^(Darwin|Linux)$")
+    # Test the same POSIX file cache Android uses without loading a Vulkan driver.
+    add_executable(llama_vulkan_shader_cache_test
+        "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/vulkan_shader_cache_test.cpp"
+        "${LLAMA_SRC}/vendor/hash/sha256/sha256.c")
+    target_include_directories(llama_vulkan_shader_cache_test PRIVATE
+        "${LLAMA_SRC}/ggml/src/ggml-vulkan" "${LLAMA_SRC}/vendor/hash")
+    target_compile_options(llama_vulkan_shader_cache_test PRIVATE -UNDEBUG)
+    add_test(NAME llama_vulkan_shader_cache_test COMMAND llama_vulkan_shader_cache_test)
+
+    # The fixture instruments the patched backend in its own translation unit.
+    # Use the same include paths and ABI definitions as the static GGML archive.
+    add_executable(llama_demand_zero_kv_test
+        "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/demand_zero_kv_test.cpp")
+    target_link_libraries(llama_demand_zero_kv_test PRIVATE ggml-base)
+    target_include_directories(llama_demand_zero_kv_test PRIVATE $<TARGET_PROPERTY:ggml-base,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(llama_demand_zero_kv_test PRIVATE $<TARGET_PROPERTY:ggml-base,COMPILE_DEFINITIONS>)
+    target_compile_options(llama_demand_zero_kv_test PRIVATE -UNDEBUG)
+    add_test(NAME llama_demand_zero_kv_test COMMAND llama_demand_zero_kv_test)
+endif()
 
 add_executable(jni_utf8_test
     "${CMAKE_CURRENT_LIST_DIR}/../../nativeTest/cpp/jni_utf8_test.cpp")

@@ -7,20 +7,21 @@ import com.debanshu777.caraml.core.ui.motion.LocalModelSharedTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -36,17 +37,17 @@ import com.debanshu777.caraml.features.chat.domain.matchesGenerationMode
 import com.debanshu777.caraml.features.chat.presentation.ChatScreen
 import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
 import com.debanshu777.caraml.features.modelhub.presentation.details.DetailsScreen
-import com.debanshu777.caraml.features.modelhub.presentation.downloaded.DownloadedModelsViewModel
 import com.debanshu777.caraml.features.modelhub.presentation.downloaded.DownloadsScreen
 import com.debanshu777.caraml.features.modelhub.presentation.search.ModelDeviceScreen
-import com.debanshu777.caraml.features.modelhub.presentation.search.ModelViewModel
 import com.debanshu777.caraml.features.modelhub.presentation.search.SearchScreen
 import com.debanshu777.caraml.features.settings.presentation.SettingsScreen
-import com.debanshu777.caraml.features.settings.presentation.SettingsViewModel
+import com.debanshu777.caraml.features.settings.presentation.OnboardingSetupScreen
+import com.debanshu777.caraml.core.download.OnboardingInstallRepository
+import com.debanshu777.caraml.core.download.OnboardingCapability
 import com.debanshu777.caraml.core.ui.motion.AuroraMotionPolicy
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import org.koin.compose.viewmodel.koinViewModel
-import com.debanshu777.caraml.core.performance.LocalChatInventoryReporter
+import org.koin.compose.koinInject
 
 internal enum class NavigationTransitionFamily {
     Peer,
@@ -75,6 +76,7 @@ internal fun popNavigationEntry(backStack: NavBackStack<NavKey>) {
 
 internal enum class NavigationTransitionAxis {
     None,
+    Vertical,
     Horizontal,
 }
 
@@ -91,15 +93,19 @@ internal data class NavigationTransitionDescriptor(
 
     fun enterOffset(containerSize: Int): Int = spatialOffset(containerSize) * directionSign
 
-    fun exitOffset(containerSize: Int): Int = -spatialOffset(containerSize) * directionSign
+    fun exitOffset(containerSize: Int): Int {
+        val distance = spatialOffset(containerSize)
+        return -(if (axis == NavigationTransitionAxis.Vertical) distance / 2 else distance) * directionSign
+    }
 
     private fun spatialOffset(containerSize: Int): Int = when (axis) {
         NavigationTransitionAxis.None -> 0
+        NavigationTransitionAxis.Vertical -> minOf(containerSize / 12, detailOffsetPx * 2)
         NavigationTransitionAxis.Horizontal -> detailOffsetPx
     }
 }
 
-private const val PeerTransitionMillis = 180
+private const val PeerTransitionMillis = 260
 private const val DetailEnterMillis = 220
 private const val DetailExitMillis = 180
 private const val ReducedMotionTransitionMillis = 90
@@ -136,7 +142,7 @@ internal fun navigationTransitionDescriptor(
         family = family,
         direction = direction,
         axis = when (family) {
-            NavigationTransitionFamily.Peer -> NavigationTransitionAxis.None
+            NavigationTransitionFamily.Peer -> NavigationTransitionAxis.Vertical
             NavigationTransitionFamily.Hierarchical -> NavigationTransitionAxis.Horizontal
         },
         enterDurationMillis = when (family) {
@@ -144,7 +150,7 @@ internal fun navigationTransitionDescriptor(
             NavigationTransitionFamily.Hierarchical -> DetailEnterMillis
         },
         exitDurationMillis = when (family) {
-            NavigationTransitionFamily.Peer -> PeerTransitionMillis
+            NavigationTransitionFamily.Peer -> 160
             NavigationTransitionFamily.Hierarchical -> DetailExitMillis
         },
         detailOffsetPx = detailOffsetPx,
@@ -158,6 +164,16 @@ private fun navigationContentTransform(
         fadeIn(tween(descriptor.enterDurationMillis)) togetherWith
             fadeOut(tween(descriptor.exitDurationMillis))
 
+    // Primary pages trade places vertically. Detail pushes keep their horizontal axis.
+    NavigationTransitionAxis.Vertical -> {
+        val enter = slideInVertically(
+            tween(descriptor.enterDurationMillis, easing = LinearOutSlowInEasing),
+        ) { descriptor.enterOffset(it) } + fadeIn(tween(200))
+        val exit = slideOutVertically(
+            tween(descriptor.exitDurationMillis, easing = FastOutLinearInEasing),
+        ) { descriptor.exitOffset(it) } + fadeOut(tween(descriptor.exitDurationMillis))
+        enter togetherWith exit
+    }
     NavigationTransitionAxis.Horizontal -> {
         val enter = fadeIn(tween(descriptor.enterDurationMillis)) +
             slideInHorizontally(tween(descriptor.enterDurationMillis)) {
@@ -230,18 +246,15 @@ internal fun NavigationTransitionDisplay(
 fun NavigationHost(
     modifier: Modifier,
     backStack: NavBackStack<NavKey>,
+    chatViewModel: ChatViewModel,
+    onboarding: OnboardingInstallRepository?,
 ) {
     val motionPolicy = LocalAuroraMotionPolicy.current
     val detailOffsetPx = with(LocalDensity.current) { AppTheme.spacing.spacing16.roundToPx() }
     val modeController = LocalGenerationModeController.current
-    val chatViewModel: ChatViewModel = koinViewModel()
-    val modelViewModel: ModelViewModel = koinViewModel()
-    val downloadedModelsViewModel: DownloadedModelsViewModel = koinViewModel()
-    val settingsViewModel: SettingsViewModel = koinViewModel()
-    // Read during composition so inventory changes invalidate this reporting scope.
-    val inventoryInitialized = chatViewModel.inventoryInitialized.collectAsState().value
-    val reportInventory = LocalChatInventoryReporter.current
-    SideEffect { reportInventory(inventoryInitialized) }
+    // Resolve these only in the entries that need them. The host keeps the same
+    // catalog across Search/Details and lets pending writes finish after navigation.
+    val host = checkNotNull(LocalViewModelStoreOwner.current)
 
     NavigationTransitionDisplay(
         modifier = modifier,
@@ -256,20 +269,33 @@ fun NavigationHost(
         entryProvider =
             entryProvider {
                 entry(AppScreen.Home) {
+                    val setup = onboarding?.snapshot?.collectAsStateWithLifecycle()?.value
                     ChatScreen(
                         viewModel = chatViewModel,
                         onNavigateToSearch = { backStack.add(AppScreen.Search) },
+                        onNavigateToOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        dictationReady = setup?.isReady(OnboardingCapability.DICTATION) == true,
+                        readAloudReady = setup?.isReady(OnboardingCapability.READ_ALOUD) == true,
+                        showOnboardingSetupResume = setup?.shouldResumeSetup == true,
                         onNavigateToModelDetail = { modelId, mode ->
                             backStack.add(AppScreen.Search)
                             backStack.add(AppScreen.Details(modelId, mode))
                         },
                     )
                 }
+                entry(AppScreen.OnboardingSetup) {
+                    OnboardingSetupScreen(
+                        repository = onboarding ?: koinInject<OnboardingInstallRepository>(),
+                        onStartChat = {
+                            backStack.clear()
+                            backStack.add(AppScreen.Home)
+                        },
+                    )
+                }
                 entry(AppScreen.Search) {
                     SearchScreen(
-                        modelViewModel = modelViewModel,
-                        settingsViewModel = settingsViewModel,
-                        downloadedModelsViewModel = downloadedModelsViewModel,
+                        modelViewModel = koinViewModel(viewModelStoreOwner = host),
+                        settingsViewModel = koinViewModel(viewModelStoreOwner = host),
                         onOpenDownloads = { openDownloads(backStack) },
                         onNavigateToDetails = { modelId, hubMode, preview ->
                             backStack.add(AppScreen.Details(modelId, hubMode, preview))
@@ -277,12 +303,17 @@ fun NavigationHost(
                     )
                 }
                 entry(AppScreen.Device) {
-                    ModelDeviceScreen(modelViewModel, settingsViewModel, onBack = { popNavigationEntry(backStack) })
+                    ModelDeviceScreen(
+                        modelViewModel = koinViewModel(viewModelStoreOwner = host),
+                        settingsViewModel = koinViewModel(viewModelStoreOwner = host),
+                        onBack = { popNavigationEntry(backStack) },
+                        onOpenDownloads = { openDownloads(backStack) },
+                    )
                 }
                 entry(AppScreen.Downloads) {
                     DownloadsScreen(
-                        modelViewModel = modelViewModel,
-                        downloadedModelsViewModel = downloadedModelsViewModel,
+                        modelViewModel = koinViewModel(viewModelStoreOwner = host),
+                        downloadedModelsViewModel = koinViewModel(viewModelStoreOwner = host),
                         onBack = { popNavigationEntry(backStack) },
                         onSelectModelAndGoBack = { model ->
                             val mode = modeController.mode.takeIf(model::matchesGenerationMode)
@@ -330,7 +361,7 @@ fun NavigationHost(
                     },
                 ) { key ->
                     DetailsScreen(
-                        viewModel = modelViewModel,
+                        viewModel = koinViewModel(viewModelStoreOwner = host),
                         modelId = key.modelId,
                         hubBrowseMode = key.hubBrowseMode,
                         preview = key.preview,
@@ -339,8 +370,10 @@ fun NavigationHost(
                 }
                 entry(AppScreen.Settings) {
                     SettingsScreen(
-                        viewModel = settingsViewModel,
+                        viewModel = koinViewModel(viewModelStoreOwner = host),
                         onOpenDownloads = { openDownloads(backStack) },
+                        onOpenOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        onboardingSetupReady = onboarding?.snapshot?.collectAsStateWithLifecycle()?.value?.chatReady,
                     )
                 }
             },

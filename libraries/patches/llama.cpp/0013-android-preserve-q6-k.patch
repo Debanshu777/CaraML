@@ -1,0 +1,17 @@
+diff --git a/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp b/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp
+--- a/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp
++++ b/ggml/src/ggml-cpu/kleidiai/kleidiai.cpp
+@@ -1795,6 +1795,13 @@
+         if (op->op != GGML_OP_MUL_MAT) {
+             return false;
+         }
++#ifdef __ANDROID__
++        // KleidiAI expands Q6_K weights to Q8 and rounds them again on load.
++        // Keep GGML's lossless Q6_K repack or native layout on Android.
++        if (op->src[0]->type == GGML_TYPE_Q6_K) {
++            return false;
++        }
++#endif
+ 
+         std::array<ggml_kleidiai_kernels *, GGML_KLEIDIAI_MAX_KERNEL_SLOTS> kernel_chain;
+         const int slot_total = kleidiai_collect_kernel_chain(op, kernel_chain);

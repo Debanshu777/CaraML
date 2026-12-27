@@ -1,0 +1,244 @@
+diff --git a/ggml/src/ggml-vulkan/CMakeLists.txt b/ggml/src/ggml-vulkan/CMakeLists.txt
+--- a/ggml/src/ggml-vulkan/CMakeLists.txt
++++ b/ggml/src/ggml-vulkan/CMakeLists.txt
+@@ -193,3 +193,11 @@
+     target_sources(ggml-vulkan PRIVATE ggml-vulkan-shaderc.cpp ${sources})
+     target_link_libraries(ggml-vulkan PRIVATE ggml-vulkan::shaderc)
+ endif()
++
++if (ANDROID AND NOT GGML_VULKAN_SHADERC_SHARED)
++    set(caraml_hash_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../../vendor/hash")
++    target_sources(ggml-vulkan PRIVATE "${caraml_hash_dir}/sha256/sha256.c")
++    set_source_files_properties("${caraml_hash_dir}/sha256/sha256.c"
++        PROPERTIES INCLUDE_DIRECTORIES "${caraml_hash_dir}" COMPILE_OPTIONS "-fvisibility=hidden")
++    target_link_libraries(ggml-vulkan PRIVATE ${CMAKE_DL_LIBS})
++endif()
+diff --git a/ggml/src/ggml-vulkan/caraml-spirv-cache.h b/ggml/src/ggml-vulkan/caraml-spirv-cache.h
+new file mode 100644
+--- /dev/null
++++ b/ggml/src/ggml-vulkan/caraml-spirv-cache.h
+@@ -0,0 +1,133 @@
++#pragma once
++
++#include <array>
++#include <cerrno>
++#include <cstdint>
++#include <cstdio>
++#include <fcntl.h>
++#include <string>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#include <vector>
++
++extern "C" {
++#include "../../../vendor/hash/sha256/sha256.h"
++}
++
++namespace {
++
++// Up to 256 files of 128 KiB, including headers. Each recipe can occupy four
++// distinct slots. Never read shaders from a model path or shared storage.
++class caraml_shader_cache {
++    using digest = std::array<unsigned char, SHA256_DIGEST_SIZE>;
++    struct header {
++        digest key;
++        digest checksum;
++    };
++    static constexpr size_t limit = 128 * 1024 - sizeof(header);
++    int fd = -1;
++    digest key{};
++
++    digest signature(const std::vector<uint32_t> & code) const {
++        digest result;
++        sha256_t hash;
++        sha256_init(&hash);
++        sha256_update(&hash, key.data(), key.size());
++        sha256_update(&hash, reinterpret_cast<const unsigned char *>(code.data()), code.size() * sizeof(uint32_t));
++        sha256_final(&hash, result.data());
++        return result;
++    }
++
++    static bool lock_private_file(int file) {
++        struct stat st{};
++        return fstat(file, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
++               !(st.st_mode & 0077) && st.st_nlink == 1 && flock(file, LOCK_EX | LOCK_NB) == 0;
++    }
++
++    int find_slot(int dir) const {
++        constexpr int flags = O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK;
++        int vacant = -1;
++        char name[16];
++        for (unsigned i = 0; i < 4; ++i) {
++            // Odd stride visits distinct slots even for recipes sharing the first byte.
++            const unsigned slot = (key[0] + i * (key[1] | 1u)) & 255u;
++            snprintf(name, sizeof(name), "vk-%02x.spv", slot);
++            const int file = openat(dir, name, flags);
++            if (file < 0) {
++                if (errno != ENOENT) return -1;
++                if (vacant < 0) vacant = int(slot);
++                continue; // An earlier slot may have been evicted by Android.
++            }
++            if (!lock_private_file(file)) {
++                close(file);
++                return -1;
++            }
++            digest stored;
++            if (pread(file, stored.data(), stored.size(), 0) == ssize_t(stored.size()) && stored == key) {
++                return file;
++            }
++            close(file);
++        }
++        // Replace the primary only when all four slots are occupied. A racing
++        // creator or a busy writer turns this request into a cache bypass.
++        snprintf(name, sizeof(name), "vk-%02x.spv", unsigned(vacant >= 0 ? vacant : key[0]));
++        const int file = openat(dir, name, flags | (vacant >= 0 ? O_CREAT | O_EXCL : 0), 0600);
++        if (file < 0 || lock_private_file(file)) return file;
++        close(file);
++        return -1;
++    }
++
++public:
++    caraml_shader_cache(const char * path, const std::string & build, const char * data, size_t size,
++                        bool optimize, const std::string & epilogue, size_t slots) {
++        if (!path || *path != '/' || build.empty()) return;
++        sha256_t hash;
++        sha256_init(&hash);
++        const size_t meta[] = { 2, build.size(), size, size_t(optimize), epilogue.size(), slots };
++        sha256_update(&hash, reinterpret_cast<const unsigned char *>(meta), sizeof(meta));
++        sha256_update(&hash, reinterpret_cast<const unsigned char *>(build.data()), build.size());
++        sha256_update(&hash, reinterpret_cast<const unsigned char *>(data), size);
++        sha256_update(&hash, reinterpret_cast<const unsigned char *>(epilogue.data()), epilogue.size());
++        sha256_final(&hash, key.data());
++
++        const int dir = open(path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
++        if (dir < 0) return;
++        struct stat st{};
++        if (fstat(dir, &st) == 0 && st.st_uid == geteuid() && !(st.st_mode & 0077)) {
++            fd = find_slot(dir);
++        }
++        close(dir);
++    }
++
++    ~caraml_shader_cache() { if (fd >= 0) close(fd); }
++    caraml_shader_cache(const caraml_shader_cache &) = delete;
++    caraml_shader_cache & operator=(const caraml_shader_cache &) = delete;
++
++    bool load(std::vector<uint32_t> & code) const {
++        struct stat st{};
++        if (fd < 0 || fstat(fd, &st) || st.st_size < off_t(sizeof(header) + 20) ||
++            st.st_size > off_t(sizeof(header) + limit) || st.st_size % 4 != 0) return false;
++        header stored;
++        if (pread(fd, &stored, sizeof(header), 0) != ssize_t(sizeof(header)) || stored.key != key) return false;
++        const size_t bytes = size_t(st.st_size) - sizeof(header);
++        std::vector<uint32_t> words(bytes / sizeof(uint32_t));
++        if (pread(fd, words.data(), bytes, sizeof(header)) != ssize_t(bytes) ||
++            words[0] != 0x07230203u || signature(words) != stored.checksum) return false;
++        code.swap(words);
++        return true;
++    }
++
++    bool save(const std::vector<uint32_t> & code) const {
++        if (fd < 0 || code.size() < 5 || code.size() > limit / sizeof(uint32_t) || code[0] != 0x07230203u) return false;
++        const header record{key, signature(code)};
++        const size_t bytes = code.size() * sizeof(uint32_t);
++        // Keep the nonblocking lock across lookup and compilation. Publish the
++        // header last so a partial write can never validate as a hit.
++        return ftruncate(fd, 0) == 0 &&
++               pwrite(fd, code.data(), bytes, sizeof(header)) == ssize_t(bytes) &&
++               pwrite(fd, &record, sizeof(header), 0) == ssize_t(sizeof(header));
++    }
++};
++
++} // namespace
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -1,6 +1,11 @@
+ #include "ggml-vulkan-common.h"
+ 
+ #include <numeric>
++#if defined(__ANDROID__) && !defined(GGML_VK_SHADERC_SHARED)
++#include <link.h>
++#include <optional>
++#include "caraml-spirv-cache.h"
++#endif
+ 
+ #define GGML_COMMON_DECL_CPP
+ #define GGML_COMMON_IMPL_CPP
+@@ -2340,8 +2345,62 @@
+     }
+ }
+ 
++#if defined(__ANDROID__) && !defined(GGML_VK_SHADERC_SHARED)
++// Android links Shaderc and all embedded GLSL into this same object. Read
++// its build ID once. A missing identity disables disk reuse for this build.
++static std::string caraml_shader_build_id() {
++    std::string id;
++    dl_iterate_phdr([](dl_phdr_info * image, size_t, void * out) -> int {
++        const uintptr_t here = reinterpret_cast<uintptr_t>(&caraml_shader_build_id);
++        bool ours = false;
++        for (size_t i = 0; i < image->dlpi_phnum; ++i) {
++            const auto & ph = image->dlpi_phdr[i];
++            const uintptr_t base = image->dlpi_addr + ph.p_vaddr;
++            if (ph.p_type == PT_LOAD && here >= base && here - base < ph.p_memsz) {
++                ours = true;
++                break;
++            }
++        }
++        if (!ours) return 0;
++        for (size_t i = 0; i < image->dlpi_phnum; ++i) {
++            const auto & ph = image->dlpi_phdr[i];
++            if (ph.p_type != PT_NOTE) continue;
++            const char * p = reinterpret_cast<const char *>(image->dlpi_addr + ph.p_vaddr);
++            size_t left = ph.p_filesz;
++            while (left >= sizeof(ElfW(Nhdr))) {
++                ElfW(Nhdr) note;
++                memcpy(&note, p, sizeof(note));
++                const size_t name = (size_t(note.n_namesz) + 3) & ~size_t(3);
++                const size_t desc = (size_t(note.n_descsz) + 3) & ~size_t(3);
++                const size_t count = sizeof(note) + name + desc;
++                if (count > left) break;
++                if (note.n_type == NT_GNU_BUILD_ID && note.n_namesz == 4 &&
++                    memcmp(p + sizeof(note), "GNU", 4) == 0 && note.n_descsz >= 16 && note.n_descsz <= 64) {
++                    static_cast<std::string *>(out)->assign(p + sizeof(note) + name, note.n_descsz);
++                    return 1;
++                }
++                p += count;
++                left -= count;
++            }
++        }
++        return 1;
++    }, &id);
++    return id;
++}
++#endif
++
+ vk_compiled_shader ggml_vk_compile_variant(size_t size, const char * data, bool optimize, const std::string & epilogue, size_t n_slots) {
+     vk_compiled_shader result;
++#if defined(__ANDROID__) && !defined(GGML_VK_SHADERC_SHARED)
++    std::optional<caraml_shader_cache> disk;
++    if (const char * path = getenv("CARAML_VK_SPIRV_CACHE")) {
++        static const std::string build = caraml_shader_build_id();
++        disk.emplace(path, build, data, size, optimize, epilogue, n_slots);
++        if (disk->load(result.spirv)) {
++            return result;
++        }
++    }
++#endif
+     ggml_vk_compile_shader_variant(size, data, optimize, epilogue.data(), epilogue.size(), n_slots,
+         [](void * user, const uint32_t * words, size_t count, const char * error) {
+             auto & out = *static_cast<vk_compiled_shader *>(user);
+@@ -2351,7 +2410,12 @@
+                 out.spirv.assign(words, words + count);
+             }
+         }, &result);
++#if defined(__ANDROID__) && !defined(GGML_VK_SHADERC_SHARED)
++    if (disk && result.error.empty()) {
++        disk->save(result.spirv);
++    }
++#endif
+     return result;
+ }
+ 
+ // The recipe compiled for this device: one more NAME=VALUE line where 8-bit vectors are avoided.

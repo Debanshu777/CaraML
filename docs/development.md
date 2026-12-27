@@ -18,19 +18,35 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+The JVM, desktop packaging and native preflight jobs allow 75 minutes for cold native builds. CI sets `CMAKE_BUILD_PARALLEL_LEVEL` to three for JVM and Linux parity and two for the desktop matrix and Apple preflight. All existing target, fixture and packaging checks still run. A cancelled job can mean the runner never started or that it exceeded the time limit. Check its annotations before retrying.
+
+After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.
+
+On macOS and Linux the native verification suite checks Vulkan prompt detection with real GGML tensors and tests the private shader cache against corrupt and truncated files, collisions, stale builds, permissions and concurrent access. These host checks need no GPU. The [Pixel study](benchmarks.md#vulkan-graph-replay-and-shader-reuse) checks actual Vulkan behavior. Use `--candidate-shader-cache empty` on first use and `--candidate-shader-cache populated` for process restarts. The driver still rejects thermal changes and unequal output.
+
+For speech changes, run the [offline speech checks](#offline-speech-verification).
+
+The standard Android build includes the onboarding speech runtime; the UI Automator journey runs in the release-derived benchmark APK. Use the device journey to exercise actual download publication and a process-cold offline session. Keep artifact changes versioned and verify the exact checksum and runtime when updating the pack. The version 3 setup tests cover the four chat and speech combinations, partial readiness, remaining download sizes, separate LFM2.5 and SmolLM2 identities, and picker labels. The Compose UI regression also checks that a paused queue shows the saved speech choices and prevents edits until the queue finishes. The full Android journey explicitly selects both speech options and waits for all three verified rows before testing playback. The manifest regression covers distinct version 1 and 2 dictation identities and checks that the version 2 encoder, decoder, and tokens publish as one generation. The device runner checks that both APK ABIs contain exactly one sherpa-onnx JNI library and one shared ONNX Runtime. [Run and interpret the onboarding benchmark](benchmarks.md#android-onboarding-setup-and-offline-journey)
+
+Onboarding progress comes from one shared repository snapshot. Persisted byte counts are published before completed bundles are hashed; a completed row stays `VERIFYING` until full SHA-256 readiness validation finishes. Progress-only updates do not restart that validation. The process-local result is keyed to the completed batch identity, and setup entry checks secure file presence and sizes to catch removed or truncated payloads without rehashing each bundle. Batch replacement clears cached state. This is a display/reconciliation optimization only: inference still resolves the bundle through full validation. There is no periodic digest scan. `OnboardingReadinessKeyTest` checks that byte progress does not change a verification key and that a replacement generation does; `ModelDisplayNameTest` covers the curated catalog label, preserved onboarding storage ID, and the normal owner/repository fallback.
+
+To run the real Kitten extraction fixture, place the pinned release archive and English lexicon in one local directory and set `CARAML_ONBOARDING_KITTEN_FIXTURE_DIR` to its absolute path before running `./gradlew :app:composeApp:jvmTest --tests '*OnboardingModelArtifactTest'`. The malformed-archive regressions run without these files.
+
 After the [full setup](getting-started.md):
 
 ```bash
 ./gradlew verifyProject
 ```
 
-This is the preferred local and CI JVM gate. If personal Git URL rewrites cause the native HTTPS origin check to fail, apply the [checkout-local remote fix](troubleshooting.md#native-submodule-https-allowlist). It includes portable SDK verification, plugin/app JVM tests, desktop launcher compilation, native pin checks, and selected native tests, including all four llama hardening/history/stream-finalization/memory checks. It is not a substitute for Android assembly, iOS compilation, packaged-app checks, or real-model runs.
+This is the preferred local and CI JVM gate. If personal Git URL rewrites cause the native HTTPS origin check to fail, apply the [checkout-local remote fix](troubleshooting.md#native-submodule-https-allowlist). It includes portable SDK verification, plugin/app JVM tests, desktop launcher compilation, native pin checks, and selected native tests, including llama hardening, history, stream finalization and memory checks. On macOS and Linux, the native gate also injects allocation failures into the Android CPU cache allocator and checks zeroed padding, views, fallback and cleanup. The [Pixel study](benchmarks.md#android-c-runner-comparison) compares the standard engine against a separate reference APK. Keep experiment switches out of regular builds. It is not a substitute for Android assembly, iOS compilation, packaged-app checks, or real-model runs.
 
 | Change | Additional relevant check |
 | --- | --- |
 | Android UI or packaging | `./gradlew :app:androidApp:assembleDebug` and a device/emulator journey |
 | iOS bridge or shared Kotlin | `./gradlew :app:composeApp:compileKotlinIosArm64 :app:composeApp:compileKotlinIosSimulatorArm64` on macOS |
 | Desktop packaging | `./gradlew :app:desktopApp:nativeRuntimeInstalledImageSmoke` |
+| Android GGUF load, cache or streaming | [Pixel C++ study](benchmarks.md#android-c-runner-comparison) and `python3 benchmarks/run.py test` |
+| Android inference speed or GPU memory | Run `python3 benchmarks/run.py test` and the [inference comparison](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) on a physical device. For an engine upgrade, pin the exact control and candidate labels with `--expected-engines` and check first use separately from warm generation. |
 | Native engine fixtures | `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest :plugin-diffusion:jvmTest` |
 | Docs or public assets | `python -m mkdocs build --strict` and `python tools/docs/check_site.py` after [docs setup](maintaining-docs.md) |
 
@@ -44,6 +60,21 @@ unload. The diffusion JVM suite covers preflight gate ownership, progress ending
 before publication, and direct session close retry after a failed native release.
 
 ## Model Hub migration checks
+
+Exercise filter changes through `ModelViewModel.applyDiscoverFilters`, the same
+entry point used by the sheet. `ModelViewModelRecommendationTest` covers local
+sorting, remote sorting and a change of format while a page is loading.
+`ModelDownloadQueueUiTest` checks recovery messages and byte formatting.
+`GenerateMediaUseCaseTest` checks that switching models resets generation defaults.
+
+`ModelViewModelRecommendationTest` uses virtual time and subscription counts to
+check that two viewers share a queue, the last viewer releases it after five
+seconds, and returning reads the persisted batch again. It also checks that a
+departing detail entry cannot disconnect the current model, that resuming checks
+local files without repeating remote requests, and that calibration observation
+starts with a query. The first assessment uses the saved profile. Unrelated
+settings edits leave the ranking alone. On a device, open Models, visit Downloads, return, then
+open the same model twice and check that its variants are still available.
 
 `ModelMonogramFrame`, `ModelMonogram` and `ModelAuthorAvatar` accept a square `size: Dp` with a 36 dp default. Callers can pass `size = 48.dp`, including a value derived from Compose state; ordinary parent layout constraints still apply. Avatar artwork fills the frame, while initial typography and the 12 dp corner radius keep their existing sizes. For this component, run `./gradlew :app:composeApp:jvmTest --tests '*ModelAuthorAvatarUiTest*'` to check default-frame parity, SVG decoding, and loading/error fallbacks.
 
@@ -89,11 +120,34 @@ Model Hub scroll content releases the responsive pane’s trailing gutter throug
 
 ### Model search hierarchy verification
 
-Shared `BrandIconButton` uses icon-specific tokens for a 1dp contour, 2dp depth, and inset face inside the stable 48dp target. Navigation, Downloads, Filters, and search-clear use the same component. `BrandButton` keeps its existing size and depth tokens. Both sizes share the solid ink shadow and theme-aware rim: ink in light mode, the shared outline variant in dark mode. Dark button shadows are black; light-mode shadows retain brand ink. Toolbar glyphs retain 48dp touch targets, with smaller search/filter glyphs and long-press or hover tooltips. The active-filter dot keeps the exact group count in semantics and the tooltip. Recent history uses four compact cards and a separate results heading. Validate with `:app:androidApp:assembleDebug` and `:app:composeApp:jvmTest`, then inspect the physical-device capture in the demo guide.
+`BrandIconButton` reserves a 48 dp target around the rounded face. Check the 22 dp menu, Downloads, Filters and Clear icons, visible keyboard focus and press feedback with reduced motion. The filter dot includes its group count in semantics and the tooltip. Verify that the model title, avatar and metrics stay together when a row gains a repair action.
 
 ### Dark surface hierarchy
 
-`withBrandSurfaces` defines a monotonic dark elevation scale from the page background through low cards, panels, and floating surfaces. `AuroraColors` reduces dark ambient wash intensity so it does not compete with raised containers. Shared button faces use the high container role, borders use the outline variant, and depth stays dark. Search uses the shared surface role. Device panels use neutral raised containers in dark mode, with subtle borders and contrast-safe action icons. Brand illustrations and selected pastel tabs retain their intentional accent colours. Theme tests verify increasing surface luminance and readable primary/secondary text across every elevation, alongside the existing accent-seed contrast checks.
+`withBrandSurfaces` defines the dark elevation scale. Model initials and the active destination blend a theme color over an opaque surface. Check the storage gauge against its text, including the unavailable state, and verify that the device page keeps both horizontal gutters.
+
+## Screen review
+
+Exercise **Hide oversized** with an unknown estimate, a tight fit and an empty filtered page. Check **Copy model ID**, then use **Device → Manage downloads → Select**. Back should cancel selection without removing a file. Use **Sections** in Settings to jump to Runtime and return to General. The relevant JVM fixtures are `ModelDetailsWorkbenchUiTest`, `ModelDetailsRouteUiTest`, `ModelHubProductionBranchUiTest`, `ModelHubVisualEvidenceTest`, `BrandSidebarVisualEvidenceTest` and `SettingsGalleryTest`. Compare [separate device traces](benchmarks.md#navigation-scrolling-and-search) for each interaction.
+
+After dismissing the Models keyboard, open and close the drawer by touch. The query should stay visible and the keyboard should stay closed. Repeat with a hardware keyboard. Dismissing the drawer without switching destinations should return keyboard focus to the original control. `SidebarNavigationUiTest` checks both input modes. Use `ShellGutterContractUiTest` to check widths when the app hosts the pane and `ResponsiveContentPaneUiTest` for a standalone pane.
+
+Use the root `DESIGN.md` for visual decisions. Set `CARAML_VISUAL_EVIDENCE_DIR` to a fresh directory to save rendered Compose windows from the JVM tests.
+
+```bash
+CARAML_VISUAL_EVIDENCE_DIR="$PWD/build/screen-review" ./gradlew :app:composeApp:jvmTest --rerun \
+  --tests '*SettingsGalleryTest' --tests '*ChatWindowUiTest' \
+  --tests '*BrandSidebarVisualEvidenceTest' --tests '*ModelHubProductionBranchUiTest' \
+  --tests '*ModelHubVisualEvidenceTest' --tests '*ModelDetailsRouteUiTest'
+```
+
+Use `models-390.png` and `models-1100.png` for current search navigation. The older Discover and Library fixture exercises isolated rows. The gallery tests use local sample data and do not install models. Check the selected tab, last scrollable action, 200% text, and dark and light surfaces. Review motion and keyboard behavior separately on a device.
+
+The shared background should stop updating after its entrance on Models, Downloads, Your device and Settings. The creative workspace pauses its loop while the editor has focus, even if the keyboard closes. Check the [Pixel measurements](benchmarks.md#app-screen-rendering) separately from the deterministic UI tests.
+
+Run `ChatBrandInteractionUiTest` to exercise setup, both starter sets, replacement before editing, preservation on mode changes and explicit send. On a phone in portrait, choose **Space noodles** and check that the entire prompt wraps above the keyboard. Close the keyboard with Back and verify that the text is still readable. The first edit should remove **Change idea**. Use `ChatLandscapeImeUiTest` to check the short-window toolbar and the [starter interaction trace](benchmarks.md#starter-and-keyboard-traces) to inspect frame timing.
+
+When changing Downloads, verify that search narrows visible totals without losing selected files. A null selection means browsing. An empty set means selection mode is still open. Check that failed removals remain selected. Collect transfer progress in the queue and observe the pending count for the header. Changing progress alone should leave filtering and pagination untouched. The file and bundle checks in `ModelDetailsAuroraUiTest` cover animated values, immediate reduced-motion updates and indeterminate progress.
 
 ## Compact details verification
 
@@ -157,6 +211,10 @@ Download regressions cover the additive version 3→4 cleanup-marker migration, 
 
 Download commands persist intent under the lifecycle mutex, then await platform readiness outside it and recheck current intent under the lock before scheduling. The startup regressions deliberately run commands before restoration, then reverse that order, and check cancellation while waiting; accepted commands remain durable, and newer same-batch pause/cancel intent prevents stale dispatch after startup. The iOS scheduler keeps its readiness guard for direct callers. These tests model the restoration barrier and do not claim a physical-device reproduction.
 
+The iOS secure-root implementation opens the canonical Foundation Documents directory as a trusted boundary, then traverses its `models` child and artifact-controlled owner/model descendants with descriptor-relative no-follow operations. Generic roots retain the strict absolute component walk. Darwin regression tests reject symlinks at the models boundary, within the owner/model path, and after root replacement. Physical-device reports of `SECURE_PATH` after complete byte transfer motivated the sandbox-boundary adjustment. Both iOS main targets compile, and a signed iPhone 13 update completed all three onboarding capabilities through the Start chatting handoff with existing app data preserved. The simulator test task could not finish offline: the unfiltered attempt hits two pre-existing `commonTest` `Runnable` errors, and the temporary exclusion run stops before app tests because DataStore iOS simulator klibs are not cached.
+
+An iOS reinstall/container replacement can leave the onboarding chat Room row pointing at the old container UUID while its current-container payload and pinned manifest remain valid. `OnboardingChatCatalogPathRebinder` is limited to the pinned SmolLM2 and LFM2.5 chat IDs. It validates the exact catalog manifest and payload, checks the expected current-root file, then compare-and-sets only `local_path`. `AppDatabaseCurrentSchemaTest.verifiedCatalogPathRebindIsCompareAndSetAndPreservesOtherRows` covers the DAO transaction, unchanged evidence/components, and stale-snapshot rejection. This change does not introduce a general path migration for user-installed models.
+
 Retained-detail regressions remove installation evidence between visits, including during initial hydration, and assert that download actions recover without another metadata, file-tree, or README request. Delayed local reads cannot overwrite a newer detail route or local projection, and re-entry preserves the selected diffusion variant. Reinstalling the same immutable batch refreshes completion evidence again. Explicit enqueue reactivates completed work and reuses published files when still valid; startup recovery and insert-only calls do not reactivate it. Model-card service tests cover `---` and `...` front-matter terminators, absent front matter, BOM/CRLF variants, and unterminated metadata.
 
 Cleanup consolidates identical persisted-snapshot validators, removes unused `LocalModelDao` operations, and tests removal through `removeSelectedIfMatches` instead of the obsolete Ready-only helper. Legacy Model Hub fixtures pass layout content explicitly; production no longer carries composition locals solely for those fixtures. These internal cleanups do not change the database schema or screen design.
@@ -164,3 +222,74 @@ Cleanup consolidates identical persisted-snapshot validators, removes unused `Lo
 Verification on 16 November 2026 after the startup, retained-details, and front-matter fixes passed `verifyProject` with 1,679 JVM tests (1,494 in the app), including 13 added regression tests and expanded existing coverage. Android debug assembly, shared iOS arm64/simulator compilation, and the macOS installed-image smoke for `artifact_fs`, llama, and diffusion passed. Strict MkDocs, generated-site checks, and `git diff --check` passed. Gradle reused unchanged outputs where applicable. These checks do not establish physical-device inference performance or Windows/Linux packaging compatibility.
 
 Earlier verification also passed the ONNX Apple simulator suite and a separate `DownloadManagerJvmTest` run with `-PcaramlDesktopBackend=cpu -PcaramlNativeEngines=llama --info`, confirming `macos/profiles/llama-cpu` in the test JVM. Those two checks were not repeated for the startup/details/front-matter follow-up.
+
+## Composer and reply control regressions
+
+Run `./gradlew :app:composeApp:jvmTest --tests '*ComposerReflowUiTest' --tests '*ChatWindowUiTest' --tests '*ChatLandscapeImeUiTest' --tests '*Chat*UiTest' --tests '*CreateWorkbenchUiTest' --tests '*BrandChatVisualEvidenceTest'` after changing chat controls. The component matrix renders production `ChatInputBar` and `MessageBubble` under `CaraMLTheme`, in light/dark, at 320/376dp and 100/200% text. It covers initial/conversation, idle/recording/transcribing, and read-aloud idle/playing/paused/preparing states. It checks 48dp targets, non-overlap, a single toolbar line, full model accessibility identity, Send naming, playback callbacks and the compact metrics disclosure. `ChatWindowUiTest` renders the complete current `ChatScreenContent`, including header, messages, recovery, speech controls and composer. It covers empty/answer/generating/error screens, enlarged Pal/title non-overlap, and a short 400dp viewport. All speech callbacks are fixtures: no microphone or inference operation occurs.
+
+Set `CARAML_VISUAL_EVIDENCE_DIR` to an absolute output directory before running the tests to save PNGs. Inspect both full screens and the 320dp/200% recording/playback components; passing semantic assertions alone does not establish visual quality. Full Android capture additionally requires `:app:androidApp:assembleDebug`, a data-preserving installation, and a device with a 320dp viewport and 200% text. Record and restore the device's density and font settings. The short JVM viewport is a constrained-layout check, not an Android keyboard simulation. Keep native keyboard, TalkBack, VoiceOver and speech-runtime validation distinct from component evidence; see [capture notes](demo.md#composer-and-reply-controls).
+
+The route restoration case waits for the model card data and the selectable tab to be present together before performing the first click.
+
+Run `./gradlew :app:composeApp:jvmTest --tests '*NavigationTransitionPolicyTest' --tests '*AdaptiveNavigationUiTest' --tests '*ModelDetailsTransitionUiTest' --tests '*ModelDetailsRouteUiTest'` to check the primary and detail transitions. Primary pages enter over 260 ms and exit over 160 ms with up to 32dp of travel. Back reverses the motion. Reduced motion uses a 90 ms fade.
+
+`ChatReplyRegressionUiTest` checks that the live chart updates at 200% text without moving Stop and that the dialog closes when statistics disappear. `ChatGenerationUiTest` saves `chat-writing.png`, `chat-complete.png` and `chat-markdown.png` with fixture measurements. Check that Copy code and Copy reply are distinct and that the count opens details. For the media paths run `./gradlew :app:composeApp:jvmTest --tests '*GenerateMediaUseCaseTest' --tests '*GeneratedMediaStoreTest'` to cover parameter selection, video conversion and transactional file handling.
+
+`ChatGenerationUiTest` checks editor travel on first send, thinking, writing, stable reply position, next-draft editing and Stop. It samples the edges of the rendered screen to check that the background moves without moving the editor, stays still with reduced motion, changes with the accent and becomes plain with Soft effects disabled. It also checks the placeholder, preview and final image with a generated test pattern. For an optional native check, set `CARAML_NATIVE_PARITY=true`, `CARAML_PREVIEW_MODEL` to a local SD-Turbo GGUF and `CARAML_VISUAL_EVIDENCE_DIR` to a fresh absolute directory. Run `./gradlew :nativeEngine:testDiffusionRunnerNativeDesktop :plugin-diffusion:jvmTest --tests '*DiffusionPreviewParityTest'`. The test emits one PNG per observed projection plus the final output. Set `CARAML_PREVIEW_FRAMES` to that directory when rerunning the app test with `--rerun` to render those frames in the Compose fixture. For a timed capture, also set `CARAML_CAPTURE_REVEAL=true` to save the idle welcome under `ambient/`, the image sequence under `reveal/` and a sample text conversation under `chat-motion/`. Text, step labels and timing in these replays are fixtures. The production app keeps previews in memory.
+
+For a repeatable device check with a debug APK, open the shell-only chat fixture. The writing and completed states use sample token counts. Change `writing` to `completed` for the final chart and bold text. The fixture does not load a model. The benchmark scroll activity supplies its simulated chunks through the same deferred stream read.
+
+```bash
+adb shell am start -n com.debanshu777.caraml/.audit.BrandUiAuditActivity --es state writing --es theme dark --ez reducedMotion false
+```
+
+### Native chat keyboard bounds
+
+The Android launcher explicitly declares `adjustResize`, paired with `FrostedPageScaffold` IME padding, following [Android's edge-to-edge setup](https://developer.android.com/develop/ui/compose/system/setup-e2e). Leaving the adjustment unspecified allowed native window panning at 320dp/200% text while Compose also reserved keyboard space. The resulting controls appeared behind the status bar. JVM fixture renders cannot exercise this native window policy.
+
+After the keyboard settles, save an Android CLI JSON layout capture and check it alongside the screenshot:
+
+```bash
+python3 tools/ui/check_chat_keyboard.py /absolute/path/to/keyboard-layout.json
+python3 -m unittest discover -s tools/ui -p 'test_*.py'
+```
+
+The checker requires an active app and native input-method window, strictly verifies the composer/model/Send and available microphone bounds between status bar and keyboard. The scroll-container bounds may extend behind the fixed header, as designed, but must stay inside the native app window above the keyboard. It rejected the captured 320dp/200% failure and accepted the normal-size native capture; its seven tests cover valid, panned, occluded and missing-keyboard layouts, deliberate header overlap, offscreen scroll containers and microphone bounds. A pass does not verify glyph clipping, colors, speech or screen-reader behavior. The rebuilt APK was recaptured on a physical Pixel 9 at 320dp/200% with the native keyboard open and while editing a draft; keyboard-open, draft-editing and repeated settled-reopen captures pass the checker. The restored normal-size reply was also visually inspected. Continue checking physical captures at both text scales; do not substitute these parser tests or a shortened JVM viewport for that capture.
+
+### Short landscape viewports and rotation
+
+`ChatLandscapeImeUiTest` feeds the production screen real inset values in a JVM layout fixture: an 844×376dp landscape window, 276dp IME, 24dp status bar and a 52dp camera inset alternately on each side, at 100/200% text. It checks draft/focus preservation through portrait→left→right→portrait remeasurement, side-by-side field/actions, visible navigation/model/microphone/Send controls and 48dp targets within the 100dp viewport above the simulated IME. These are inset and node-continuity tests; native acceptance is recorded separately below.
+
+Chat opts into `FrostedPageScaffold` short-IME reflow below 240dp of remaining height. The separate header collapses to its system top inset, navigation moves into the composer, and the same `BasicTextField` node measures beside the icon toolbar. Single-line horizontal editing replaces multiline vertical growth in this short mode; font size and icon touch targets are retained. The bottom bar's maximum height explicitly reserves the system top inset. Other routes keep their existing scaffold policy.
+
+The Android manifest handles `orientation|screenSize|smallestScreenSize|screenLayout` without activity replacement, following [Android configuration-change guidance for Compose](https://developer.android.com/guide/topics/resources/runtime-changes). Compose observes configuration changes; other configuration changes and process death still use normal saved-state restoration. This retains the activity during ordinary rotation; navigation-shell changes can still affect editor focus, as observed in initial empty chat.
+
+`SidebarNavigationUiTest` checks asymmetric left/right cutouts, Close and selected-row bounds before the preview boundary, a pinned Close while routes scroll, footer reachability and an open drawer across portrait/landscape remeasurement at both text scales. Panel widths and the preview boundary share one safe-area coordinate system. Short drawers reduce spacing, retain at least 48dp row targets and pin the header above the scrolling route list. Opening the drawer hides the software keyboard, including size changes while it stays open. The compact composer navigation callback explicitly clears editor focus before requesting IME dismissal and opening the panel: a hide request by itself could race the still-focused editor at 200% text. The landscape regression checks that this callback preserves the draft, clears field focus, requests a keyboard hide and opens navigation. Once short-mode editing has begun, the field retains its single-line IME configuration until editing focus ends. Dismissing IME expands the composer layout without changing that active input configuration; changing it while still focused could restart Android input and reopen the keyboard. The regression reads the real text-layout wrapping mode across simulated Back dismissal and rotation, then checks that multiline configuration returns after blur. The final physical conversation captures confirmed Back dismissal and compact-navigation IME dismissal at both text sizes; see the qualified acceptance below.
+
+The Models filter panel also reserves its non-scrolling header and Apply footer before sizing the choices area. The earlier fixed 240dp minimum pushed Apply below a normal-font landscape window. `ModelHubControlsUiTest.shortLandscapeFilterPanelKeepsApplyVisibleAndSectionsReachable` checks a 700×280dp panel at 100/200% text, traverses Type/Sort/Size and verifies Apply stays visible at fixed bounds. Both section names and choices can scroll independently in a short sheet.
+
+### Final native acceptance and remaining findings
+
+The final `141a20…` APK passed existing-conversation landscape editing, native Back dismissal and compact-navigation IME dismissal at 100/200% text on the physical Pixel 9. JSON layouts independently show the input-method window present for editing and absent after Back/menu actions. Both keyboard-open layouts pass the native bounds checker. Enlarged navigation was checked on both cutout edges, including scroll access to Device and an open panel after return to portrait.
+
+Two findings remain: initial empty-chat rotation switches navigation shells and loses editor focus/IME while preserving the draft; an enlarged drawer's retained scroll offset can partly clip its header/Close after return to portrait, though Close remains operable and destinations are reachable. JVM fixture passes do not override these native observations. Implementation and APK remain frozen for this audit; capture provenance and the [visual report](research/unslop-design-audit.md#rotation-both-cutout-edges-and-navigation-state) distinguish the accepted conversation behavior from these limitations. No TalkBack, VoiceOver or speech-runtime acceptance is implied.
+
+## Chat Markdown regressions
+
+`ChatMarkdownStreamingUiTest` exercises the production message bubble with a growing heading, strong emphasis and an incomplete code fence, then completion. A motion-enabled case splits a bold delimiter across updates and checks the rendered bold, italic, monospace and URL spans during streaming and after completion. It also replaces cumulative content to check that the old document is discarded, and verifies that a heading marker inside a code fence remains literal code. The incremental state receives only the newly appended suffix; a non-prefix replacement creates a fresh document. Live and finished output share the Markdown rendering path.
+
+`ChatMarkdownComponentsUiTest` checks wrapped table cells through text-layout overflow results, exact code copying including indentation, horizontal reachability of long code lines, and 48dp Copy targets at normal/enlarged text. Copy cases include nested list/quote fences, structural versus intentional indentation, tabs and LF/CRLF blank lines. A cumulative replacement resets the complete parser and renderer subtree together to discard cached AST offsets. Use known-valid fixtures to distinguish renderer defects from a model placing its entire answer inside a code fence.
+
+```bash
+./gradlew :app:composeApp:jvmTest --tests '*ChatMarkdownStreamingUiTest' --tests '*ChatMarkdownComponentsUiTest'
+```
+
+After component checks, capture the Android app with an actual formatted reply; fixture screenshots are controlled Compose output, not model-generation evidence. Readable code stays horizontally scrollable rather than silently rewriting its line breaks. No new syntax-highlighting dependency is introduced by this change.
+
+For Android download permissions, run `./gradlew :app:composeApp:testAndroidHostTest --tests '*AndroidDownloadOwnershipTest'`. A detached activity must not consume the prompt. Multiple onboarding batches share one prompt per process, including after activity recreation.
+
+## Offline speech verification
+
+Run `./gradlew :buildSrc:test :app:composeApp:jvmTest --tests '*core.speech.*'` for tool discovery, Xcode archive argument order, balanced Whisper windows, cancellation, cleanup, playback duration and ordered PCM. The app suite also runs under `verifyProject`. Recheck the 400-token Kitten graph limit and the current lexicon bounds of 34 phones per entry and at most 12 more phones than spelling characters whenever the model bundle changes.
+
+Use `./gradlew :app:androidApp:assembleDebug :app:androidApp:assembleBenchmark` and run the [Android journey and long-reply fixture](benchmarks.md#android-onboarding-setup-and-offline-journey). The fixture loads the host ONNX text environment before opening the speech sessions. On a Mac run `./gradlew :app:composeApp:linkDebugFrameworkIosSimulatorArm64`. Compilation does not exercise a physical microphone or speaker.

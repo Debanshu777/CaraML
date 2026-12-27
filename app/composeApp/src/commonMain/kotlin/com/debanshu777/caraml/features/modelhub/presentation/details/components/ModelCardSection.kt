@@ -26,7 +26,7 @@ import com.mikepenz.markdown.compose.LocalReferenceLinkHandler
 import com.mikepenz.markdown.utils.resolveImageAlt
 import com.mikepenz.markdown.utils.resolveImageLink
 import com.mikepenz.markdown.m3.Markdown
-import com.mikepenz.markdown.m3.markdownTypography
+import com.debanshu777.caraml.core.theme.readingMarkdownTypography
 import com.mikepenz.markdown.model.State as MarkdownRenderState
 
 @Composable
@@ -63,20 +63,13 @@ internal fun ModelCardSection(state: ModelCardUiState, onRetry: () -> Unit, modi
                 }
                 val images = remember(document) { ModelCardImageTransformer(document) }
                 val content = (state.rendered as? MarkdownRenderState.Success)?.content.orEmpty()
-                val t = AppTheme.typography
                 CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                     SelectionContainer {
                         Markdown(
                             state = state.rendered,
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("model-card-markdown"),
                             imageTransformer = images,
-                            typography = markdownTypography(
-                                h1 = t.heading24, h2 = t.itemTitle, h3 = t.heading16,
-                                h4 = t.heading16, h5 = t.heading16, h6 = t.heading16,
-                                text = t.bodyBase, paragraph = t.bodyBase, list = t.bodyBase,
-                                ordered = t.bodyBase, bullet = t.bodyBase,
-                                code = t.bodyLargeCode, inlineCode = t.bodyLargeCode, quote = t.bodyLargeQuote,
-                            ),
+                            typography = readingMarkdownTypography(),
                             components = markdownComponents(
                                 image = { model ->
                                     val link = model.node.resolveImageLink(model.content, LocalReferenceLinkHandler.current)

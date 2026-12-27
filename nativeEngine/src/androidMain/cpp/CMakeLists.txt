@@ -15,7 +15,6 @@ if(CARAML_ENABLE_LLAMA)
 endif()
 set(CARAML_NATIVE_BACKEND "${_CARAML_DEFAULT_BACKEND}" CACHE STRING "Android backend profile: cpu or vulkan")
 set_property(CACHE CARAML_NATIVE_BACKEND PROPERTY STRINGS cpu vulkan)
-set(CARAML_VULKAN_GLSLC "" CACHE FILEPATH "Optional host glslc override; empty uses the Android NDK compiler")
 if(NOT CARAML_NATIVE_BACKEND STREQUAL "cpu" AND NOT CARAML_NATIVE_BACKEND STREQUAL "vulkan")
     message(FATAL_ERROR "Android CARAML_NATIVE_BACKEND must be cpu or vulkan")
 endif()
@@ -43,106 +42,50 @@ if(DEFINED ANDROID_ABI)
     endif()
 
     if(CARAML_NATIVE_BACKEND STREQUAL "vulkan" AND ANDROID_ABI STREQUAL "arm64-v8a")
-        # Vulkan tools and host headers are required for the arm64 llama profile.
+        # Upstream compiles Vulkan shaders on demand with target-side Shaderc.
+        # Only the C++ Vulkan and SPIR-V headers come from the host.
+        # vulkan.hpp and spirv/unified1/spirv.hpp: NDK r27+ dropped the C++ Vulkan
+        # headers. The NDK 25/26 copies are Vulkan 1.2-era and incompatible with
+        # current ggml-vulkan.cpp (requires Vulkan 1.3 API). Use Homebrew headers
+        # on macOS; on Linux use the system Vulkan SDK package.
+        set(_VULKAN_HPP_FOUND FALSE)
+        set(_SPIRV_HPP_FOUND FALSE)
         if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-            set(_NDK_HOST "darwin-x86_64")
-        elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-            set(_NDK_HOST "linux-x86_64")
+            # Homebrew: brew install vulkan-headers spirv-headers
+            foreach(_brew_prefix "/opt/homebrew" "/usr/local")
+                if(EXISTS "${_brew_prefix}/include/vulkan/vulkan.hpp" AND
+                   EXISTS "${_brew_prefix}/include/spirv/unified1/spirv.hpp")
+                    include_directories("${_brew_prefix}/include")
+                    message(STATUS "Vulkan/SPIRV C++ headers: ${_brew_prefix}/include")
+                    set(_VULKAN_HPP_FOUND TRUE)
+                    set(_SPIRV_HPP_FOUND TRUE)
+                    break()
+                endif()
+            endforeach()
         else()
-            set(_NDK_HOST "windows-x86_64")
+            # Linux: apt install libvulkan-dev spirv-headers
+            foreach(_sys_prefix "/usr" "/usr/local")
+                if(EXISTS "${_sys_prefix}/include/vulkan/vulkan.hpp" AND
+                   EXISTS "${_sys_prefix}/include/spirv/unified1/spirv.hpp")
+                    # Never add host /usr/include to an Android cross-build:
+                    # glibc headers would shadow the NDK's Bionic headers.
+                    set(_ANDROID_VULKAN_HEADERS "${CMAKE_CURRENT_BINARY_DIR}/vulkan-host-headers")
+                    file(MAKE_DIRECTORY "${_ANDROID_VULKAN_HEADERS}")
+                    file(COPY "${_sys_prefix}/include/vulkan" "${_sys_prefix}/include/spirv"
+                         DESTINATION "${_ANDROID_VULKAN_HEADERS}")
+                    if(EXISTS "${_sys_prefix}/include/vk_video")
+                        file(COPY "${_sys_prefix}/include/vk_video" DESTINATION "${_ANDROID_VULKAN_HEADERS}")
+                    endif()
+                    include_directories("${_ANDROID_VULKAN_HEADERS}")
+                    message(STATUS "Vulkan/SPIRV C++ headers: ${_ANDROID_VULKAN_HEADERS}")
+                    set(_VULKAN_HPP_FOUND TRUE)
+                    set(_SPIRV_HPP_FOUND TRUE)
+                    break()
+                endif()
+            endforeach()
         endif()
-        set(_NDK_GLSLC "${ANDROID_NDK}/shader-tools/${_NDK_HOST}/glslc")
-        if(CARAML_VULKAN_GLSLC)
-            set(_CARAML_GLSLC "${CARAML_VULKAN_GLSLC}")
-            set(_CARAML_GLSLC_SOURCE "explicit override")
-        else()
-            set(_CARAML_GLSLC "${_NDK_GLSLC}")
-            set(_CARAML_GLSLC_SOURCE "Android NDK")
-        endif()
-        if(EXISTS "${_CARAML_GLSLC}" AND NOT IS_DIRECTORY "${_CARAML_GLSLC}")
-            execute_process(COMMAND "${_CARAML_GLSLC}" --version
-                RESULT_VARIABLE _CARAML_GLSLC_RESULT
-                OUTPUT_VARIABLE _CARAML_GLSLC_VERSION
-                ERROR_VARIABLE _CARAML_GLSLC_ERROR
-                OUTPUT_STRIP_TRAILING_WHITESPACE)
-            if(NOT _CARAML_GLSLC_RESULT EQUAL 0)
-                message(FATAL_ERROR "Cannot execute selected Vulkan glslc: ${_CARAML_GLSLC}\n${_CARAML_GLSLC_ERROR}")
-            endif()
-            file(SHA256 "${_CARAML_GLSLC}" _CARAML_GLSLC_SHA256)
-            file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/caraml-vulkan-compiler.txt"
-                "source=${_CARAML_GLSLC_SOURCE}\npath=${_CARAML_GLSLC}\nsha256=${_CARAML_GLSLC_SHA256}\n${_CARAML_GLSLC_VERSION}\n")
-            set(Vulkan_GLSLC_EXECUTABLE "${_CARAML_GLSLC}" CACHE FILEPATH "" FORCE)
-            set(GGML_VULKAN ON CACHE BOOL "" FORCE)
-            message(STATUS "Vulkan enabled — ${_CARAML_GLSLC_SOURCE} glslc: ${_CARAML_GLSLC} (SHA256 ${_CARAML_GLSLC_SHA256})")
-
-            # vulkan.hpp and spirv/unified1/spirv.hpp: NDK r27+ dropped the C++ Vulkan
-            # headers. The NDK 25/26 copies are Vulkan 1.2-era and incompatible with
-            # current ggml-vulkan.cpp (requires Vulkan 1.3 API). Use Homebrew headers
-            # on macOS; on Linux use the system Vulkan SDK package.
-            set(_VULKAN_HPP_FOUND FALSE)
-            set(_SPIRV_HPP_FOUND FALSE)
-
-            # ggml-vulkan/CMakeLists.txt also does find_package(SPIRV-Headers CONFIG REQUIRED),
-            # which needs SPIRV-Headers' CMake config package, not just the raw headers above.
-            # The NDK toolchain's default find_package search excludes host paths like
-            # /opt/homebrew, so point it at the config directory explicitly when present.
-            set(_SPIRV_HEADERS_CONFIG_FOUND FALSE)
-
-            if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-                # Homebrew: brew install vulkan-headers spirv-headers
-                foreach(_brew_prefix "/opt/homebrew" "/usr/local")
-                    if(EXISTS "${_brew_prefix}/include/vulkan/vulkan.hpp")
-                        include_directories("${_brew_prefix}/include")
-                        message(STATUS "Vulkan/SPIRV C++ headers: ${_brew_prefix}/include")
-                        set(_VULKAN_HPP_FOUND TRUE)
-                        set(_SPIRV_HPP_FOUND TRUE)
-                        break()
-                    endif()
-                endforeach()
-                foreach(_brew_prefix "/opt/homebrew" "/usr/local")
-                    if(EXISTS "${_brew_prefix}/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake")
-                        set(SPIRV-Headers_DIR "${_brew_prefix}/share/cmake/SPIRV-Headers" CACHE PATH "" FORCE)
-                        set(_SPIRV_HEADERS_CONFIG_FOUND TRUE)
-                        break()
-                    endif()
-                endforeach()
-            else()
-                # Linux: apt install libvulkan-dev spirv-headers
-                foreach(_sys_prefix "/usr" "/usr/local")
-                    if(EXISTS "${_sys_prefix}/include/vulkan/vulkan.hpp" AND
-                       EXISTS "${_sys_prefix}/include/spirv/unified1/spirv.hpp")
-                        # Never add host /usr/include to an Android cross-build:
-                        # glibc headers would shadow the NDK's Bionic headers.
-                        set(_ANDROID_VULKAN_HEADERS "${CMAKE_CURRENT_BINARY_DIR}/vulkan-host-headers")
-                        file(MAKE_DIRECTORY "${_ANDROID_VULKAN_HEADERS}")
-                        file(COPY "${_sys_prefix}/include/vulkan" "${_sys_prefix}/include/spirv"
-                             DESTINATION "${_ANDROID_VULKAN_HEADERS}")
-                        if(EXISTS "${_sys_prefix}/include/vk_video")
-                            file(COPY "${_sys_prefix}/include/vk_video" DESTINATION "${_ANDROID_VULKAN_HEADERS}")
-                        endif()
-                        include_directories("${_ANDROID_VULKAN_HEADERS}")
-                        message(STATUS "Vulkan/SPIRV C++ headers: ${_ANDROID_VULKAN_HEADERS}")
-                        set(_VULKAN_HPP_FOUND TRUE)
-                        set(_SPIRV_HPP_FOUND TRUE)
-                        break()
-                    endif()
-                endforeach()
-                foreach(_sys_prefix "/usr" "/usr/local")
-                    if(EXISTS "${_sys_prefix}/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake")
-                        set(SPIRV-Headers_DIR "${_sys_prefix}/share/cmake/SPIRV-Headers" CACHE PATH "" FORCE)
-                        set(_SPIRV_HEADERS_CONFIG_FOUND TRUE)
-                        break()
-                    endif()
-                endforeach()
-            endif()
-
-            if(NOT _VULKAN_HPP_FOUND OR NOT _SPIRV_HPP_FOUND)
-                message(FATAL_ERROR "Selected Vulkan profile requires Vulkan and SPIR-V C++ headers")
-            elseif(NOT _SPIRV_HEADERS_CONFIG_FOUND)
-                message(FATAL_ERROR "Selected Vulkan profile requires the SPIRV-Headers CMake config package")
-            endif()
-        else()
-            message(FATAL_ERROR "Selected Vulkan profile requires glslc at ${_CARAML_GLSLC}")
+        if(NOT _VULKAN_HPP_FOUND OR NOT _SPIRV_HPP_FOUND)
+            message(FATAL_ERROR "Selected Vulkan profile requires Vulkan and SPIR-V C++ headers")
         endif()
         set(GGML_VULKAN ON CACHE BOOL "" FORCE)
     elseif(CARAML_NATIVE_BACKEND STREQUAL "vulkan")

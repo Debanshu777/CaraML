@@ -1,12 +1,14 @@
 package com.debanshu777.caraml.core.domain
 
 import com.debanshu777.caraml.core.data.inference.isCompleteDiffusionInstallation
+import com.debanshu777.caraml.core.download.diffusion.getModelSetup
+import com.debanshu777.caraml.core.download.transfer.DownloadManager
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelRepository
 import com.debanshu777.caraml.core.storage.localmodel.ModelType
-import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
-import com.debanshu777.caraml.core.download.transfer.DownloadManager
-import com.debanshu777.caraml.core.download.diffusion.getModelSetup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 /**
  * On-startup use case that walks all downloaded main models, checks whether their required
@@ -17,11 +19,9 @@ import com.debanshu777.caraml.core.download.diffusion.getModelSetup
  */
 class ModelReadinessReconciler(
     private val localModelRepository: LocalModelRepository,
-    private val storagePathProvider: StoragePathProvider,
+    private val downloadManager: DownloadManager,
 ) {
-    private val downloadManager = DownloadManager(storagePathProvider)
-
-    suspend fun reconcile() {
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
         localModelRepository.demoteMmprojFilesFromMain()
         val models = localModelRepository.getMainModels()
         for (model in models) {

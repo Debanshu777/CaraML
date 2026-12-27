@@ -52,6 +52,21 @@ class ModelCardDocumentTest {
     }
 
     @Test
+    fun indentedHtmlBadgesKeepLinksAndNeverBecomeEncodedCodeBlocks() {
+        val example = "~~~html\n<img src=\"data:image/svg+xml,example\" />\n~~~"
+        val badges = """
+            <div>
+                <a href="guide"><img src="data:image/svg+xml,example" alt="Guide" /></a>
+                <a href="https://example.org/help"><img src="data:image/svg+xml,example" /></a>
+                <img src="hero.jpg" alt="Hero" />
+            </div>
+        """.trimIndent()
+        val rendered = modelCardDisplayMarkdown("$badges\n\n$example")
+        assertEquals("[Guide](guide)\n[example.org](https://example.org/help)\n![Hero](hero.jpg)", rendered.substringBefore("~~~").trim())
+        assertTrue(rendered.endsWith(example), rendered)
+    }
+
+    @Test
     fun htmlImagesAreRenderedWithoutChangingMarkdownCodeExamples() {
         val code = "```html\n<img src=\"example.png\" />\n```\n\n`<img src=\"inline.png\" />`"
         val markdown = "<div align=\"center\"><a href=\"docs/guide.md\"><img src=\"assets/logo.png\" alt=\"Model logo\" /></a></div>\n\n$code"
