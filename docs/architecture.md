@@ -213,6 +213,8 @@ Three features: **chat**, **modelhub**, **settings**.
 
 ## Model discovery pages
 
+The suggestion uses the current visible language results and the existing recommendation sort key. A browsing priority temporarily replaces only the optimization preference. The saved risk tolerance and admission checks still apply. A fresh snapshot rebuilds both assessed and provisional fit from cached variants. Calibration changes re-evaluate cached descriptors. Neither path starts another discovery query. Settings clears model visits and their recovery value in one DataStore edit. Performance reset uses the existing calibration transaction.
+
 The app’s language-model browse and committed search share `getModelPage`. Its Hugging Face adapter requests `/models-json` with `withCount=true` and zero-based `p`; format filters map to `library`. A bounded projection validates page metadata and repository identities, normalizes mixed boolean/string gating and optional parameter counts, and retains author display metadata. The continuation remains query-bound even though the remote service uses integer pages.
 
 The paging source deduplicates repositories, retries failed pages, and keeps the existing 256-repository session bound. Server totals, loaded repositories and assessed repositories are separate quantities. Refresh starts at page zero because catalog rankings can change between requests. The recommendation service retains its independent detail/tree/config acquisition, immutable revisions, concurrency bound and assessment budget. Missing search-row tags or GGUF/safetensors objects do not trigger blanket detail fetches.

@@ -45,6 +45,8 @@ Inference runs locally after model download. Browsing and downloading require a 
 
 ## What works today
 
+[Device guidance](models.md#device-guidance-and-privacy) explains why a language model may fit and where an estimate lacks compatibility evidence. **Settings → Privacy & inference** lets you reset recent model views and performance measurements separately.
+
 [Saved and temporary chats](demo.md#saved-and-temporary-chats) let you search on-device text history by title, message or tag, or branch from a prompt. Start a temporary chat to keep its turns out of the library.
 
 - Chat, Images and Videos each keep their own draft and conversation while the app is running.

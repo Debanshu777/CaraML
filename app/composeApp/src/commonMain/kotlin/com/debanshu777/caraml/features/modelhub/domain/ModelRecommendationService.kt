@@ -239,12 +239,16 @@ class ModelRecommendationService internal constructor(
         session.setOrdering(ordering)
     }
 
-    suspend fun rerank(session: RecommendationQuerySession, profile: RecommendationProfile) {
+    suspend fun rerank(
+        session: RecommendationQuerySession,
+        profile: RecommendationProfile,
+        refreshResources: Boolean = false,
+    ) {
         session.runEvaluation {
             val (storedSnapshot, storedEvaluations) = session.recordsSnapshot()
             if (storedSnapshot == null || storedEvaluations.isEmpty()) return@runEvaluation
-            val stale = !storedSnapshot.resources.isFreshAt(clock())
-            val snapshot = if (stale) {
+            val refresh = refreshResources || !storedSnapshot.resources.isFreshAt(clock())
+            val snapshot = if (refresh) {
                 withContext(evaluationDispatcher) { snapshotSource.refreshResources(storedSnapshot) }
                     .also { session.replaceSnapshot(it) }
             } else {
@@ -256,9 +260,7 @@ class ModelRecommendationService internal constructor(
                 for ((sourceIndex, evaluation) in storedEvaluations.entries.sortedBy { it.key }) {
                     val refreshed = RepositoryEvaluation(
                         variants = evaluation.variants.map { variant ->
-                            variant.copy(
-                                assessment = if (stale) variantEvaluator.rebuild(variant.assessment, snapshot) else variant.assessment,
-                            )
+                            if (refresh) variant.refreshed(snapshot, session.workload) else variant
                         },
                     )
                     rerankedEvaluations[sourceIndex] = refreshed
@@ -269,6 +271,18 @@ class ModelRecommendationService internal constructor(
             session.replaceReranked(rerankedEvaluations, rerankedStates)
         }
     }
+
+    // Keep the provisional variant and the assessed plan on the same device snapshot.
+    private fun AssessedVariant.refreshed(
+        snapshot: DeviceSnapshot,
+        workload: WorkloadConfig,
+        updated: ModelAssessment = variantEvaluator.rebuild(assessment, snapshot),
+    ) = copy(
+        assessment = updated,
+        browseFit = (variant.descriptor as? LlmModelDescriptor)?.let {
+            variantEvaluator.browseFit(it, snapshot, workload)
+        },
+    )
 
     /** Re-runs local assessment for already-cached descriptors after calibration changes. */
     suspend fun reassessCached(session: RecommendationQuerySession, profile: RecommendationProfile) {
@@ -281,8 +295,10 @@ class ModelRecommendationService internal constructor(
                 for ((sourceIndex, evaluation) in storedEvaluations.entries.sortedBy { it.key }) {
                     val reassessed = RepositoryEvaluation(
                         variants = evaluation.variants.map { variant ->
-                            variant.copy(
-                                assessment = variantEvaluator.reassess(
+                            variant.refreshed(
+                                snapshot,
+                                session.workload,
+                                updated = variantEvaluator.reassess(
                                     variant.variant.descriptor,
                                     variant.assessment,
                                     snapshot,
@@ -319,7 +335,7 @@ class ModelRecommendationService internal constructor(
         }
         session.replaceSnapshot(refreshedSnapshot)
         val refreshed = RepositoryEvaluation(
-            evaluation.variants.map { it.copy(assessment = variantEvaluator.rebuild(it.assessment, refreshedSnapshot)) },
+            evaluation.variants.map { it.refreshed(refreshedSnapshot, session.workload) },
         )
         val candidate = session.candidates.getOrNull(state.sourceIndex) ?: return@runEvaluation null
         assessedState(candidate, refreshed, refreshedSnapshot, profile, session.workload)
