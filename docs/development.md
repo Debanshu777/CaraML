@@ -18,6 +18,8 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+The JVM, desktop packaging and native preflight jobs allow 75 minutes for cold native builds. CI sets `CMAKE_BUILD_PARALLEL_LEVEL` to three for JVM and Linux parity and two for the desktop matrix and Apple preflight. All existing target, fixture and packaging checks still run. A cancelled job can mean the runner never started or that it exceeded the time limit. Check its annotations before retrying.
+
 After changing native pins, build `:app:composeApp:linkDebugTestIosSimulatorArm64` on a Mac and run the [Apple engine suites](https://github.com/Debanshu777/CaraML/blob/main/benchmarks/onnx/README.md) with the local fixtures. Check the engine label in the new test report. The app and both plugins declare the merged archive as a link input so a native-only change invalidates their test executables.
 
 On macOS and Linux the native verification suite checks Vulkan prompt detection with real GGML tensors and tests the private shader cache against corrupt and truncated files, collisions, stale builds, permissions and concurrent access. These host checks need no GPU. The [Pixel study](benchmarks.md#vulkan-graph-replay-and-shader-reuse) checks actual Vulkan behavior. Use `--candidate-shader-cache empty` on first use and `--candidate-shader-cache populated` for process restarts. The driver still rejects thermal changes and unequal output.
@@ -288,6 +290,6 @@ For Android download permissions, run `./gradlew :app:composeApp:testAndroidHost
 
 ## Offline speech verification
 
-Run `./gradlew :buildSrc:test :app:composeApp:jvmTest --tests '*core.speech.*'` for tool discovery, balanced Whisper windows, cancellation, cleanup, playback duration and ordered PCM. The app suite also runs under `verifyProject`. Recheck the 400-token Kitten graph limit and the current lexicon bounds of 34 phones per entry and at most 12 more phones than spelling characters whenever the model bundle changes.
+Run `./gradlew :buildSrc:test :app:composeApp:jvmTest --tests '*core.speech.*'` for tool discovery, Xcode archive argument order, balanced Whisper windows, cancellation, cleanup, playback duration and ordered PCM. The app suite also runs under `verifyProject`. Recheck the 400-token Kitten graph limit and the current lexicon bounds of 34 phones per entry and at most 12 more phones than spelling characters whenever the model bundle changes.
 
 Use `./gradlew :app:androidApp:assembleDebug :app:androidApp:assembleBenchmark` and run the [Android journey and long-reply fixture](benchmarks.md#android-onboarding-setup-and-offline-journey). The fixture loads the host ONNX text environment before opening the speech sessions. On a Mac run `./gradlew :app:composeApp:linkDebugFrameworkIosSimulatorArm64`. Compilation does not exercise a physical microphone or speaker.

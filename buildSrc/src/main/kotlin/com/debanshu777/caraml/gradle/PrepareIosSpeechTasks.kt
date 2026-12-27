@@ -108,7 +108,7 @@ abstract class PrepareIosSherpaTask : DefaultTask() {
         check(archives.isNotEmpty()) { "sherpa-onnx build produced no static libraries" }
         val combined = output.resolve("libcaraml_sherpa_apple.a")
         command(listOf("xcrun", "libtool", "-static", "-o", combined.toString(), bridgeObject.toString(), audioObject.toString(), *archives.toTypedArray()))
-        command(listOf("xcrun", "lipo", "-verify_arch", "arm64", combined.toString()))
+        command(IosSpeechTools.verifyArm64Command(combined))
         val sourceFiles = listOf("sherpa_bridge.cpp", "sherpa_bridge.h", "audio_bridge.mm")
             .associateWith { SpeechBuildSupport.sha256(appSources.resolve(it)) }
         val buildMarker = output.resolve(".caraml-build.json")
