@@ -73,7 +73,7 @@ kotlin {
             sourceSha256.set(SpeechBuildSupport.SOURCE_SHA256)
             bridgeDirectory.set(layout.projectDirectory.dir("src/iosMain/cpp"))
             onnxRuntimeArchive.set(project(":plugin-onnx").layout.buildDirectory.file("apple/${target.name}/runtime.a"))
-            onnxHeaders.set(rootProject.layout.buildDirectory.dir("onnx-apple-runtime/unpacked/Headers"))
+            onnxHeaders.set(project(":plugin-onnx").layout.buildDirectory.dir("apple/${target.name}/Headers"))
             outputDirectory.set(sherpaOutput)
             workspace.set(layout.buildDirectory.dir("sherpa-build/${target.name}"))
         }

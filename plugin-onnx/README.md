@@ -57,7 +57,7 @@ Apple Core ML cannot consume zero-element initial past tensors. Cache-bearing
 graphs fall back to CPU with a diagnostic before execution. Padding past tensors
 was experimentally rejected because it changes quantized output. The Apple
 bridge retains native cache ownership and uses the same tokenizer/chat formatting
-as Android/JVM. Its official runtime archive is hash-pinned by `prepare_apple.py`.
+as Android/JVM. `prepare_apple.py` verifies Microsoft's pinned NuGet package before extracting the iOS XCFramework. The device and simulator each get their own headers and runtime under `build/apple/<target>`. Run once online to populate the repository's `build/onnx-apple-runtime` cache before using Gradle offline.
 
 The optional Android arm64 WebGPU plugin is built with `-PonnxWebGpu=true`.
 Its Android hardware discovery finds the Pixel Mali-G715 and profiles confirm
@@ -135,4 +135,5 @@ a sparse 3 GiB tensor field without allocating or reading that payload.
 
 ## Recent Changes
 
+- Apple builds use the checksum-pinned Microsoft.ML.OnnxRuntime package for the same runtime version. The previous CocoaPods download endpoint failed TLS verification.
 - Android speech and text share the catalog ONNX Runtime version and override. Apple preparation exposes the thin runtime archive for the iOS speech build.
