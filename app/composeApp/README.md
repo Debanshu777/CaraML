@@ -275,3 +275,4 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 - Enabled Android Vulkan image plans and model-specific sampling; see [tested models and limits](../../benchmarks/diffusion/README.md).
 - Added format-aware GGUF/ONNX discovery, downloads, routing, streaming, and cancellation, with idle same-model session reuse. [Device measurements](../../benchmarks/onnx/README.md).
 - Reduced installed-model preparation work and isolated streaming state to the active chat row. [Performance evidence and caveats](../../benchmarks/android/README.md).
+- Each iOS speech build uses the headers and runtime for its own target. See [Apple setup and recovery](../../docs/troubleshooting.md#speech-runtime-preparation-fails).

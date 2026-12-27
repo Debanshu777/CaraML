@@ -38,7 +38,9 @@ jobs:
   verify:
     name: JVM verification
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
 
     steps:
       - name: Check out repository
@@ -106,7 +108,9 @@ jobs:
   desktop-artifact-fs:
     name: Desktop artifact filesystem (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
     strategy:
       fail-fast: false
       matrix:
@@ -153,7 +157,9 @@ jobs:
   native-preflight-linux:
     name: Native preflight parity (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
 
     steps:
       - name: Check out repository
@@ -181,7 +187,9 @@ jobs:
   native-preflight-macos:
     name: Native preflight compilation (macOS/iOS)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
 
     steps:
       - name: Check out repository
