@@ -18,6 +18,8 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+Run `./gradlew :app:composeApp:jvmTest --tests '*core.download.transfer.*'` for the transfer checks used by desktop packaging. In `DownloadManagerJvmTest`, the HTTP server waits for observed progress or cancellation before closing a partial response. The timeout bounds a failed test. It does not determine the checkpoint. The resumed request must keep its original validator even when the server omits it from a partial response.
+
 The JVM, desktop packaging and native preflight jobs allow 75 minutes for cold native builds. CI sets `CMAKE_BUILD_PARALLEL_LEVEL` to three for JVM and Linux parity and two for the desktop matrix and Apple preflight. All existing target, fixture and packaging checks still run. A cancelled job can mean the runner never started or that it exceeded the time limit. Check its annotations before retrying.
 
 When editing files in `libraries/patches/llama.cpp`, preserve the leading space on empty context lines. Git can tolerate a missing marker in an LF checkout and reject the same patch as corrupt with CRLF. Run `./gradlew :nativeEngine:preparePatchedLlamaSource` to apply the series to a fresh copy when a patch changes. For patch 0016 we checked forward and reverse application on LF and CRLF copies of the pinned Vulkan source and compared the results ignoring line endings.

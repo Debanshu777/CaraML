@@ -8,13 +8,16 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import okio.Path.Companion.toPath as toOkioPath
@@ -554,6 +557,7 @@ class DownloadManagerJvmTest {
     fun streamingProgressCarriesResponseValidatorsBeforePublication() = withTemporaryRoot { root ->
         val expected = ByteArray(8192) { (it % 127).toByte() }
         val metadata = metadata("model.gguf", expected.size.toLong(), expected.sha256Hex())
+        val observed = CountDownLatch(1)
         withServer { exchange ->
             exchange.responseHeaders.add("ETag", "etag-stream")
             exchange.responseHeaders.add("Last-Modified", "Wed, 01 Jan 2025 00:00:00 GMT")
@@ -561,12 +565,16 @@ class DownloadManagerJvmTest {
             exchange.responseBody.use { body ->
                 body.write(expected, 0, 4096)
                 body.flush()
-                Thread.sleep(100)
+                check(observed.await(10, TimeUnit.SECONDS)) { "Client did not observe a partial response" }
                 body.write(expected, 4096, 4096)
             }
         }.use { server ->
             val manager = DownloadManager(TestStoragePathProvider(root), server.baseUrl)
-            val updates = runBlocking { manager.download("org/model", "model.gguf", metadata).toList() }
+            val updates = runBlocking {
+                manager.download("org/model", "model.gguf", metadata)
+                    .onEach { if (it.localPath == null && it.bytesReceived > 0L) observed.countDown() }
+                    .toList()
+            }
             val partial = updates.first { it.localPath == null && it.bytesReceived > 0L }
             assertEquals("etag-stream", partial.entityTag)
             assertEquals("Wed, 01 Jan 2025 00:00:00 GMT", partial.lastModified)
@@ -579,25 +587,28 @@ class DownloadManagerJvmTest {
         val expected = ByteArray(8192) { (it % 127).toByte() }
         val metadata = metadata("model.gguf", expected.size.toLong(), expected.sha256Hex())
         val requests = AtomicInteger()
+        val firstInterrupted = CountDownLatch(1)
+        val secondInterrupted = CountDownLatch(1)
+        // Keep each response open until first() cancels the download. A timed pause
+        // can let the HTTP client coalesce both writes before the collector runs.
+        fun HttpExchange.holdPartial(offset: Int, count: Int, interrupted: CountDownLatch) {
+            responseBody.write(expected, offset, count)
+            responseBody.flush()
+            check(interrupted.await(10, TimeUnit.SECONDS)) { "Download did not stop at ${offset + count} bytes" }
+        }
         withServer { exchange ->
             when (requests.incrementAndGet()) {
                 1 -> {
                     exchange.responseHeaders.add("ETag", "etag-interrupted")
                     exchange.sendResponseHeaders(200, expected.size.toLong())
-                    try { exchange.responseBody.use { body ->
-                        body.write(expected, 0, 4096); body.flush(); Thread.sleep(100)
-                        body.write(expected, 4096, 4096)
-                    } } catch (_: java.io.IOException) { }
+                    exchange.holdPartial(0, 4096, firstInterrupted)
                 }
                 2 -> {
                     assertEquals("bytes=4096-", exchange.requestHeaders.getFirst("Range"))
                     assertEquals("etag-interrupted", exchange.requestHeaders.getFirst("If-Range"))
                     exchange.responseHeaders.add("Content-Range", "bytes 4096-8191/8192")
                     exchange.sendResponseHeaders(206, 4096L)
-                    try { exchange.responseBody.use { body ->
-                        body.write(expected, 4096, 2048); body.flush(); Thread.sleep(100)
-                        body.write(expected, 6144, 2048)
-                    } } catch (_: java.io.IOException) { }
+                    exchange.holdPartial(4096, 2048, secondInterrupted)
                 }
                 else -> {
                     assertEquals("bytes=6144-", exchange.requestHeaders.getFirst("Range"))
@@ -608,13 +619,19 @@ class DownloadManagerJvmTest {
             }
         }.use { server ->
             val manager = DownloadManager(TestStoragePathProvider(root), server.baseUrl)
-            val firstCheckpoint = runBlocking { manager.download("org/model", "model.gguf", metadata)
-                .first { it.bytesReceived > 0L && it.localPath == null } }
+            fun interruptAt(bytes: Long, interrupted: CountDownLatch, resume: DownloadResumeMetadata? = null) = try {
+                runBlocking {
+                    manager.download("org/model", "model.gguf", metadata, resume)
+                        .first { it.bytesReceived == bytes && it.localPath == null }
+                }
+            } finally {
+                interrupted.countDown()
+            }
+            val firstCheckpoint = interruptAt(4096L, firstInterrupted)
             assertEquals(4096L, firstCheckpoint.bytesReceived)
             val firstResume = assertNotNull(DownloadResumeMetadata.createOrNull(
                 firstCheckpoint.bytesReceived, firstCheckpoint.entityTag, firstCheckpoint.lastModified))
-            val secondCheckpoint = runBlocking { manager.download("org/model", "model.gguf", metadata, firstResume)
-                .first { it.bytesReceived > 4096L && it.localPath == null } }
+            val secondCheckpoint = interruptAt(6144L, secondInterrupted, firstResume)
             assertEquals(6144L, secondCheckpoint.bytesReceived)
             assertEquals("etag-interrupted", secondCheckpoint.entityTag)
             val secondResume = assertNotNull(DownloadResumeMetadata.createOrNull(

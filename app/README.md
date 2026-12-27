@@ -71,6 +71,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
+- JVM transfer tests synchronize the local server with download progress to exercise interruption and resume on slow runners.
 - Chat protects drafts when branching and keeps source links on partial answers. Backgrounding cancels pending dictation. After the idle grace period, newly installed models wait for the app to return.
 - Model suggestions explain assessed memory and storage limits. A cancelled bundle can be installed again after cleanup.
 - The [dark-mode tour](../docs/demo.md) covers setup, model downloads, chat, media, history, the graph and settings. The privacy instructions now point to **All chats**.
