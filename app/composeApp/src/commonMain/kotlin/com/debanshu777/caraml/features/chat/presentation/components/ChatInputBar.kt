@@ -200,6 +200,7 @@ fun ChatInputBar(
     onInputFocusChanged: (Boolean) -> Unit = {},
     liveStats: () -> LiveGenerationStats? = { null },
     backdrop: dev.chrisbanes.haze.HazeState? = null,
+    sendEnabled: Boolean = true,
 ) {
     val compactIme = LocalCompactImeLayout.current
     val currentOnInputAttachmentChanged by rememberUpdatedState(onInputAttachmentChanged)
@@ -298,7 +299,7 @@ fun ChatInputBar(
                     modelName = selectedModel?.modelDisplayName(),
                     modelLabel = selectedModel?.modelPickerLabel(),
                     isGenerating = isGenerating,
-                    canSend = inputText.isNotBlank(),
+                    canSend = sendEnabled && inputText.isNotBlank(),
                     onModelClick = { showModelSheet = true },
                     onSend = { onSendMessage(inputText); updateDraft("") },
                     onStop = onCancelGeneration,

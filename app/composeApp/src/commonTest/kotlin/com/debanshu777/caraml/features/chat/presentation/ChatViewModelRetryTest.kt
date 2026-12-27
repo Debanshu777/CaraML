@@ -102,7 +102,9 @@ class ChatViewModelRetryTest {
             })
             val inference = RecordingInferenceRepository(loadRequest(text, "fresh-cpu", BackendKind.CPU))
             val runner = DiffusionRunner()
+            val history = RecordingHistory()
             val viewModel = ChatViewModel(
+                historyProvider = { history },
                 getAvailableModels = GetAvailableModelsUseCase(localModels, ChatConfig()),
                 generateResponse = GenerateResponseUseCase(inference),
                 manageContext = ManageContextUseCase(inference, ChatConfig()),
@@ -159,6 +161,19 @@ class ChatViewModelRetryTest {
             viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 4 }
             assertEquals(listOf("Text question", "Continue"), inference.prompts)
             assertEquals(listOf("User: Text question\nAssistant: A complete answer"), inference.restoredExchanges)
+            val savedId = viewModel.conversations.active.value.id
+            viewModel.newConversation(temporary = true)
+            viewModel.sendMessage("Private")
+            viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.firstOrNull()?.text == "Private" }
+            assertEquals("", inference.restoredExchanges.last())
+            viewModel.openConversation(savedId)
+            advanceUntilIdle()
+            assertEquals(listOf(2, 2), history.batchSizes)
+            assertEquals("Text question", viewModel.transcript.value.first().text)
+            viewModel.sendMessage("Reopened")
+            viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 6 }
+            assertTrue("Continue" in inference.restoredExchanges.last())
+            assertTrue("Private" !in inference.restoredExchanges.last())
             assertEquals("Image prompt", open(GenerationMode.Image).messages.first().text)
         } finally {
             Dispatchers.resetMain()

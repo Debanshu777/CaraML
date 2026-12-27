@@ -104,8 +104,8 @@ internal fun CreateModelPrompt(mode: GenerationMode, onBrowseModels: () -> Unit)
 }
 
 @Composable
-internal fun WelcomeAction(label: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
-    if (LocalDensity.current.fontScale >= 1.5f) {
+internal fun WelcomeAction(label: String, icon: ImageVector, tag: String, iconOnly: Boolean = false, onClick: () -> Unit) {
+    if (iconOnly || LocalDensity.current.fontScale >= 1.5f) {
         BrandNavigationButton(onClick, Modifier.testTag(tag), icon, label)
         return
     }
