@@ -113,3 +113,4 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 - Added Android Vulkan diffusion instrumentation and five-model measurements; see [results and limits](../benchmarks/diffusion/README.md).
 - Added Android/JVM/iOS ONNX text support, resident-session reuse, and [device comparisons](../benchmarks/onnx/README.md).
 - Added startup, scrolling, model-load, and reselection benchmarks; see the [Android performance report](../benchmarks/android/README.md).
+- The iOS speech and text builds share the [verified ONNX Runtime package](../plugin-onnx/README.md). Xcode checks each speech archive for arm64.

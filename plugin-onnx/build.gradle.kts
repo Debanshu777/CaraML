@@ -42,7 +42,9 @@ kotlin {
             inputs.files("tools/prepare_apple.py", "src/iosMain/cpp/onnx_bridge.cpp", "src/iosMain/cpp/onnx_bridge.h")
             outputs.file(output.map { it.file("libcaraml_onnx_apple.a") })
             outputs.file(output.map { it.file("runtime.a") })
+            outputs.dir(output.map { it.dir("Headers") })
             commandLine("python3", "${projectDir}/tools/prepare_apple.py", "--target", target.name)
+            if (gradle.startParameter.isOffline) args("--offline")
         }
         target.compilations.getByName("main").cinterops.create("onnxBridge") {
             defFile("src/iosMain/cpp/onnx_bridge.def")
