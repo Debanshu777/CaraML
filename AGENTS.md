@@ -43,6 +43,7 @@ python3 benchmarks/run.py android inference --help
 
 ## Module Structure
 
+- **`website/`** - Standalone Next.js static landing page with GSAP. Build before MkDocs. `tools/docs/landing.py` copies the exported homepage and landing assets into `build/site/`. Guide overrides live in `tools/docs/overrides/`, and `docs/docs.md` is the searchable overview. Keep guide URLs stable and test under the GitHub Pages project prefix.
 - **`app/`** - Application group, separate from the reusable SDK
 - **`:app:composeApp`** - Shared Compose UI, app logic and platform implementations (Android, iOS arm64/simulator, JVM)
 - **`:app:androidApp`** - Android launcher and APK packaging
@@ -137,13 +138,17 @@ Before handing off a change:
 | UI flows, demo, screenshots, or artwork | `docs/demo.md`, affected guides/media and capture notes; use actual app captures for app behavior |
 | Documentation tooling or publishing | `docs/maintaining-docs.md` |
 
-For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. Keep dated device evidence in the [capture archive](docs/capture-archive.md).
+For website layout, motion and deployment, see [website/README.md](website/README.md). For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. Keep dated device evidence in the [capture archive](docs/capture-archive.md).
 
-After installing `tools/docs/requirements.txt`, validate documentation changes from the repository root:
+With Node 22.13+ and the Python environment from [Local preview](docs/maintaining-docs.md#local-preview), validate the combined site from the repository root. Install Chromium and WebKit as described there for website tests.
 
 ```bash
+npm ci --prefix website
+npm run build --prefix website
+npm run typecheck --prefix website
 python -m mkdocs build --strict
 python tools/docs/check_site.py
+npm test --prefix website
 git diff --check
 ```
 

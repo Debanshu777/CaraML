@@ -1,0 +1,133 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const errors = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const failures: string[] = [];
+  errors.set(page, failures);
+  page.on("pageerror", error => failures.push(error.message));
+  page.on("response", response => {
+    if (response.status() >= 400) failures.push(response.status() + " " + response.url());
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
+async function center(page: Page, selector: string) {
+  await page.locator(selector).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+}
+
+test("the phone arrives, accepts keyboard input and returns on reverse scroll", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url()));
+  await page.goto("./");
+  await expect(page.locator("html")).toHaveClass(/kinetic/);
+  await expect(page.locator(".dock")).toHaveCSS("opacity", "0");
+  await page.evaluate(() => scrollTo({ top: 340, behavior: "instant" }));
+  await expect.poll(() => page.locator(".flight").evaluate(el => el.getBoundingClientRect().x)).toBeLessThan(740);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await center(page, ".gallery");
+  await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
+  await page.locator(".slides").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("[data-preview=images]")).toHaveAttribute("aria-current", "true");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page.locator(".flight")).toBeVisible();
+  await page.getByRole("button", { name: "Pause animations" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/kinetic/);
+  await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
+  expect(requests.some(url => url.includes("motion-"))).toBeTruthy();
+  expect(requests.filter(url => url.includes("_next/") || url.endsWith(".mp4"))).toEqual([]);
+});
+
+test("the interactive examples preserve input and report exact sizes", async ({ page }) => {
+  await page.goto("./#features");
+  await expect(page.locator(".tour")).toHaveClass(/landed/);
+  await page.locator("[data-preview=library]").click();
+  await expect(page.locator("#screen-library")).toHaveAttribute("aria-hidden", "false");
+  const range = page.getByRole("slider");
+  await center(page, ".comparison");
+  await range.press("End");
+  await expect(range).toHaveValue("100");
+  await center(page, ".topics");
+  await page.getByRole("button", { name: "Ocean", exact: true }).click();
+  await expect(page.locator(".notes")).toContainText("Sea glass");
+  await expect(page.locator("#chats-botany")).toBeHidden();
+  const toggle = page.getByRole("switch");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#history-state")).toHaveText("Saved locally");
+  await expect(range).toHaveValue("100");
+  for (const [id, transfer, disk] of [
+    ["dictation", "308.0", "308.0"], ["speech", "343.8", "376.1"],
+    ["dictation", "244.9", "277.3"], ["speech", "209.2", "209.2"],
+  ]) {
+    await page.locator("#" + id).click();
+    await expect(page.locator("output")).toHaveText(transfer + " MiB");
+    await expect(page.locator(".disk")).toHaveText(disk + " MiB on disk.");
+  }
+});
+
+test("reduced motion skips GSAP, and the page reflows without horizontal scroll", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url()));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.locator(".planner")).toBeVisible();
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  expect(requests.some(url => url.includes("motion-"))).toBeFalsy();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator('#navigation a[href="#models"]').click();
+  await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".catalog")).toBeInViewport();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator("html")).toHaveClass(/kinetic/);
+});
+
+test("the video returns focus and the searchable guides return home", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#watch").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("video track")).toHaveAttribute("kind", "captions");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#watch")).toBeFocused();
+  await page.locator('#navigation a[href="docs/"]').click();
+  await expect(page).toHaveURL(/\/CaraML\/docs\/$/);
+  await page.locator('[data-md-component="search-query"]').fill("Incognito");
+  await expect(page.locator(".md-search-result__link").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".md-header .md-logo").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI that runs");
+  await page.locator(".pitch .primary").click();
+  await expect(page).toHaveURL(/\/CaraML\/getting-started\/$/);
+});
+
+test("landing content and links work without scripts", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+  await page.goto("./");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".connected picture img")).toBeVisible();
+  await page.locator("#watch").click();
+  await expect(page).toHaveURL(/\/CaraML\/demo\/#video-walkthrough$/);
+  await page.close();
+});
+
+test("landing and narrow menu have no automated WCAG A or AA violations", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width === 390) await page.locator(".menu").click();
+    const report = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(report.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
+  }
+});

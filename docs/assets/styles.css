@@ -1,18 +1,42 @@
-:root { --md-primary-fg-color: #0c2449; --md-accent-fg-color: #1d59ce; }
-[data-md-color-scheme="default"] { --md-default-bg-color: #f8fbff; --md-default-fg-color: #152d4d; --md-typeset-a-color: #1d59ce; }
-[data-md-color-scheme="slate"] { --md-default-bg-color: #071326; --md-default-fg-color: #e3edfc; --md-default-fg-color--light: #a8bdd8; --md-primary-fg-color: #0c2449; --md-accent-fg-color: #89c5ff; --md-typeset-a-color: #89c5ff; }
-body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-.md-typeset h1, .md-typeset h2 { font-weight: 750; letter-spacing: -.035em; }
-.md-typeset h1 { color: var(--md-default-fg-color); }
+/* Guide pages share the app palette and type with the landing page. */
+:root { --md-primary-fg-color: #252622; --md-accent-fg-color: #a4381a; }
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #faf9f4;
+  --md-default-fg-color: #242520;
+  --md-typeset-a-color: #9e371c;
+}
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #191a18;
+  --md-default-fg-color: #faf7ef;
+  --md-default-fg-color--light: #bebfb3;
+  --md-default-fg-color--lighter: #e9ead335;
+  --md-primary-fg-color: #22231f;
+  --md-accent-fg-color: #ff9a7f;
+  --md-typeset-a-color: #ff997b;
+  --md-code-bg-color: #242522;
+  --md-code-fg-color: #f6f3ed;
+}
+body { font-family: "DM Sans", system-ui, sans-serif; }
+.md-typeset h1, .md-typeset h2, .md-header__topic {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+.md-typeset h1 { color: var(--md-default-fg-color); margin-bottom: .85em; }
+.md-typeset :is(p, li, td) a:not(.md-button, .headerlink) {
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+  text-underline-offset: .18em;
+}
+@media (max-width: 480px) {
+  .md-typeset h1 { font-size: 1.7em; }
+}
 .md-typeset .md-button { border-radius: .6rem; margin: .3rem .3rem .3rem 0; }
-[data-md-color-scheme="slate"] .md-typeset .md-button:not(.md-button--primary) { color: #89c5ff; border-color: #89c5ff; }
-.md-typeset .md-button--primary { background: #245edb; border-color: #245edb; color: #fff; }
-.md-typeset video { width: 100%; border-radius: .8rem; background: #152d4d; }
+.md-typeset .md-button--primary { background: #ff805e; border-color: #ff805e; color: #201915; }
+.md-typeset video { width: 100%; border-radius: .8rem; background: #181917; }
 .md-typeset :focus-visible { outline: 3px solid var(--md-accent-fg-color); outline-offset: 4px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
-
-.md-typeset .project-masthead { display: block; width: 100%; height: auto; margin: 1.2rem 0 1.8rem; }
 
 .md-typeset .screen-gallery {
   display: grid;
@@ -69,6 +93,4 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sa
     scroll-snap-align: start;
     scroll-margin-inline: .35rem;
   }
-  .md-typeset .project-masthead { margin: .5rem 0 1rem; }
-  .md-typeset .project-masthead ~ p .md-button { padding-inline: .95em; }
 }

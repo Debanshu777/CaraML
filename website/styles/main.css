@@ -1,0 +1,20 @@
+@import "./home.css";
+@import "./scenes.css";
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./bricolage_grotesque_700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("./dm_sans_400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("./dm_sans_600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}

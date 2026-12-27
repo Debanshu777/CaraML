@@ -8,25 +8,27 @@ site_dir: build/site
 strict: true
 hooks:
   - tools/docs/source_revision.py
+  - tools/docs/web_fonts.py
+  - tools/docs/landing.py
 theme:
   name: material
   custom_dir: tools/docs/overrides
-  logo: assets/flow.svg
-  favicon: assets/flow.svg
+  logo: assets/pal.svg
+  favicon: assets/pal.svg
   font: false
   palette:
-    - scheme: default
-      primary: custom
-      accent: blue
-      toggle:
-        icon: material/weather-night
-        name: Switch to dark mode
     - scheme: slate
       primary: custom
       accent: blue
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: blue
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
   features:
     - navigation.top
     - navigation.footer
@@ -43,9 +45,11 @@ markdown_extensions:
   - toc:
       permalink: true
 extra_css:
+  - assets/type.css
   - assets/styles.css
 nav:
-  - Overview: index.md
+  - Home: index.md
+  - Documentation: docs.md
   - Build and run: getting-started.md
   - Choose a model: models.md
   - App tour: demo.md

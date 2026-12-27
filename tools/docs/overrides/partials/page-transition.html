@@ -1,0 +1,7 @@
+{# Opt in before external styles load, including on a cold visit from a guide. #}
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-group(root) { animation-duration: 180ms; }
+  }
+</style>

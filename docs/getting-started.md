@@ -6,6 +6,8 @@ description: Build CaraML on Android, macOS, Linux, or iOS. Set up native engine
 
 Start from source: CaraML does not currently publish ready-to-install releases or a standalone Maven SDK. Check the [license](licensing.md) before commercial use.
 
+For the separate website, use the [Next.js and documentation setup](maintaining-docs.md#local-preview). Building the native app does not require Node.
+
 ## 1. Get the source
 
 ```bash

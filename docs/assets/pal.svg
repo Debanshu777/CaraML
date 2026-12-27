@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102 102" fill="none">
+  <title>CaraML</title>
+  <g transform="rotate(-12 51 51)">
+    <path fill="#ff7956" d="M16 53Q-1 74 12 76L21 72M85 53Q104 72 91 76L82 72"/>
+    <rect x="11" y="10" width="80" height="84" rx="33" fill="#ce6046"/>
+    <path fill="#ff7956" d="M11 48Q11 10 46 10H57Q86 10 86 44V58Q86 88 57 88H40Q11 88 11 60Z"/>
+    <g fill="#24201e">
+      <rect x="33" y="34" width="8" height="14" rx="4"/>
+      <rect x="58" y="34" width="8" height="14" rx="4"/>
+    </g>
+    <path d="M45 57a6 6 0 0 0 12 0" stroke="#24201e" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

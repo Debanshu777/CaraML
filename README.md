@@ -14,7 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://debanshu777.github.io/CaraML/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
+  <a href="https://debanshu777.github.io/CaraML/"><strong>Website</strong></a> &nbsp;·&nbsp;
+  <a href="https://debanshu777.github.io/CaraML/docs/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
   <a href="#download-size-and-performance"><strong>Size and speed</strong></a> &nbsp;·&nbsp;
   <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
   <a href="#see-it-in-action"><strong>App tour</strong></a> &nbsp;·&nbsp;
@@ -22,6 +23,8 @@
 </p>
 
 ## See it in action
+
+[Watch the 19-second tour](docs/assets/caraml-tour.mp4) · [Transcript and capture notes](docs/demo.md#video-walkthrough) · [Compare mobile download sizes](https://debanshu777.github.io/CaraML/#voice)
 
 <p align="center">
   <a href="docs/assets/screenshots/chat-ribbon-welcome.png"><img src="docs/assets/screenshots/chat-ribbon-welcome.png" width="24%" alt="Dark Chat screen with a message field, Incognito switch and three starter ideas"></a>
@@ -163,6 +166,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- The standalone [Next.js website](website/README.md) uses GSAP for its phone tour and model browser. GitHub Pages builds and tests it alongside the [searchable guides](docs/docs.md).
 - Download tests now wait for the client to record partial transfers before the test server continues.
 - The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.

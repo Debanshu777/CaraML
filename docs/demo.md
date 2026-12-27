@@ -7,6 +7,26 @@ description: Set up CaraML, follow a streaming reply, search local chats, explor
 
 Start with a local model, send a message and find it again later. Swipe through the examples on a phone or select any screenshot to see it at full size.
 
+The [homepage](index.md) lets you swipe between three app captures, drag across a lighthouse to compare generation stages and browse four sample topics. Scroll to Models to see the catalog on desktop and Downloads on a phone. The calculator separates transfer size from storage after voice preparation. The illustrated Incognito switch previews how history works and leaves your app settings alone.
+
+## Video walkthrough
+
+<video controls playsinline preload="none" poster="../assets/tour-preview.jpg" aria-label="CaraML app tour with sample conversations">
+  <source src="../assets/caraml-tour.mp4" type="video/mp4">
+  <track kind="captions" src="../assets/caraml-tour.vtt" srclang="en" label="English">
+  Your browser does not support inline video. Use the download link below.
+</video>
+
+The [landing page](index.md) shows this silent, edited tour of the shared Compose screens. The chat sequence uses a scripted reply. The image and history scenes use sample captures. Playback timing does not measure inference speed. The [original Pixel 9 recording](capture-archive.md#published-walkthrough) shows an earlier build.
+
+**Transcript**
+
+- **0–8 seconds.** A user asks for a robot gardener with a short backstory. The reply tells how a sunflower grew through a gap in Pip’s left boot.
+- **8–13 seconds.** A prompt describes a red lighthouse on a cliff at golden hour. The first soft preview gives way to the finished picture above the sea.
+- **13–19 seconds.** All chats opens into a knowledge graph. The Botany branch connects Wildflowers with a follow-up about pollination.
+
+[Download the MP4](assets/caraml-tour.mp4) · [English captions](assets/caraml-tour.vtt)
+
 ## Current app screens
 
 On Android and iOS, choose **Install models** for the default chat model. Dictation and Read aloud are optional. Choose **Start chatting** as soon as the chat model is ready.

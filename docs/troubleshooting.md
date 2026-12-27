@@ -160,3 +160,7 @@ Download database versions 1 and 2 migrate without deleting task records or byte
 ## JVM tests with a non-default native profile
 
 App JVM tests obtain their native library directory from `:nativeEngine`’s `desktopArtifactFs` output. Keep `caramlNativeEngines` and `caramlDesktopBackend` on the same Gradle invocation as the test task; do not copy a default-profile library into a profile directory. The producer verifies the resolved library before tests start.
+
+## Website shows a plain homepage or missing assets
+
+Use the [combined build](maintaining-docs.md#validate-before-publishing). Run the Next.js build first so MkDocs can include the current export. Preview `build/site/` with `python tools/docs/preview_site.py` at the printed `/CaraML/` URL. The standalone Next output lacks the guides and the shared media. If local guide links fail in development, check that the Python environment is active and port 8766 is available.

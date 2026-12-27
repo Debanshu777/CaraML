@@ -70,7 +70,7 @@ This is the preferred local and CI JVM gate. If personal Git URL rewrites cause 
 | Android GGUF load, cache or streaming | [Pixel C++ study](benchmarks.md#android-c-runner-comparison) and `python3 benchmarks/run.py test` |
 | Android inference speed or GPU memory | Run `python3 benchmarks/run.py test` and the [inference comparison](benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) on a physical device. For an engine upgrade, pin the exact control and candidate labels with `--expected-engines` and check first use separately from warm generation. |
 | Native engine fixtures | `CARAML_NATIVE_PARITY=true ./gradlew :plugin-llama:jvmTest :plugin-diffusion:jvmTest` |
-| Docs or public assets | `python -m mkdocs build --strict` and `python tools/docs/check_site.py` after [docs setup](maintaining-docs.md) |
+| Landing page, docs or public assets | [Build the static homepage and guides](maintaining-docs.md#validate-before-publishing), check metadata and links, then run `npm test --prefix website` |
 
 Use the narrowest meaningful checks while iterating, then the relevant project gate before a code PR. Native parity checks may download model fixtures. Avoid starting with `allTests`: it includes platform tasks with additional host requirements.
 
@@ -127,6 +127,8 @@ Describe the user-visible problem, final behavior, and checks actually run. Add 
 Do not commit downloaded models, tokens, local SDK paths, APKs, native build outputs, or benchmark traces.
 
 ## Keep documentation current
+
+Next.js exports the product [homepage](index.md). The MkDocs build adds it to the [searchable guides](docs.md). The browser suite checks the combined artifact at the Pages path, including reduced motion, keyboard controls, no-script navigation and automated accessibility checks. Check navigation in both directions, follow the build links, and verify the [website interactions](maintaining-docs.md#validate-before-publishing) after template, script or media changes. Check the phone handoff with motion enabled and disabled. Keep sample topic titles in sync with `KnowledgeGraphUiTest.sample` and model download sizes in sync with the [catalog](models.md#android-and-ios-onboarding-models).
 
 Every change to code, tests, build configuration, dependencies, or developer tooling must include documentation updates in the same change set. Update the relevant pages in `docs/`, the root README and its `Recent Changes`, and the affected module READMEs. Revise explanations, examples, commands, defaults, support claims, and limitations to match the final implementation; a changelog bullet alone does not replace an outdated guide.
 

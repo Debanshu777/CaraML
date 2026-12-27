@@ -1,47 +1,65 @@
 ---
-description: Build, preview, validate, and publish CaraML documentation with MkDocs. Maintain accurate metadata, screenshots, benchmarks, and GitHub discoverability.
+description: Build and publish the Next.js landing page and MkDocs guides on GitHub Pages. Maintain accurate metadata, screenshots, benchmarks, and GitHub discoverability.
 ---
 
 # Maintain the documentation
 
-The public overview belongs in the root README. Setup and user/developer guides live here; module READMEs and benchmark reports remain the detailed source references. Avoid repeating dependency versions or performance claims across pages.
+The [product page](index.md) is a Next.js static export in `website/`. MkDocs builds the [documentation overview](docs.md) and guides. The `tools/docs/landing.py` hook copies the Next homepage and its browser assets into `build/site/` alongside the guides. Guides keep their existing paths, Material navigation, search, code copying and light/dark switch. The root README, module READMEs and benchmark reports provide the repository references. Avoid repeating dependency versions or performance claims across pages.
 
 Keep these sources synchronized with each code change: update the affected site pages, root README, and module READMEs in the same task and PR. The [contribution workflow](development.md#keep-documentation-current) explains the requirement, including internal refactors and test changes; the shared agent policy supplies the change-to-page map.
 
 ## Local preview
 
-From the repository root with Python 3.10 or newer:
+Use Python 3.10 or newer and Node 22.13 or newer. From the repository root, run
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r tools/docs/requirements.txt
-python -m mkdocs serve
+npm ci --prefix website
+npm run dev --prefix website
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open the local URL printed by MkDocs. No native engine or model download is needed.
+On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. Open [the development site](http://127.0.0.1:3000/CaraML/). Next.js serves the React components. MkDocs serves the guides on port 8766 through the same preview. Use `python -m mkdocs serve` by itself for guide editing. Before the first Next build, that command shows a small navigation page at the root.
+
+Edit `website/components/` for landing content and `docs/` for guide content. Changes to the browser code and styles rebuild automatically during development. Refresh to see them. The image and font conversions run at startup and on every production build. No native engine or model download is needed.
 
 ## Validate before publishing
 
+Install the test browsers once with `cd website`, `npx playwright install --no-shell chromium webkit` and `cd ..`. The tests use full Chromium and WebKit. For a quick check in an installed Chrome, run `PLAYWRIGHT_CHANNEL=chrome npm test --prefix website -- --project=chromium`. Run these commands from the repository root with the Python environment active.
+
 ```bash
+npm run build --prefix website
+npm run typecheck --prefix website
 python -m mkdocs build --strict
 python tools/docs/check_site.py
+npm test --prefix website
 git diff --check
+python tools/docs/preview_site.py
 ```
 
-The build fails on missing Markdown targets and anchors. The site checker also checks generated HTML links/assets, unique titles/descriptions, canonical URLs, social metadata, structured data, sitemap coverage, and the search index. Manually check mobile layout, keyboard navigation, dark mode, and video playback after design or media changes.
+Open [the production preview](http://127.0.0.1:8765/CaraML/). The tests use their own server on port 8767. They cover screen changes, focus, the comparison, sample branches, the privacy preview, mobile sizes, accessibility, navigation, reduced motion and the JavaScript-free path. The checker rejects framework hydration scripts, a missing motion module, more than 28 KiB of gzipped landing JavaScript or more than 760 KiB of generated landing assets. This budget covers `landing/` and excludes shared media, guides and HTML.
+
+The build fails on missing Markdown targets and anchors. The site checker also checks generated HTML links/assets, unique titles/descriptions, canonical URLs, social metadata, structured data, sitemap coverage, and the search index. Check the following interactions after design or media changes.
+
+- At phone and desktop widths, follow **Get started**, **Docs**, the brand link back home, and the in-page menu links. Search for “Incognito” in the guides and test both guide palettes.
+- Open **Watch demo**, check captions and dismiss with Escape. Verify focus returns and playback pauses. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
+- Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The phone should meet the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
+- Drag the lighthouse comparison, scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
+- Compare all four mobile sizes with the [model guide](models.md#android-and-ios-onboarding-models). No model or app download should start.
+- Check large type, reduced motion and the hero pause control. Pointer tilt is limited to fine pointers. Reduced motion and pause keep the phone frames in place, with the gallery and comparison still interactive. With scripts disabled, check the guide links and the graph screenshot.
 
 The pinned Material for MkDocs release announces maintenance through 5 May 2027. Review its maintained successor before that date; keep the generated-site checks when changing themes or generators. Dependabot tracks the Python tooling as well as Actions.
 
 ## GitHub Pages
 
-The docs workflow builds and checks pull requests. It publishes successful builds from `main` and, while the documentation PR is stacked, `codex/project-discovery`. Pull-request events never deploy. In repository **Settings → Pages**, select **GitHub Actions** as the source. The configured project URL is `https://debanshu777.github.io/CaraML/`.
+The Website and documentation workflow builds Next.js with the npm lockfile, runs TypeScript, assembles the guides and runs the site checker and tests in Chromium and WebKit. It checks pull requests that change the site, shared fonts, documentation or publishing tools. It publishes successful builds from `main` and, while the documentation PR is stacked, `codex/project-discovery`. Pull-request events never deploy. In repository **Settings → Pages**, select **GitHub Actions** as the source. The configured project URL is `https://debanshu777.github.io/CaraML/`.
 
 The `github-pages` environment allows those two exact branches. Once the stacked PR is merged, remove `codex/project-discovery` from the workflow's push branches and deployment conditions, and from the environment's deployment-branch rules. Deployments share a concurrency group to avoid simultaneous publication.
 
 Published source links, license metadata, and the build guide's checkout command point to the commit used for that build. The workflow supplies `CARAML_DOCS_REVISION` and `CARAML_DOCS_BRANCH` to `tools/docs/source_revision.py`; local previews default to `main`. This keeps the public guides usable before the app changes reach the default branch.
 
-The site is live at [debanshu777.github.io/CaraML](https://debanshu777.github.io/CaraML/). Verify the public site after deployment. Update `site_url` and the checker base together if moving to another host. The MkDocs output is static HTML in `build/site`, so it can also be served by another static host.
+Verify the [homepage](https://debanshu777.github.io/CaraML/) and [documentation](https://debanshu777.github.io/CaraML/docs/) after deployment. Keep the project prefix on internal links. Publish the entire `build/site/` directory. A host change also requires updating `site_url`, the Next base path and canonical metadata, the preview server and the checker base together.
 
 Pages handles the repository path prefix. The site supplies canonical URLs, unique descriptions, Open Graph/Twitter metadata, a social preview, a sitemap, and a local search index. A project-level `robots.txt` cannot control the domain root, so none is added here. Submit the sitemap through the site owner's search-engine tools if desired; metadata does not guarantee indexing or ranking.
 
@@ -49,7 +67,7 @@ Pages handles the repository path prefix. The site supplies canonical URLs, uniq
 
 Keep the repository About text specific: local AI, Kotlin/Compose Multiplatform, target platforms, and supported engines. Use relevant topics such as `kotlin-multiplatform`, `compose-multiplatform`, `on-device-ai`, `local-ai`, `gguf`, `llama-cpp`, `onnx-runtime`, and `stable-diffusion`. Do not use `open-source` while the project has a noncommercial license.
 
-Upload `docs/assets/social-preview.png` in **Settings → General → Social preview** for GitHub link cards. GitHub's repository preview is separate from the documentation site's Open Graph image. Set the About website to the docs URL only after deployment is verified.
+Upload `docs/assets/social-preview.png` in **Settings → General → Social preview** for GitHub link cards. The website uses `docs/assets/tour-preview.jpg` for its own link cards. Set the repository About website to the product page after deployment is verified.
 
 ## Refresh the app tour
 
@@ -88,11 +106,27 @@ Open the PNGs in `build/app-tour/` and check labels, bottom controls and the sel
 
 Review the README links, image descriptions and captions together. Build the site in strict mode, run the site checker, then check the gallery on both narrow and wide screens. If you replace a device recording, update its date, model and capture notes separately.
 
+## Render the website walkthrough
+
+The [19-second tour](demo.md#video-walkthrough) uses chat frames from the Compose test and edited transitions between published sample screens. The landing page slider compares the same 354 × 354 region in `chat-image-projection.png` and `chat-image-result.png`. Keep both captures from the same run, and update the crop in `website/scripts/prepare.mjs` if that region moves.
+
+With the JVM [development environment](getting-started.md) and system Cairo installed, run these commands from the repository root.
+
+```bash
+python -m pip install -r tools/docs/media-requirements.txt
+CARAML_CAPTURE_REVEAL=true ./gradlew :app:composeApp:jvmTest \
+  -PcaramlVisualEvidenceDir=build/website-tour \
+  --tests '*ChatGenerationUiTest.theWaitingSignalYieldsToWritingThenClearsForCopy'
+python tools/docs/render_tour.py
+```
+
+If macOS cannot locate Cairo, run `DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib" python tools/docs/render_tour.py`. Review the chat, lighthouse and topic scenes in `docs/assets/caraml-tour.mp4` and its `tour-preview.jpg` link card. Keep `caraml-tour.vtt` and the [transcript](demo.md#video-walkthrough) aligned. Only the finished assets are published. The normal site build uses the checked-in files.
+
 ## Demo and evidence
 
-The cover uses an original blue-flower image processed with [Paper's Lens Distortion shader](https://shaders.paper.design/lens-distortion). Keep the masthead compact: an upright CaraML wordmark and a factual subtitle on the left, with the flower filling the right side. The docs open into standard project documentation with direct setup links. Use the blue palette and flower texture in the product cards and video. Flow remains the small blue wave avatar in `docs/assets/flow.svg`. This artwork applies to the README and docs; the app retains its current branding.
+The landing page uses the chat screen’s coral mascot, sage and coral ribbons, and fine grain. The original blue-flower artwork remains on the README cover, historical product cards and archived Pixel recording. Its lens effect uses [Paper's Lens Distortion shader](https://shaders.paper.design/lens-distortion). The earlier Flow avatar remains in `docs/assets/flow.svg`.
 
-The flower was created with the built-in image-generation tool as marketing artwork, **not generated inside CaraML**. The source image, exact prompt, shader version, and exported frame live in `tools/docs/artwork/`. The image-generation demonstration in the video is a separate, real SD-Turbo app capture.
+The flower was created with the built-in image-generation tool as marketing artwork, **not generated inside CaraML**. The source image, exact prompt, shader version, and exported frame live in `tools/docs/artwork/`. The archived Pixel recording uses a separate SD-Turbo app capture.
 
 To change the lens effect, install Node.js and run:
 
@@ -109,7 +143,7 @@ After installing `tools/docs/media-requirements.txt` and system Cairo, compose t
 python tools/docs/render_readme.py
 ```
 
-The renderer uses the bundled Bricolage Grotesque and DM Sans fonts as outlines and writes the 1600 × 560 `readme-banner.png`, its lighter WebP preview, `blue-flower-lens.webp`, and the 1200 × 630 `social-preview.png`. `grain_pattern()` adds reproducible fine grain beneath the lettering; adjust its opacity and scale to tune the texture without softening text. The intermediate SVG stays in ignored `build/artwork/`. The README loads WebP and links to the full PNG. Published pages use a static shader export: no WebGL runtime, animation, or remote image/font request is needed. Documentation text uses system fonts.
+The renderer uses the bundled Bricolage Grotesque and DM Sans fonts as outlines and writes the 1600 × 560 `readme-banner.png`, its lighter WebP preview, `blue-flower-lens.webp`, and the 1200 × 630 `social-preview.png`. `grain_pattern()` adds reproducible fine grain beneath the lettering; adjust its opacity and scale to tune the texture without softening text. The intermediate SVG stays in ignored `build/artwork/`. The README loads WebP and links to the full PNG. The archived artwork uses a static shader export and requires no WebGL runtime.
 
 The [capture archive](capture-archive.md#product-screenshots) preserves the earlier store cards. To reproduce those historical cards, run
 

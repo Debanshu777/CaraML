@@ -1,10 +1,13 @@
-name: Documentation
+name: Website and documentation
 
 on:
   pull_request:
     paths:
       - 'docs/**'
       - 'tools/docs/**'
+      - 'website/**'
+      - 'app/composeApp/src/commonMain/composeResources/font/**'
+      - 'app/composeApp/src/commonMain/composeResources/files/fonts/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
       - 'README.md'
@@ -17,6 +20,9 @@ on:
     paths:
       - 'docs/**'
       - 'tools/docs/**'
+      - 'website/**'
+      - 'app/composeApp/src/commonMain/composeResources/font/**'
+      - 'app/composeApp/src/commonMain/composeResources/files/fonts/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
       - 'README.md'
@@ -37,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      NEXT_TELEMETRY_DISABLED: "1"
       CARAML_DOCS_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
       CARAML_DOCS_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
@@ -48,9 +55,22 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tools/docs/requirements.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
       - run: python -m pip install -r tools/docs/requirements.txt
+      - run: npm ci --prefix website
+      - run: npm run build --prefix website
+      - run: npm run typecheck --prefix website
       - run: python -m mkdocs build --strict
       - run: python tools/docs/check_site.py
+      - name: Install Chromium and WebKit
+        working-directory: website
+        run: npx playwright install --with-deps --no-shell chromium webkit
+      - name: Check the assembled Pages site in Chromium and WebKit
+        run: npm test --prefix website
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/project-discovery')
         with:

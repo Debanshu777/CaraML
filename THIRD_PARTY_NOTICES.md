@@ -20,6 +20,8 @@ This is a navigation guide to notable notices, not a complete binary-distributio
 | Bricolage Grotesque | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/bricolage_grotesque_OFL.txt) |
 | [Source Serif 4](https://github.com/adobe-fonts/source-serif/tree/release/TTF) | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/source_serif_4_OFL.txt) |
 | DM Sans | [Bundled OFL](app/composeApp/src/commonMain/composeResources/files/fonts/dm_sans_OFL.txt) |
+| Website framework and motion | [Next.js](https://github.com/vercel/next.js/blob/canary/license.md) and [React](https://github.com/facebook/react/blob/main/LICENSE) build the static page. GSAP core retains its [GreenSock license notice](https://gsap.com/standard-license/) in the motion bundle. |
+| Website platform icons | Font Awesome Free 7.1.0, © 2025 Fonticons, Inc. The Android, Apple and GitHub SVG paths are adapted for JSX from the Material for MkDocs bundle under [CC BY 4.0](https://fontawesome.com/license/free). |
 | Paper Shaders 0.0.82 (artwork tooling only) | [Apache-2.0 license](https://github.com/paper-design/shaders/blob/main/LICENSE) and [notice](https://github.com/paper-design/shaders/blob/main/NOTICE); pinned in [artwork tooling](tools/docs/artwork/package-lock.json) |
 | Other Kotlin/JVM/native dependencies | [Version catalog](gradle/libs.versions.toml), module build files, and each dependency's notices |
 | Downloaded model weights | The selected model repository's license and model card; not covered by CaraML's root license |
