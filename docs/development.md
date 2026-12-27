@@ -18,6 +18,8 @@ This configures `core-api`, `core`, `storage`, `model-discovery`, and `native-ru
 
 ## Verify the application
 
+When editing files in `libraries/patches/llama.cpp`, preserve the leading space on empty context lines. Git can tolerate a missing marker in an LF checkout and reject the same patch as corrupt with CRLF. Run `./gradlew :nativeEngine:preparePatchedLlamaSource` to apply the series to a fresh copy when a patch changes. For patch 0016 we checked forward and reverse application on LF and CRLF copies of the pinned Vulkan source and compared the results ignoring line endings.
+
 The CPU repack check runs as a standalone CTest project in `nativeEngine/build/cpu-repack`. Use `python3 nativeEngine/src/nativeTest/scripts/cpu_repack_equivalence_test.py --sanitize` for the optional ASan and UBSan build. It retains the generated source and binary in the separate `sanitize` build directory.
 
 For the stacked chat and device changes, run `./gradlew verifyProject :app:androidApp:assembleDebug :app:composeApp:compileKotlinIosSimulatorArm64`. Build the isolated R8 app and navigation test controller with `./gradlew :app:androidApp:assembleBenchmark :benchmarks:android:assembleBenchmark -PbenchmarkR8=true`. Use the [Pixel interaction checks](benchmarks.md#chat-library-and-device-guidance) separately from the host-side suite.

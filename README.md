@@ -170,6 +170,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 ## Recent Changes
 
 - When a reply fills the context, CaraML [continues in the same message](docs/demo.md#composer-and-reply-controls) automatically, up to twice. Stop stays available throughout. See the [Pixel measurements](docs/benchmarks.md#automatic-reply-continuation).
+- The [Mali GPU priority patch](libraries/patches/README.md#android-vulkan-queue-priority) now applies on Windows checkouts with CRLF line endings.
 
 - Chat, Images and Videos each have one sidebar destination. Start a new conversation in the current mode or reopen a recent one. **All chats** keeps search and the [knowledge graph](docs/demo.md#knowledge-graph) together. Select a topic to read full chat titles on a scrollable branch. The [composer](docs/demo.md#composer-and-reply-controls) expands on focus and replies stream in place.
 

@@ -5,7 +5,7 @@ Patches stay in the main repo so the pinned upstream submodule remains immutable
 
 ## Recent Changes
 
-- Patch 0016 requests a lower compute queue priority on Android Mali-G715 devices that report support. See the [Pixel measurements](../../docs/benchmarks.md#streaming-batches-and-context-reset).
+- Patch 0016 requests a lower compute queue priority on Android Mali-G715 devices that report support. Its blank context line retains the required space on Windows and Unix. See the [Pixel measurements](../../docs/benchmarks.md#streaming-batches-and-context-reset).
 - Android Vulkan can reuse verified shader binaries. Mali-G715 skips recording prompt graphs with multi-token KV writes and keeps decode replay.
 - Patch 0013 keeps Q6_K weights in their original quantization on Android. Other supported KleidiAI formats remain enabled.
 - Rebased the Android loader, CPU cache, Vulkan admission and probe patches on llama.cpp b13719. Upstream now handles Xe shader capabilities, small submissions and FP16 zero literals. See the [previous Pixel measurements](../../benchmarks/android/cpp-study/inference.md).

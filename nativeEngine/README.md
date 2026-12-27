@@ -170,7 +170,7 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 ## Recent Changes
 
 - The CPU repack check now builds a standalone CMake target under `build/cpu-repack` and runs through CTest. Normal and sanitizer builds have separate outputs.
-- [Patch 0016](../libraries/patches/README.md#android-vulkan-queue-priority) lets display work take precedence over Vulkan inference on the measured Android Mali-G715 when the compute queue supports LOW priority.
+- [Patch 0016](../libraries/patches/README.md#android-vulkan-queue-priority) lets display work take precedence over Vulkan inference on the measured Android Mali-G715 when the compute queue supports LOW priority. Source preparation accepts the same patch with LF or CRLF checkouts.
 - [Patches 0014 and 0015](../libraries/patches/README.md#android-vulkan-replay-and-shader-cache) keep Mali-G715 decode replay while skipping prompt capture and allow Android to reuse compiled SPIR-V. Desktop tests cover the graph predicate and POSIX cache.
 - Android keeps Q6_K tensors in a lossless layout instead of expanding and rounding them to Q8 on load. See the [engine comparison](../benchmarks/android/cpp-study/upstream.md).
 - Updated llama.cpp to `b13719` and stable-diffusion.cpp to `master-1307-0a45f1e`. Both use the same GGML implementation. Retained the [Android memory patches](../libraries/patches/README.md#android-model-and-kv-memory) and switched to upstream small-graph scheduling and target-side Shaderc.

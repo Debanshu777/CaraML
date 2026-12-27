@@ -23,5 +23,5 @@ diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vu
 +            }
 +        }
 +#endif
-
+ 
          device->pipeline_executable_properties_support = pipeline_executable_properties_support;
