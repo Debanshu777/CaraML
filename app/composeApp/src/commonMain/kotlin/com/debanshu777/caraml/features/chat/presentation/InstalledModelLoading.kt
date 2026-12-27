@@ -29,6 +29,24 @@ internal suspend fun awaitPreviousModelLoad(previousJob: Job?) {
     currentCoroutineContext().ensureActive()
 }
 
+/** Only a different plan for the same installed model may be tried automatically. */
+internal fun LoadAdmission.fallbackFor(model: LocalModelEntity): LoadRequest? {
+    val candidate = when (this) {
+        is LoadAdmission.SafeAlternativeAvailable -> saferRequest
+        is LoadAdmission.AlternativeAvailable -> {
+            if (original.model != model || original.identity != saferRequest.identity ||
+                original.plan.stableKey == saferRequest.plan.stableKey || saferRequest.plan != saferPlan
+            ) return null
+            saferRequest
+        }
+        is LoadAdmission.Ready, is LoadAdmission.Blocked,
+        is LoadAdmission.ConfirmationRequired, is LoadAdmission.TemporarilyUnavailable -> return null
+    }
+    if (candidate.model != model) return null
+    // Re-enter normal admission without inheriting permission from a different plan.
+    return candidate.copy(riskAcknowledgement = null, backendAlternative = null)
+}
+
 internal suspend fun loadExactModelForMode(
     mode: GenerationMode,
     request: LoadRequest,

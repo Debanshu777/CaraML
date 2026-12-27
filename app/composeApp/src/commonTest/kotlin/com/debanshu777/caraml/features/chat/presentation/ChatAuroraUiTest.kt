@@ -406,12 +406,15 @@ class ChatAuroraUiTest {
         }
 
         mainClock.advanceTimeByFrame()
-        val firstEntryY = onNodeWithText(targetText).fetchSemanticsNode().positionInRoot.y
+        val firstEntry = onNodeWithText(targetText).fetchSemanticsNode()
+        val firstEntryY = firstEntry.positionInRoot.y
         mainClock.advanceTimeBy(100)
         val firstEntryMidY = onNodeWithText(targetText).fetchSemanticsNode().positionInRoot.y
         assertTrue(abs(firstEntryY - firstEntryMidY) > 0.5f, "The inserted message must enter once")
 
         mainClock.advanceTimeBy(300)
+        assertEquals(firstEntry.id, onNodeWithText(targetText).fetchSemanticsNode().id,
+            "Finishing the entrance must not remount the prompt")
         onNode(hasScrollToIndexAction()).performScrollToIndex(35)
         mainClock.advanceTimeByFrame()
         onNodeWithText(targetText).assertDoesNotExist()

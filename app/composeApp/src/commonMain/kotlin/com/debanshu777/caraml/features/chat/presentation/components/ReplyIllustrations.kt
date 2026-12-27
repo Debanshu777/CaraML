@@ -4,6 +4,15 @@ import com.debanshu777.caraml.core.ui.components.rememberDrift
 import com.debanshu777.caraml.core.ui.components.brandPalTint
 import com.debanshu777.caraml.core.ui.components.glint
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -80,21 +89,32 @@ internal fun DevelopingSky(modifier: Modifier = Modifier) {
     }
 }
 
-/** The mascot leads the ribbon during prefill, then leaves just a small wave as text arrives. */
+/** Confine the highlight to the status glyphs. Retire the clock with the waiting label. */
+@Composable
+internal fun waitingShimmer(): Modifier {
+    val policy = LocalAuroraMotionPolicy.current
+    if (!policy.pulseEnabled) return Modifier
+    val phase = rememberInfiniteTransition(label = "Waiting").animateFloat(
+        initialValue = -.5f, targetValue = 1.7f,
+        animationSpec = infiniteRepeatable(tween(policy.generationPulseMillis, easing = LinearEasing)),
+        label = "Status highlight",
+    )
+    val ink = AppTheme.colors.onSurface
+    val colors = remember(ink) { listOf(ink.copy(alpha = 0f), ink.copy(alpha = .85f), ink.copy(alpha = 0f)) }
+    return Modifier.testTag("waiting-shimmer").graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+    }.drawWithContent {
+        drawContent()
+        val x = size.width * phase.value
+        drawRect(Brush.horizontalGradient(colors, x - size.width * .34f, x + size.width * .34f),
+            blendMode = BlendMode.SrcAtop)
+    }
+}
+
 @Composable
 internal fun ReplySignal() {
-    val drift = rememberDrift(active = true)
-    Box(Modifier.size(90.dp, 46.dp).testTag("chat-reply-wave"), contentAlignment = Alignment.CenterStart) {
-        ReplyWave(Modifier.size(64.dp, 30.dp))
-        BrandPal(
-            tint = brandPalTint(),
-            state = BrandPalState.Thinking,
-            modifier = Modifier.align(Alignment.CenterEnd).size(38.dp).graphicsLayer {
-                translationY = 3.dp.toPx() * sin(drift.value)
-                rotationZ = 8f * sin(drift.value)
-            },
-        )
-    }
+    BrandPal(tint = brandPalTint(), state = BrandPalState.Thinking,
+        modifier = Modifier.size(30.dp).testTag("waiting-mascot"))
 }
 
 /** A small orbital animation for actual thinking events. No timer or estimated completion. */

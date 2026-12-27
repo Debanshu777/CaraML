@@ -82,12 +82,11 @@ class BrandSidebarVisualEvidenceTest {
         val close = onNodeWithContentDescription("Close navigation menu")
             .assertIsDisplayed().assertIsFocused().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
-        assertEquals(349f, close.center.x, absoluteTolerance = 1f)
-        assertTrue(close.bottom < 136f, "Close must sit above the revealed safe-area page: $close")
+        assertTrue(close.right < 390f * .66f, "The wordmark must stay inside the exposed drawer")
         val create = onNodeWithContentDescription("Create").fetchSemanticsNode().boundsInRoot
         val models = onNodeWithContentDescription("Models, selected").fetchSemanticsNode().boundsInRoot
         assertEquals(19f, create.left)
-        assertEquals(173f, create.top, absoluteTolerance = 1f)
+        assertEquals(close.bottom + 10f, create.top, absoluteTolerance = 1f)
         assertEquals(222.32f, create.width, absoluteTolerance = 1f)
         assertEquals(12f, models.top - create.bottom, absoluteTolerance = 1f)
         val settings = onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot

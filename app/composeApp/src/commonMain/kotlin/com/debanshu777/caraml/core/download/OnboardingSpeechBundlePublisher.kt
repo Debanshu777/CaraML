@@ -3,7 +3,6 @@ package com.debanshu777.caraml.core.download
 import com.debanshu777.caraml.core.download.transfer.DownloadManager
 import com.debanshu777.caraml.core.download.transfer.DownloadMetadataDTO
 import com.debanshu777.caraml.core.download.transfer.StoragePathProvider
-import com.debanshu777.caraml.core.download.transfer.ArtifactManifest
 
 data class OnboardingInstalledAssets(
     val capability: OnboardingCapability,
@@ -27,7 +26,7 @@ class OnboardingSpeechBundlePublisher(
         val entry = entryFor(batch) ?: throw IllegalArgumentException("Unknown onboarding speech batch")
         val metadata = batch.artifacts.map { it.request.metadata }
         requireExactMetadata(entry, metadata)
-        require(downloadManager.validatedBundle(entry.storageModelId)?.matches(entry, metadata) == true) {
+        require(downloadManager.validatedBundle(entry.storageModelId)?.matchesOnboardingEntry(entry, metadata) == true) {
             "Onboarding source bundle failed verification"
         }
         if (entry.capability == OnboardingCapability.READ_ALOUD) {
@@ -57,7 +56,7 @@ class OnboardingSpeechBundlePublisher(
         val metadata = batch.artifacts.map { it.request.metadata }
         if (!metadataMatches(entry, metadata)) return null
         val published = downloadManager.validatedBundle(entry.storageModelId) ?: return null
-        if (!published.matches(entry, metadata)) return null
+        if (!published.matchesOnboardingEntry(entry, metadata)) return null
         val root = storagePaths.getModelsStorageDirectory(entry.storageModelId)
         val paths = when (capability) {
             OnboardingCapability.DICTATION -> metadata.associate { item ->
@@ -108,23 +107,6 @@ class OnboardingSpeechBundlePublisher(
             metadata.all { item ->
                 val artifact = entry.artifacts.singleOrNull { it.path == item.artifact.relativePath }
                 artifact != null && item.logicalRole == artifact.role && item.sizeBytes == artifact.sizeBytes
-            }
-    }
-
-    private fun ArtifactManifest.matches(entry: OnboardingModelEntry, metadata: List<DownloadMetadataDTO>): Boolean {
-        val expected = metadata.map { item ->
-            listOf(item.logicalRole, item.artifact.repositoryId, item.artifact.immutableRevision,
-                item.artifact.relativePath, item.destinationRelativePath, item.bundleId)
-        }.toSet()
-        val observed = entries.map { item ->
-            listOf(item.logicalRole, item.identity.repositoryId, item.identity.immutableRevision,
-                item.identity.relativePath, item.localRelativePath, item.bundleId)
-        }.toSet()
-        return entry.storageModelId == metadata.firstOrNull()?.artifact?.repositoryId &&
-            expected.size == metadata.size && expected == observed &&
-            entries.all { installed ->
-                val artifact = entry.artifacts.singleOrNull { it.path == installed.identity.relativePath }
-                artifact != null && installed.byteCount == artifact.sizeBytes && installed.contentSha256 == artifact.sha256
             }
     }
 

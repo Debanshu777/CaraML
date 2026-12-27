@@ -179,6 +179,7 @@ class OnnxInferenceRepository(
                     if (runtime.stopReason in setOf(OnnxStopReason.CANCELLED, OnnxStopReason.ERROR)) residentState.store(null)
                 } catch (failure: Throwable) {
                     residentState.store(null)
+                    if (failure is OnnxPromptContextFullException && response.isEmpty()) throw PromptContextFullException()
                     throw failure
                 } finally {
                     if (response.isNotEmpty()) {

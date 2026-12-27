@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -42,6 +41,7 @@ class AndroidOfflineSpeechService(
     private val lock = Any()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val speechMutex = Mutex()
+    private val recordingStart = RecordingStart()
     private val mutableState = MutableStateFlow<SpeechState>(SpeechState.Idle)
     override val state: StateFlow<SpeechState> = mutableState.asStateFlow()
     override val isAvailable: Boolean get() = engine.isAvailable
@@ -67,28 +67,33 @@ class AndroidOfflineSpeechService(
             PackageManager.PERMISSION_GRANTED
 
     override suspend fun startRecording() {
+        if (mutableState.value == SpeechState.Recording || mutableState.value == SpeechState.Transcribing) return
         try {
-            check(isAvailable) { "Offline speech models are not ready" }
-            engine.ensureDictationAvailable()
-            check(ensureRecordingPermission()) { "Microphone permission is required" }
-            check(mutableState.value !is SpeechState.Recording) { "Microphone capture is already active" }
+            recordingStart.run(prepare = {
+                check(isAvailable) { "Offline speech models are not ready" }
+                engine.ensureDictationAvailable()
+                check(ensureRecordingPermission()) { "Microphone permission is required" }
+            }) {
+                stopPlayback()
+                openRecorder()
+            }
         } catch (cancelled: CancellationException) {
+            // The worker can finish opening the microphone just before the return dispatch is cancelled.
+            if (mutableState.value == SpeechState.Recording) cancelRecording()
             throw cancelled
         } catch (error: Exception) {
             mutableState.value = SpeechState.Error(error.message ?: "Dictation is unavailable")
-            return
         }
-        stopPlayback()
-        speechMutex.lock()
-        if (mutableState.value is SpeechState.Recording || mutableState.value is SpeechState.Transcribing) {
-            speechMutex.unlock()
-            mutableState.value = SpeechState.Error("Another speech operation is still active")
-            return
-        }
+    }
+
+    private suspend fun openRecorder() {
         withContext(Dispatchers.IO) {
+            // Acquire on the worker so cancellation before dispatch cannot strand the lock.
+            speechMutex.lock()
             var createdRecorder: AudioRecord? = null
             try {
                 synchronized(lock) {
+                    coroutineContext.ensureActive()
                     val minBufferBytes = AudioRecord.getMinBufferSize(
                         SAMPLE_RATE_HZ,
                         AudioFormat.CHANNEL_IN_MONO,
@@ -109,6 +114,11 @@ class AndroidOfflineSpeechService(
                     check(audioRecord.sampleRate == SAMPLE_RATE_HZ) {
                         "This device cannot record at 16 kHz"
                     }
+                    coroutineContext.ensureActive()
+                    audioRecord.startRecording()
+                    check(audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        "Microphone could not be started"
+                    }
                     captured.fill(0f)
                     captured = FloatArray(SAMPLE_RATE_HZ * maxRecordingSeconds)
                     recordedSampleCount = 0
@@ -116,29 +126,16 @@ class AndroidOfflineSpeechService(
                     recorder = audioRecord
                     recordingOwnsMutex = true
                     captureActive.set(true)
-                    audioRecord.startRecording()
                     mutableState.value = SpeechState.Recording
                     captureJob = scope.launch { readAudio(audioRecord) }
                 }
             } catch (error: Exception) {
                 try {
-                    createdRecorder?.stop()
-                } catch (_: IllegalStateException) {
-                    // Recorder was not started or has already stopped.
-                } finally {
                     createdRecorder?.release()
+                } finally {
+                    speechMutex.unlock()
                 }
-                synchronized(lock) {
-                    if (recorder === createdRecorder) recorder = null
-                    captureJob = null
-                    captureActive.set(false)
-                    captured.fill(0f)
-                    captured = FloatArray(0)
-                    recordedSampleCount = 0
-                    recordingOwnsMutex = false
-                }
-                speechMutex.unlock()
-                mutableState.value = SpeechState.Error(error.message ?: "Microphone could not be started")
+                throw error
             }
         }
     }
@@ -211,6 +208,7 @@ class AndroidOfflineSpeechService(
     }
 
     override fun cancelRecording() {
+        recordingStart.cancel()
         val activeRecorder: AudioRecord?
         val activeJob: Job?
         synchronized(lock) {
@@ -246,6 +244,7 @@ class AndroidOfflineSpeechService(
     }
 
     override suspend fun speak(messageId: String, text: String) {
+        cancelRecording()
         check(isAvailable) { "Offline speech models are not ready" }
         val cleanText = text.trim().take(MAX_SYNTHESIS_CHARACTERS)
         require(cleanText.isNotEmpty()) { "There is no text to read aloud" }

@@ -37,6 +37,7 @@ sealed interface ChatUiState {
         val topModels: ImmutableList<LocalModelEntity> = persistentListOf(),
         val generationMode: GenerationMode = GenerationMode.Text,
         val isGenerating: Boolean = false,
+        val optimizedLoadId: Long? = null,
     ) : ChatUiState
 }
 
@@ -58,4 +59,5 @@ data class StreamingState(
     /** Ephemeral sampling projection. Never added to a ChatMessage or saved with the transcript. */
     val imagePreviewPng: ByteArray? = null,
     val mediaAspectRatio: Float = 1f,
+    val sourceChatId: String? = null,
 )

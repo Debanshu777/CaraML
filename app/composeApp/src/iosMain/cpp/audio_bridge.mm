@@ -28,6 +28,12 @@ struct Player {
   AVAudioPlayer* audio = nil;
 };
 
+void deactivateAudioSession() {
+  [[AVAudioSession sharedInstance] setActive:NO
+                                withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+                                      error:nullptr];
+}
+
 void put16(uint8_t* out, uint16_t value) {
   out[0] = static_cast<uint8_t>(value & 0xff);
   out[1] = static_cast<uint8_t>((value >> 8) & 0xff);
@@ -45,12 +51,9 @@ extern "C" {
 
 void caraml_audio_request_microphone_permission(caraml_permission_callback callback, void* context) {
   if (!callback) return;
-  void (^completion)(BOOL) = ^(BOOL granted) { callback(granted ? 1 : 0, context); };
-  if (@available(iOS 17.0, *)) {
-    [AVAudioApplication requestRecordPermissionWithCompletionHandler:completion];
-  } else {
-    [[AVAudioSession sharedInstance] requestRecordPermission:completion];
-  }
+  [AVAudioApplication requestRecordPermissionWithCompletionHandler:^(BOOL granted) {
+    callback(granted ? 1 : 0, context);
+  }];
 }
 
 void* caraml_audio_capture_create(void) { return new (std::nothrow) Capture(); }
@@ -62,16 +65,19 @@ int32_t caraml_audio_capture_start(void* opaque) {
   NSError* error = nil;
   if (![session setCategory:AVAudioSessionCategoryRecord
                        mode:AVAudioSessionModeMeasurement
-                    options:AVAudioSessionCategoryOptionDuckOthers
+                    options:0
                       error:&error] ||
       ![session setActive:YES error:&error]) {
     return 0;
   }
   auto* engine = [[AVAudioEngine alloc] init];
-  capture->engine = engine;
   AVAudioInputNode* input = [engine inputNode];
   AVAudioFormat* format = [input inputFormatForBus:0];
-  if (!format || format.sampleRate <= 0.0 || format.channelCount == 0 || format.commonFormat != AVAudioPCMFormatFloat32) return 0;
+  if (!format || format.sampleRate <= 0.0 || format.channelCount == 0 || format.commonFormat != AVAudioPCMFormatFloat32) {
+    deactivateAudioSession();
+    return 0;
+  }
+  capture->engine = engine;
   capture->source_rate = format.sampleRate;
   capture->samples.clear();
   capture->running = true;
@@ -93,6 +99,7 @@ int32_t caraml_audio_capture_start(void* opaque) {
     [input removeTapOnBus:0];
     capture->running = false;
     capture->engine = nil;
+    deactivateAudioSession();
     return 0;
   }
   return 1;
@@ -105,6 +112,7 @@ float* caraml_audio_capture_stop(void* opaque, int32_t* sample_count) {
   [[capture->engine inputNode] removeTapOnBus:0];
   capture->engine = nil;
   capture->running = false;
+  deactivateAudioSession();
 
   std::vector<float> source;
   double source_rate = 0.0;
@@ -170,10 +178,14 @@ void* caraml_audio_player_create(const float* samples, int32_t sample_count, int
   if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeSpokenAudio options:0 error:&error] ||
       ![session setActive:YES error:&error]) return nullptr;
   AVAudioPlayer* audio = [[AVAudioPlayer alloc] initWithData:data error:&error];
-  if (!audio || ![audio prepareToPlay] || ![audio play]) return nullptr;
+  if (!audio || ![audio prepareToPlay] || ![audio play]) {
+    deactivateAudioSession();
+    return nullptr;
+  }
   auto* player = new (std::nothrow) Player();
   if (!player) {
     [audio stop];
+    deactivateAudioSession();
     return nullptr;
   }
   player->audio = audio;
@@ -200,6 +212,10 @@ void caraml_audio_player_stop(void* opaque) {
   if (player) [player->audio stop];
 }
 
-void caraml_audio_player_destroy(void* opaque) { delete static_cast<Player*>(opaque); }
+void caraml_audio_player_destroy(void* opaque) {
+  if (!opaque) return;
+  delete static_cast<Player*>(opaque);
+  deactivateAudioSession();
+}
 
 }

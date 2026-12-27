@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.ui.components.AppBarIconSize
 import com.debanshu777.caraml.core.recommendation.RecommendationRolloutModeSource
 import com.debanshu777.caraml.core.settings.AppSettings
 import com.debanshu777.caraml.core.settings.KvQuantPreset
@@ -77,8 +78,8 @@ fun SettingsScreen(
     themeViewModel: ThemeViewModel = koinViewModel(),
     rolloutModeSource: RecommendationRolloutModeSource = koinInject(),
     onOpenDownloads: () -> Unit = {},
-    onOpenOnboardingSetup: () -> Unit = {},
-    onboardingSetupReady: Boolean? = null,
+    onOpenDevice: (() -> Unit)? = null,
+    onOpenOnboardingSetup: (() -> Unit)? = null,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
@@ -132,20 +133,16 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.spacing24),
             ) {
                 Column(Modifier.anchor(SettingsSection.General)) {
-                    if (onboardingSetupReady != null) {
+                    if (onOpenOnboardingSetup != null) {
                         SettingsPreferenceRow(
-                            title = "Local AI setup",
-                            description = if (onboardingSetupReady) {
-                                "Chat is ready. Add dictation or read aloud."
-                            } else {
-                                "Choose what to download for offline chat and speech."
-                            },
+                            title = "Voice & dictation",
+                            description = "Check offline speech and chat models.",
                         ) {
                             BrandButton(
                                 style = BrandButtonStyle.Secondary,
                                 onClick = onOpenOnboardingSetup,
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("settings-onboarding-setup"),
-                            ) { Text(if (onboardingSetupReady) "Manage" else "Set up local AI") }
+                            ) { Text("Manage") }
                         }
                         SettingsRowDivider("settings-divider-onboarding-setup")
                     }
@@ -161,6 +158,19 @@ fun SettingsScreen(
                         ) { Text("Open downloads") }
                     }
                     SettingsRowDivider("settings-divider-shelf")
+                    if (onOpenDevice != null) {
+                        SettingsPreferenceRow(
+                            title = "Your device",
+                            description = "Check memory, storage and model compatibility.",
+                        ) {
+                            BrandButton(
+                                style = BrandButtonStyle.Secondary,
+                                onClick = onOpenDevice,
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("settings-device"),
+                            ) { Text("View details") }
+                        }
+                        SettingsRowDivider("settings-divider-device")
+                    }
                 }
 
                 if (profileUiState.isAvailable) {
@@ -262,7 +272,7 @@ private fun SettingsSections(showRecommendations: Boolean, onChoose: (SettingsSe
                 .semantics { contentDescription = "Jump to section" },
         ) {
             if (LocalDensity.current.fontScale < 1.5f) Text("Sections", color = AppTheme.actionColor)
-            Icon(AppIcons.ChevronDown, null, Modifier.size(22.dp), tint = AppTheme.actionColor)
+            Icon(AppIcons.ChevronDown, null, Modifier.size(AppBarIconSize), tint = AppTheme.actionColor)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             SettingsSection.entries.forEach { section ->

@@ -15,6 +15,7 @@ import com.debanshu777.caraml.core.data.inference.DiffusionMemoryException
 import com.debanshu777.caraml.core.data.inference.InferenceRepository
 import com.debanshu777.caraml.core.data.inference.ModelLoadResult
 import com.debanshu777.caraml.core.data.inference.PromptContextFullException
+import com.debanshu777.caraml.core.data.inference.isPromptLengthSupported
 import com.debanshu777.caraml.core.media.GeneratedMediaStore
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.platform.AppLogger
@@ -23,9 +24,9 @@ import com.debanshu777.caraml.core.recommendation.LoadAdmission
 import com.debanshu777.caraml.core.recommendation.LoadAdmissionReason
 import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.core.recommendation.RiskAcknowledgement
-import com.debanshu777.caraml.core.recommendation.RunPlan
 import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
+import com.debanshu777.caraml.features.chat.data.history.ChatRecall
 import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
@@ -42,7 +43,6 @@ import com.debanshu777.caraml.features.chat.domain.usecase.TrackModelUsageUseCas
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.StopReason
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +96,7 @@ private sealed class InternalChatState {
     data class ReadyCore(
         val contextLimit: Int,
         val isGenerating: Boolean,
+        val optimizedLoadId: Long?,
     ) : InternalChatState()
 }
 
@@ -111,20 +112,6 @@ sealed interface PendingLoadAction {
 
     data class ConfirmRisk(
         val request: LoadRequest,
-        override val binding: PendingLoadBinding,
-    ) : PendingLoadAction
-    data class AcceptAlternative(
-        val original: LoadRequest,
-        val saferPlan: RunPlan,
-        override val binding: PendingLoadBinding,
-        val saferRequest: LoadRequest = original.copy(
-            plan = saferPlan,
-            riskAcknowledgement = null,
-            backendAlternative = null,
-        ),
-    ) : PendingLoadAction
-    data class AcceptSafeAlternative(
-        val saferRequest: LoadRequest,
         override val binding: PendingLoadBinding,
     ) : PendingLoadAction
     data class RetryQuarantined(
@@ -201,16 +188,13 @@ class ChatViewModel(
     private val _selectedModel = MutableStateFlow<LocalModelEntity?>(null)
 
     private val rememberedModels = mutableMapOf<GenerationMode, Long>()
-    private val inactiveTranscripts = mutableMapOf<GenerationMode, PersistentList<ChatMessage>>()
     private val _messages = MutableStateFlow(persistentListOf<ChatMessage>())
     private var restoreTextContext = false
     internal val transcript = _messages.asStateFlow()
-    internal val conversations = ConversationHistory(viewModelScope, modelLoadDispatcher, historyProvider) { rows ->
-        if (_generationMode.value == GenerationMode.Text) {
-            _messages.value = rows
-        } else {
-            inactiveTranscripts[GenerationMode.Text] = rows
-        }
+    internal val conversations = ConversationHistory(
+        viewModelScope, modelLoadDispatcher, historyProvider, generatedMediaStore,
+    ) { rows ->
+        _messages.value = rows
         // A resident runner may still hold the previous chat, including when the new chat is empty.
         restoreTextContext = true
     }
@@ -247,6 +231,7 @@ class ChatViewModel(
                 topModels = topImm,
                 generationMode = mode,
                 isGenerating = internal.isGenerating,
+                optimizedLoadId = internal.optimizedLoadId,
             )
         }
     }.stateIn(
@@ -326,10 +311,17 @@ class ChatViewModel(
             if (!underPressure) delay(60_000L)
             modelLoadJob?.join()
             generationJob?.join()
-            val ready = _internal.value as? InternalChatState.ReadyCore ?: return@launch
-            if (ready.isGenerating || generationJob?.isActive == true || modelLoadJob?.isActive == true) return@launch
-            _internal.value = InternalChatState.Parked
-            startRunnerTeardown(RunnerTeardownKey.BackgroundIdle)
+            if (generationJob?.isActive == true || modelLoadJob?.isActive == true) return@launch
+            when (val state = _internal.value) {
+                // A download can finish long after the app went into the background.
+                InternalChatState.NoModels, is InternalChatState.NoModelsForMode ->
+                    _internal.value = InternalChatState.Parked
+                is InternalChatState.ReadyCore -> if (!state.isGenerating) {
+                    _internal.value = InternalChatState.Parked
+                    startRunnerTeardown(RunnerTeardownKey.BackgroundIdle)
+                }
+                else -> Unit // Preserve pending load decisions and errors.
+            }
         }
     }
 
@@ -421,8 +413,7 @@ class ChatViewModel(
         generationJob?.cancel()
         _streamingState.value = StreamingState()
         _internal.value = InternalChatState.ModelLoading
-        inactiveTranscripts[_generationMode.value] = _messages.value
-        _messages.value = inactiveTranscripts.remove(mode) ?: persistentListOf()
+        conversations.switchMode(mode, _messages.value)
         _generationMode.value = mode
 
         if (mode == GenerationMode.Video && !diffusionRepository.supportsVideoGeneration()) {
@@ -540,9 +531,16 @@ class ChatViewModel(
                 // Wait for the previous job to fully complete (including any in-progress JNI call)
                 // before we start new native operations. Without this, a cancelled job that is still
                 // inside a blocking JNI call races with our unloadModel() → double-free crash.
+                var optimizedLoadId: Long? = null
                 val result = tracePerformanceOperation("modelLoad") {
                     tracePerformanceStage("load.previousAttemptWait") { awaitPreviousModelLoad(previousJob) }
-                    load(attempt)
+                    val initial = load(attempt)
+                    val fallback = (initial as? ModelLoadResult.AdmissionRequired)?.admission?.fallbackFor(model)
+                    if (fallback == null) initial else {
+                        // Stay in the same cancellable attempt. Never chase a chain of alternatives.
+                        optimizedLoadId = attempt.generation
+                        loadExactModelForAttempt(attempt, mode, fallback)
+                    }
                 }
                 withContext(Dispatchers.Main.immediate) {
                     withCurrentModelLoad(attempt) {
@@ -553,6 +551,7 @@ class ChatViewModel(
                                 }
                                 _internal.value = InternalChatState.ReadyCore(
                                     contextLimit = result.contextSize,
+                                    optimizedLoadId = optimizedLoadId,
                                     isGenerating = false,
                                 )
                             }
@@ -776,9 +775,6 @@ class ChatViewModel(
 
     private fun PendingLoadAction.requestsMatch(model: LocalModelEntity): Boolean = when (this) {
         is PendingLoadAction.ConfirmRisk -> request.model == model
-        is PendingLoadAction.AcceptAlternative ->
-            original.model == model && saferRequest.model == model
-        is PendingLoadAction.AcceptSafeAlternative -> saferRequest.model == model
         is PendingLoadAction.RetryQuarantined -> request.model == model
     }
 
@@ -809,21 +805,10 @@ class ChatViewModel(
                 pendingLoadActionGate.open()
                 _internal.value = InternalChatState.LoadActionRequired(action)
             }
-            is LoadAdmission.AlternativeAvailable -> {
-                pendingLoadActionGate.open()
-                _internal.value = InternalChatState.LoadActionRequired(
-                    PendingLoadAction.AcceptAlternative(
-                        admission.original,
-                        admission.saferPlan,
-                        binding,
-                        admission.saferRequest,
-                    ),
-                )
-            }
-            is LoadAdmission.SafeAlternativeAvailable -> {
-                pendingLoadActionGate.open()
-                _internal.value = InternalChatState.LoadActionRequired(
-                    PendingLoadAction.AcceptSafeAlternative(admission.saferRequest, binding),
+            // The one automatic attempt was exhausted or the proposed request did not match.
+            is LoadAdmission.AlternativeAvailable, is LoadAdmission.SafeAlternativeAvailable -> {
+                _internal.value = InternalChatState.ModelError(
+                    "Couldn’t find stable settings for this model. Try a smaller model.",
                 )
             }
             is LoadAdmission.TemporarilyUnavailable -> {
@@ -861,19 +846,8 @@ class ChatViewModel(
         )
     }
 
-    fun acceptSaferPlan() {
-        val action = currentPendingLoadAction() ?: return
-        acceptSaferPlan(action)
-    }
-
-    fun acceptSaferPlan(action: PendingLoadAction) {
-        val request = when (action) {
-            is PendingLoadAction.AcceptAlternative -> action.saferRequest
-            is PendingLoadAction.AcceptSafeAlternative -> action.saferRequest
-            else -> return
-        }
-        if (!tryConsumePendingLoadAction(action)) return
-        resumeExactLoad(request.copy(riskAcknowledgement = null, backendAlternative = null))
+    fun dismissOptimizationNotice(loadId: Long) {
+        updateReadyCore { if (it.optimizedLoadId == loadId) it.copy(optimizedLoadId = null) else it }
     }
 
     fun retryPendingLoad() {
@@ -934,19 +908,27 @@ class ChatViewModel(
         }
     }
 
-    private fun canChangeChat() = _generationMode.value == GenerationMode.Text &&
+    private fun canChangeChat() =
         !conversations.busy.value && (_internal.value as? InternalChatState.ReadyCore)?.isGenerating != true
 
-    internal fun newConversation(temporary: Boolean) {
+    fun newConversation(temporary: Boolean) {
         if (canChangeChat()) conversations.new(temporary)
     }
 
-    internal fun openConversation(id: String) {
-        if (canChangeChat() && id != conversations.active.value.id) conversations.open(id)
+    fun openConversation(id: String, mode: GenerationMode) {
+        if (!canChangeChat()) return
+        changeGenerationMode(mode)
+        openConversation(id)
+    }
+
+    fun openConversation(id: String) {
+        if (canChangeChat() && id != conversations.active.value.id) {
+            conversations.open(id, ::setGenerationMode)
+        }
     }
 
     internal fun deleteConversation(id: String) {
-        if (canChangeChat()) conversations.delete(id)
+        if (canChangeChat()) conversations.delete(id) { _messages.update { it.withoutSource(id) } }
     }
 
     internal fun branchConversation(messageId: String) {
@@ -954,21 +936,19 @@ class ChatViewModel(
     }
 
     fun sendMessage(text: String) {
-        if (_generationMode.value == GenerationMode.Text && conversations.busy.value) return
-        val content = text.trim()
-        if (content.isEmpty()) return
+        if (conversations.busy.value || text.isBlank()) return
         val core = _internal.value
         if (core !is InternalChatState.ReadyCore || core.isGenerating) return
         if (!_internal.compareAndSet(core, core.copy(isGenerating = true))) return
+        conversations.submitted()
 
         when (val mode = _generationMode.value) {
-            GenerationMode.Text -> sendTextMessage(content)
-            GenerationMode.Image, GenerationMode.Video -> sendMediaMessage(content, mode)
+            GenerationMode.Text -> sendTextMessage(text)
+            GenerationMode.Image, GenerationMode.Video -> sendMediaMessage(text.trim(), mode)
         }
     }
 
     private fun sendTextMessage(content: String) {
-        conversations.submitted()
         val userMessage = ChatMessage(role = MessageRole.User, text = content)
         val assistantMessage = ChatMessage(role = MessageRole.Assistant, text = "")
 
@@ -981,7 +961,7 @@ class ChatViewModel(
                 val prepared = when {
                     restoreTextContext -> manageContext.restore(currentMessages)
                     manageContext.needsReset() -> handleContextReset(currentMessages)
-                    else -> ContextResetResult.Success
+                    else -> null
                 }
                 currentCoroutineContext().ensureActive()
                 if (prepared == ContextResetResult.Failure) {
@@ -989,14 +969,61 @@ class ChatViewModel(
                     return@launch
                 }
                 restoreTextContext = false
-                val result = generateResponse(userMessage.text) { thinking, output, stats ->
-                    updateStreamingState(assistantMessage.id, thinking, output, stats)
+                // Mount the ring from the prepared context while the model processes the prompt.
+                val initial = LiveGenerationStats(
+                    contextUsed = inferenceRepository.getContextUsed(),
+                    contextLimit = inferenceRepository.getContextLimit(),
+                    outputTokenCount = 0,
+                    tokensPerSecond = 0.0,
+                )
+                updateStreamingState(assistantMessage.id, "", "", initial)
+                val recalled = recallPrompt(content)
+                currentCoroutineContext().ensureActive()
+                var source = recalled?.source
+                var numbers = source?.takeIf { it.isNumberLookup(content) }
+                var pendingAnswer = ""
+                suspend fun compact(partial: String): Boolean {
+                    // Never put an unchecked lookup result into the next context.
+                    if (numbers != null) return false
+                    val visible = currentMessages.add(userMessage).add(assistantMessage.copy(text = partial))
+                    val ready = handleContextReset(visible, continuing = true) == ContextResetResult.Success
+                    if (ready) restoreTextContext = false
+                    return ready
                 }
-                finalizeMessage(assistantMessage.id, result)
-                if (result.stopReason == StopReason.CONTEXT_FULL) {
-                    val m = _messages.value
-                    handleContextReset(m)
+                suspend fun generate(prompt: String) = generateResponse(prompt, ::compact) { thinking, output, stats ->
+                    if (numbers == null) {
+                        updateStreamingState(assistantMessage.id, thinking, output, stats, source?.id)
+                    } else {
+                        // Never flash an unchecked number or expose it to read-aloud during decoding.
+                        pendingAnswer = output
+                        updateStreamingState(assistantMessage.id, "", "", stats)
+                    }
                 }
+                // A resident runner retains its full input. Rebuild from visible exchanges before
+                // the next turn, even if this one stops or is cancelled during generation.
+                restoreTextContext = recalled != null
+                val result = try {
+                    generate(recalled?.prompt ?: content)
+                } catch (full: PromptContextFullException) {
+                    // Native chat templates have the final say on space. Retry plain text only
+                    // after a prefill rejection, never after a partially generated answer.
+                    val retry = when {
+                        recalled != null -> manageContext.restore(currentMessages)
+                        prepared == null && currentMessages.isNotEmpty() && isPromptLengthSupported(content) ->
+                            handleContextReset(currentMessages)
+                        else -> throw full
+                    }
+                    if (retry != ContextResetResult.Success) throw full
+                    currentCoroutineContext().ensureActive()
+                    restoreTextContext = false
+                    source = null
+                    numbers = null
+                    generate(content)
+                }
+                val checked = if (pendingAnswer.isNotBlank() && result.stopReason != StopReason.ERROR &&
+                    result.stopReason != StopReason.CANCELLED
+                ) numbers?.checkNumbers(pendingAnswer) else null
+                finalizeMessage(assistantMessage.id, result, source?.id, checked)
             } catch (_: CancellationException) {
             } catch (error: PromptContextFullException) {
                 finalizeWithError(assistantMessage.id, error.message.orEmpty())
@@ -1013,6 +1040,20 @@ class ChatViewModel(
                 _streamingState.value = StreamingState()
             }
         }
+    }
+
+    private data class RecalledPrompt(val prompt: String, val source: ChatRecall)
+
+    private suspend fun recallPrompt(question: String): RecalledPrompt? {
+        if (conversations.active.value.temporary || !isPromptLengthSupported(question)) return null
+        // There is no shared tokenizer across runners. Budget one token per UTF-8 byte and
+        // leave space for the chat template and the beginning of the response.
+        val available = inferenceRepository.getContextLimit() - inferenceRepository.getContextUsed() - 256
+        if (question.length >= available) return null
+        val source = conversations.recall(question) ?: return null
+        val prompt = source.prompt(question)
+        if (prompt == question || !isPromptLengthSupported(prompt) || prompt.encodeToByteArray().size > available) return null
+        return RecalledPrompt(prompt, source)
     }
 
     private fun sendMediaMessage(content: String, mode: GenerationMode) {
@@ -1063,11 +1104,13 @@ class ChatViewModel(
         thinkingText: String,
         outputText: String,
         liveStats: LiveGenerationStats,
+        sourceChatId: String? = null,
     ) {
         _streamingState.update { current ->
             if (current.streamingMessageId != assistantMessageId) current else current.copy(
                 streamingText = outputText,
                 streamingThinkingText = thinkingText,
+                sourceChatId = sourceChatId,
                 liveStats = liveStats,
             )
         }
@@ -1080,24 +1123,32 @@ class ChatViewModel(
         if (last.id != id || last.delivery != null || last.role != MessageRole.Assistant) return false
         val completed = messages.set(messages.lastIndex, transform(last))
         if (!_messages.compareAndSet(messages, completed)) return false
-        if (_generationMode.value == GenerationMode.Text) conversations.record(completed)
+        conversations.record(completed)
         return true
     }
 
-    private fun finalizeMessage(assistantMessageId: String, result: GenerationResult) {
+    private fun finalizeMessage(
+        assistantMessageId: String,
+        result: GenerationResult,
+        sourceChatId: String?,
+        checkedAnswer: String?,
+    ) {
         val state = _streamingState.value
         if (state.streamingMessageId != assistantMessageId) return
+        val finalText = checkedAnswer ?: state.streamingText
         val delivery = when (result.stopReason) {
             StopReason.CANCELLED -> MessageDelivery.Stopped
             StopReason.ERROR -> MessageDelivery.Error
             StopReason.MAX_TOKENS -> MessageDelivery.TokenLimit
             StopReason.CONTEXT_FULL -> MessageDelivery.ContextLimit
-            else -> if (state.streamingText.isBlank()) MessageDelivery.NoAnswer else MessageDelivery.Complete
+            else -> if (finalText.isBlank()) MessageDelivery.NoAnswer else MessageDelivery.Complete
         }
-        val finalText = state.streamingText
         val finalThinking = state.streamingThinkingText.takeIf { it.isNotBlank() }
         finishReply(assistantMessageId) {
-            it.copy(text = finalText, thinking = finalThinking, inferenceMetrics = result.metrics, delivery = delivery)
+            it.copy(
+                text = finalText, thinking = finalThinking, inferenceMetrics = result.metrics, delivery = delivery,
+                sourceChatId = sourceChatId.takeIf { finalText.isNotBlank() && delivery != MessageDelivery.Error },
+            )
         }
         _streamingState.value = StreamingState()
     }
@@ -1141,15 +1192,16 @@ class ChatViewModel(
                 text = stream.streamingText,
                 thinking = stream.streamingThinkingText.takeIf(String::isNotBlank),
                 delivery = MessageDelivery.Stopped,
+                sourceChatId = stream.sourceChatId.takeIf { stream.streamingText.isNotBlank() },
             )
         }
         _streamingState.compareAndSet(stream, StreamingState())
     }
 
-    private suspend fun handleContextReset(messages: List<ChatMessage>): ContextResetResult {
+    private suspend fun handleContextReset(messages: List<ChatMessage>, continuing: Boolean = false): ContextResetResult {
         _streamingState.update { it.copy(isCompacting = true) }
         return try {
-            manageContext.resetContext(messages)
+            manageContext.resetContext(messages, continuing)
         } finally {
             _streamingState.update { it.copy(isCompacting = false) }
         }

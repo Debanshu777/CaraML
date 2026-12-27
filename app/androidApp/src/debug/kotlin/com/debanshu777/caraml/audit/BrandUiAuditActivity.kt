@@ -89,7 +89,7 @@ class BrandUiAuditActivity : ComponentActivity() {
 private enum class AuditState(val argument: String) {
     Empty("empty"), Loading("loading"), Missing("missing"), LoadError("load-error"),
     Thinking("thinking"), Writing("writing"), Completed("completed"), Stopped("stopped"),
-    GenerationError("generation-error"), ImageProgress("image-progress"),
+    GenerationError("generation-error"), NoAnswer("no-answer"), ImageProgress("image-progress"),
     NoImageModel("no-image-model"), NoVideoModel("no-video-model"),
 }
 
@@ -232,6 +232,20 @@ private fun fixture(state: AuditState): Pair<ChatUiState, StreamingState> {
         ) to StreamingState()
         AuditState.NoImageModel -> return ChatUiState.NoModelsForMode(GenerationMode.Image) to StreamingState()
         AuditState.NoVideoModel -> return ChatUiState.NoModelsForMode(GenerationMode.Video) to StreamingState()
+        AuditState.NoAnswer -> {
+            // Reasoning and timing are session-only, so reopening history cannot reproduce this state.
+            val prompt = "explain to me what is dark matter like I am 5 years old"
+            return ready(GenerationMode.Text).copy(messages = persistentListOf(
+                ChatMessage("p1", MessageRole.User, prompt),
+                ChatMessage("a1", MessageRole.Assistant, "", thinking = "First attempt",
+                    inferenceMetrics = InferenceMetrics(500.0, 8, 3500), delivery = MessageDelivery.NoAnswer),
+                ChatMessage("p2", MessageRole.User, prompt),
+                ChatMessage("a2", MessageRole.Assistant, "",
+                    thinking = "Dark matter is a form of matter that does not interact with electromagnetic fields, " +
+                        "and the fundamental properties of such matter are unknown.",
+                    inferenceMetrics = InferenceMetrics(560.0, 25, 13600), delivery = MessageDelivery.NoAnswer),
+            )) to StreamingState()
+        }
         AuditState.Empty -> return ready(GenerationMode.Text) to StreamingState()
         else -> Unit
     }

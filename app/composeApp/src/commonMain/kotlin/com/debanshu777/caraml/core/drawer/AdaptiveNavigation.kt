@@ -2,7 +2,6 @@ package com.debanshu777.caraml.core.drawer
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
-import com.debanshu777.caraml.core.ui.components.BrandIconButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -22,7 +21,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -35,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -92,32 +92,10 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.debanshu777.caraml.core.theme.AppTheme
-import com.debanshu777.caraml.core.theme.AppMotionTokens
 import com.debanshu777.caraml.core.theme.AuroraSurfaceLevel
 import com.debanshu777.caraml.core.ui.components.CaraMLPane
+import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.layout.AppNavigationLayout
-import com.debanshu777.caraml.core.ui.motion.AuroraMotionPolicy
-import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
-
-@Immutable
-internal data class SidebarMotionSpec(
-    val panelDurationMillis: Int,
-    val scrimDurationMillis: Int,
-    val spatialMovementEnabled: Boolean,
-)
-
-internal fun sidebarMotionSpec(policy: AuroraMotionPolicy): SidebarMotionSpec {
-    val panelDurationMillis = if (policy.spatialTransitionsEnabled) {
-        AppMotionTokens.sidebarRevealMillis
-    } else {
-        AppMotionTokens.reducedOpacityMillis
-    }
-    return SidebarMotionSpec(
-        panelDurationMillis = panelDurationMillis,
-        scrimDurationMillis = AppMotionTokens.reducedOpacityMillis,
-        spatialMovementEnabled = policy.spatialTransitionsEnabled,
-    )
-}
 
 @Composable
 fun AppNavigationPanel(
@@ -129,21 +107,22 @@ fun AppNavigationPanel(
     contentInsets: WindowInsets = WindowInsets(0),
     contentInsetSides: WindowInsetsSides = WindowInsetsSides.Top,
     surfaceLevel: AuroraSurfaceLevel = AuroraSurfaceLevel.Recessed,
-    contextualItems: List<DrawerItem> = emptyList(),
-    selectedContextualItemId: String? = null,
-    onContextualItemClick: (DrawerItem) -> Unit = {},
     footerItems: List<DrawerItem> = emptyList(),
     onFooterItemClick: (DrawerItem) -> Unit = onItemClick,
     shape: Shape = RectangleShape,
     onClose: (() -> Unit)? = null,
     closeFocusRequester: FocusRequester? = null,
-    revealProgress: () -> Float = { 1f },
     navigationItemsWidth: Dp? = null,
-    navigationHeaderWidth: Dp? = null,
     shortHeight: Boolean = false,
+    historyContent: (@Composable () -> Unit)? = null,
 ) {
     val modal = onClose != null
-    val layoutDirection = LocalLayoutDirection.current
+    val hasHistory = !compact && historyContent != null
+    val fixedHeader = shortHeight || (modal && hasHistory)
+    // The modal backdrop spans the viewport, but interactive rows must end before the preview.
+    val itemBounds = Modifier
+        .padding(start = if (modal) 19.dp else 14.dp, end = if (modal) 0.dp else 14.dp)
+        .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier.fillMaxWidth())
     val accent = AppTheme.brandColors.accent
     val panelBackground = if (!AppTheme.softEffects) Modifier.background(AppTheme.colors.background) else if (modal) {
         Modifier.background(AppTheme.colors.background).drawWithCache {
@@ -183,14 +162,16 @@ fun AppNavigationPanel(
             val headerContent: @Composable () -> Unit = {
                 if (!compact) {
                     Row(
-                        modifier = Modifier
-                            .then(navigationHeaderWidth?.let { Modifier.width(it) } ?: Modifier.fillMaxWidth())
+                        modifier = itemBounds
                             .padding(
-                            start = if (modal) 19.dp else 16.dp,
-                            end = if (modal) 19.dp else 8.dp,
-                            top = if (shortHeight) 8.dp else if (modal) 17.dp else 16.dp,
-                            bottom = if (shortHeight) 8.dp else if (modal) 52.dp else 38.dp,
-                        ),
+                                top = if (shortHeight) 0.dp else 12.dp,
+                                bottom = if (shortHeight) 0.dp else 10.dp,
+                            )
+                            .heightIn(min = AppTheme.buttons.minimumTarget)
+                            .then(if (onClose == null) Modifier else Modifier
+                                .then(closeFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                .clickable(role = Role.Button, onClick = onClose)
+                                .semantics { contentDescription = "Close navigation menu" }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
@@ -203,108 +184,88 @@ fun AppNavigationPanel(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (onClose != null) {
-                            // Keep the reference's 44dp layout and a native 48dp touch target.
-                            Box(Modifier.size(44.dp)) {
-                                BrandIconButton(
-                                    onClick = onClose,
-                                    modifier = Modifier.requiredSize(48.dp).align(Alignment.Center)
-                                        .then(closeFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                                        .semantics { contentDescription = "Close navigation menu" },
-                                ) {
-                                    Icon(BrandNavigationIcons.Close, contentDescription = null, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                        }
                     }
                 } else {
                     Spacer(modifier = Modifier.padding(top = AppTheme.spacing.spacing16))
                 }
-
             }
-            if (shortHeight) headerContent()
+            if (fixedHeader) headerContent()
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
-                if (!shortHeight) headerContent()
+                if (!fixedHeader) headerContent()
 
-                items.forEachIndexed { index, item ->
+                items.forEach { item ->
                     DrawerItemView(
                         item = item,
                         selected = item.id == selectedItemId,
                         showLabel = !compact,
                         dense = shortHeight,
                         onClick = { onItemClick(item) },
-                        modifier = Modifier
+                        modifier = itemBounds
                             .padding(
-                                start = if (modal) 19.dp else 14.dp,
-                                end = if (modal) 0.dp else 14.dp,
-                                top = if (modal) 0.dp else 6.dp,
-                                bottom = if (shortHeight) 4.dp else if (modal) 12.dp else 6.dp,
-                            )
-                            .then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier)
-                            .graphicsLayer {
-                                val itemReveal = (revealProgress() * 1.4f - index * 0.12f).coerceIn(0f, 1f)
-                                alpha = itemReveal
-                                translationX = (if (layoutDirection == LayoutDirection.Ltr) -12.dp else 12.dp)
-                                    .toPx() * (1f - itemReveal)
-                            },
+                                top = if (modal || hasHistory) 0.dp else 6.dp,
+                                bottom = when {
+                                    hasHistory -> 2.dp
+                                    shortHeight -> 4.dp
+                                    modal -> 12.dp
+                                    else -> 6.dp
+                                },
+                            ),
                     )
                 }
 
-                if (!compact && contextualItems.isNotEmpty()) {
-                    Text(
-                        text = "Create modes",
-                        modifier = Modifier.padding(
-                            start = AppTheme.dimensions.size20,
-                            end = AppTheme.dimensions.size20,
-                            top = AppTheme.dimensions.size28,
-                            bottom = AppTheme.spacing.spacing8,
-                        ),
-                        style = AppTheme.typography.labelLarge,
-                        color = AppTheme.colors.onSurfaceVariant,
-                    )
-                    contextualItems.forEach { item ->
-                        DrawerItemView(
-                            item = item,
-                            selected = item.id == selectedContextualItemId,
-                            showLabel = true,
-                            onClick = { onContextualItemClick(item) },
-                            modifier = Modifier.padding(horizontal = AppTheme.spacing.spacing16, vertical = AppTheme.spacing.spacing2),
-                        )
+                if (!compact && historyContent != null) {
+                    Column(modifier = itemBounds.padding(top = 12.dp, bottom = 8.dp)) {
+                        historyContent()
                     }
                 }
             }
 
             if (footerItems.isNotEmpty()) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(
-                        start = if (modal) 19.dp else 16.dp,
-                        end = if (modal) 0.dp else 16.dp,
-                        top = if (modal) 0.dp else 12.dp,
-                        bottom = if (shortHeight) 8.dp else 18.dp,
-                    ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
+                    modifier = itemBounds.padding(vertical = if (shortHeight || compact) 4.dp else 8.dp),
                     color = AppTheme.colors.outlineVariant.copy(alpha = .5f),
                 )
+                val history = footerItems.first().takeIf { !compact && it.id == "history" }
+                val actions: @Composable () -> Unit = {
+                    footerItems.forEach { item ->
+                        if (item == history) return@forEach
+                        SidebarIconAction(
+                            label = item.title,
+                            icon = item.icon,
+                            selected = item.id == selectedItemId,
+                            onClick = { onFooterItemClick(item) },
+                        )
+                    }
+                }
+                if (history != null) {
+                    Row(itemBounds, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).heightIn(min = AppTheme.buttons.minimumTarget)
+                                .clip(AppTheme.shapes.medium)
+                                .background(if (selectedItemId == history.id) AppTheme.colors.primary.copy(alpha = .17f)
+                                    else Color.Transparent)
+                                .selectable(selectedItemId == history.id, role = Role.Button) { onFooterItemClick(history) }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(history.title, Modifier.weight(1f, fill = false),
+                                style = AppTheme.typography.sidebarLabel16, color = AppTheme.actionColor)
+                            Icon(AppIcons.Forward, null, Modifier.size(18.dp), tint = AppTheme.actionColor)
+                        }
+                        actions()
+                    }
+                } else if (compact) {
+                    Column(modifier = itemBounds, horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+                } else {
+                    Row(modifier = itemBounds, horizontalArrangement = Arrangement.SpaceBetween) { actions() }
+                }
             }
-            footerItems.forEach { item ->
-                DrawerItemView(
-                    item = item,
-                    selected = item.id == selectedItemId,
-                    showLabel = !compact,
-                    dense = shortHeight,
-                    onClick = { onFooterItemClick(item) },
-                    modifier = Modifier.padding(
-                        start = if (modal) 19.dp else 14.dp,
-                        end = if (modal) 0.dp else 14.dp,
-                        top = if (modal) 0.dp else 6.dp,
-                        bottom = if (modal) 0.dp else 6.dp,
-                    ).then(navigationItemsWidth?.let { Modifier.width(it) } ?: Modifier),
-                )
-            }
-            Spacer(modifier = Modifier.height(if (shortHeight) 8.dp else if (modal) 30.dp else AppTheme.spacing.spacing8))
+            Spacer(modifier = Modifier.height(if (modal && !shortHeight && !hasHistory) 30.dp else 8.dp))
         }
     }
 }
@@ -352,12 +313,10 @@ fun AdaptiveNavigation(
     onItemClick: (DrawerItem) -> Unit,
     modifier: Modifier = Modifier,
     navigationInsets: WindowInsets = WindowInsets.safeDrawing,
-    contextualItems: List<DrawerItem> = emptyList(),
-    selectedContextualItemId: String? = null,
-    onContextualItemClick: (DrawerItem) -> Unit = {},
     footerItems: List<DrawerItem> = emptyList(),
     onFooterItemClick: (DrawerItem) -> Unit = onItemClick,
     drawerController: DrawerController? = null,
+    historyContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val effectiveDrawerController = drawerController ?: remember { DrawerController() }
@@ -368,6 +327,13 @@ fun AdaptiveNavigation(
     val retainedContent = remember(contentState) {
         movableContentOf {
             contentState.SaveableStateProvider("navigation-content") { currentContent() }
+        }
+    }
+    // The closed drawer releases its composition. Keep the user's disclosure choice across opens.
+    val currentHistory by rememberUpdatedState(historyContent)
+    val retainedHistory = if (historyContent == null) null else remember(contentState) {
+        movableContentOf {
+            contentState.SaveableStateProvider("navigation-history") { currentHistory?.invoke() }
         }
     }
     val density = LocalDensity.current
@@ -389,13 +355,11 @@ fun AdaptiveNavigation(
             controller = effectiveDrawerController,
             items = items,
             footerItems = footerItems,
+            historyContent = retainedHistory,
             selectedItemId = selectedItemId,
             onItemClick = onItemClick,
             onFooterItemClick = onFooterItemClick,
             navigationInsets = navigationInsets,
-            contextualItems = contextualItems,
-            selectedContextualItemId = selectedContextualItemId,
-            onContextualItemClick = onContextualItemClick,
             modifier = modifier,
             content = retainedContent,
         )
@@ -432,14 +396,12 @@ fun AdaptiveNavigation(
                 footerItems = footerItems,
                 selectedItemId = selectedItemId,
                 compact = false,
+                historyContent = retainedHistory,
                 onItemClick = onItemClick,
                 onFooterItemClick = onFooterItemClick,
                 modifier = Modifier.width(AppTheme.dimensions.size256 + leadingInset),
                 contentInsets = navigationInsets,
                 contentInsetSides = WindowInsetsSides.Vertical + WindowInsetsSides.Start,
-                contextualItems = contextualItems,
-                selectedContextualItemId = selectedContextualItemId,
-                onContextualItemClick = onContextualItemClick,
             )
             Box(
                 modifier = Modifier
@@ -461,17 +423,14 @@ private fun ModalSidebarNavigation(
     controller: DrawerController,
     items: List<DrawerItem>,
     footerItems: List<DrawerItem>,
+    historyContent: (@Composable () -> Unit)?,
     selectedItemId: String?,
     onItemClick: (DrawerItem) -> Unit,
     onFooterItemClick: (DrawerItem) -> Unit,
     navigationInsets: WindowInsets,
-    contextualItems: List<DrawerItem>,
-    selectedContextualItemId: String?,
-    onContextualItemClick: (DrawerItem) -> Unit,
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    val motion = sidebarMotionSpec(LocalAuroraMotionPolicy.current)
     val progress = animateFloatAsState(
         targetValue = if (controller.isOpen) 1f else 0f,
         animationSpec = AppTheme.motion.drawerRevealSpec(opening = controller.isOpen),
@@ -554,24 +513,16 @@ private fun ModalSidebarNavigation(
         val revealedSafeWidth = safeWidth * .66f
         val translation = with(density) { (leadingInset + revealedSafeWidth).toPx() } *
             if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
-        val wordmarkLineHeight = AppTheme.typography.sidebarWordmark25.lineHeight
-        val headerClearance = with(density) {
-            17.dp.toPx() + maxOf(44.dp.toPx(), wordmarkLineHeight.toPx()) / 2f + 24.dp.toPx() + 8.dp.toPx()
-        }
         val fullHeight = with(density) { maxHeight.toPx() }
         val safeHeight = (fullHeight - topInset - bottomInset).coerceAtLeast(0f)
         val openPageScale = if (fullHeight > 0f) .8f * safeHeight / fullHeight else .8f
-        // Short windows cannot expose the full header above the preview. Keep its close
-        // action inside the revealed leading area, without changing the portrait layout.
-        val navigationHeaderWidth = if (safeHeight * .1f < headerClearance) {
-            revealedSafeWidth
-        } else null
         if (showPanel) {
             AppNavigationPanel(
                 items = items,
                 footerItems = footerItems,
                 selectedItemId = selectedItemId,
                 compact = false,
+                historyContent = historyContent,
                 onItemClick = selectAndClose(onItemClick),
                 onFooterItemClick = selectAndClose(onFooterItemClick),
                 modifier = Modifier
@@ -594,15 +545,10 @@ private fun ModalSidebarNavigation(
                     ),
                 contentInsets = navigationInsets,
                 contentInsetSides = WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal,
-                contextualItems = contextualItems,
-                selectedContextualItemId = selectedContextualItemId,
-                onContextualItemClick = selectAndClose(onContextualItemClick),
                 shape = RectangleShape,
                 onClose = controller::close,
                 closeFocusRequester = closeFocusRequester,
-                revealProgress = { if (motion.spatialMovementEnabled) progress.value else 1f },
                 navigationItemsWidth = navigationItemsWidth,
-                navigationHeaderWidth = navigationHeaderWidth,
                 shortHeight = with(density) { safeHeight.toDp() } < 400.dp,
             )
         }

@@ -156,6 +156,21 @@ class OnnxResidentReuseTest {
         }
     }
 
+    @Test fun onlyRejectedOnnxPrefillMapsToTheChatContextRetry() = runTest {
+        withFixture { f ->
+            f.load()
+            f.runtime.failure = OnnxPromptContextFullException()
+            assertFailsWith<PromptContextFullException> { f.repository.generateResponse("too long").toList() }
+            assertNull(f.reuse())
+
+            // Decoder and tokenizer argument failures must never trigger a prompt replay.
+            f.runtime.failure = IllegalArgumentException("invalid input tensor")
+            assertFailsWith<IllegalArgumentException> { f.repository.generateResponse("invalid").toList() }
+            f.runtime.failure = null
+            assertEquals("answer", f.repository.generateResponse("shorter").toList().joinToString("") { it.contentDelta })
+        }
+    }
+
     @Test fun successfulGenerationRetainsEligibilityButErrorsAndCancellationClearIt() = runTest {
         withFixture { f ->
             f.load()

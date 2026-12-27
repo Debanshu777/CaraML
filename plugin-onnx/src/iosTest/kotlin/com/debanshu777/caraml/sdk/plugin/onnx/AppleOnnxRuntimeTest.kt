@@ -60,6 +60,9 @@ class AppleOnnxRuntimeTest {
         val runtime = createOnnxTextRuntime()
         try {
             runtime.load("$root/model.onnx", OnnxRuntimeConfig(threads = 1, provider = OnnxExecutionProvider.CPU))
+            assertFailsWith<OnnxPromptContextFullException> {
+                runtime.generate(listOf(OnnxChatMessage("user", "x".repeat(runtime.contextLimit))), 1).toList()
+            }
             assertEquals("abc", runtime.generate(listOf(OnnxChatMessage("user", "x".repeat(299) + "`")), 3).toList().joinToString("") { it.text })
             assertEquals(303, runtime.contextUsed)
             runtime.generate(listOf(OnnxChatMessage("user", "`")), 100).onEach { runtime.cancel() }.toList()

@@ -10,7 +10,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.numberWithBool
 
 @OptIn(ExperimentalForeignApi::class)
-internal fun openChatHistoryDatabase(): ChatHistoryDatabase {
+internal fun chatHistoryDirectory(): String {
     val files = NSFileManager.defaultManager
     val directory = checkNotNull(
         files.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)
@@ -19,6 +19,8 @@ internal fun openChatHistoryDatabase(): ChatHistoryDatabase {
     check(files.createDirectoryAtURL(directory, true, null, null))
     // Exclude the directory so the SQLite journal and WAL inherit the same policy as the database.
     check(directory.setResourceValue(NSNumber.numberWithBool(true), NSURLIsExcludedFromBackupKey, null))
-    val path = checkNotNull(directory.URLByAppendingPathComponent(CHAT_HISTORY_FILE)?.path)
-    return Room.databaseBuilder<ChatHistoryDatabase>(name = path).buildChatHistory()
+    return checkNotNull(directory.path)
 }
+
+internal fun openChatHistoryDatabase(): ChatHistoryDatabase =
+    Room.databaseBuilder<ChatHistoryDatabase>(name = "${chatHistoryDirectory()}/$CHAT_HISTORY_FILE").buildChatHistory()

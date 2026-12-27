@@ -4,10 +4,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.ChatViewModel
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -35,15 +40,17 @@ private val generationModeSaver = Saver<GenerationModeController, String>(
     restore = { name -> GenerationModeController(GenerationMode.entries.firstOrNull { it.name == name } ?: GenerationMode.Text) },
 )
 
-private val primaryNavigationItems = listOf(
+internal val LocalConversationNavigation = compositionLocalOf<ConversationNavigation?> { null }
+
+internal val drawerDestinations = listOf(
     DrawerItem(id = "chat", title = "Chat", icon = AppIcons.Chat),
     DrawerItem(id = "images", title = "Images", icon = AppIcons.Image),
     DrawerItem(id = "videos", title = "Videos", icon = AppIcons.Video),
     DrawerItem(id = "models", title = "Models", icon = BrandNavigationIcons.Models),
-    DrawerItem(id = "device", title = "Device", icon = AppIcons.Device),
 )
 
 private val utilityNavigationItems = listOf(
+    DrawerItem(id = "history", title = "All chats", icon = AppIcons.Notes),
     DrawerItem(
         id = "settings",
         title = "Settings",
@@ -55,23 +62,40 @@ private val utilityNavigationItems = listOf(
 fun AppDrawerShell(
     modifier: Modifier = Modifier,
     backStack: NavBackStack<NavKey>,
+    chatViewModel: ChatViewModel? = null,
     content: @Composable () -> Unit,
 ) {
     val drawerController = remember { DrawerController() }
     val modeController = rememberSaveable(saver = generationModeSaver) { GenerationModeController() }
     val focusModeController = remember { FocusModeController() }
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    val conversations = remember(chatViewModel, drawerController, modeController, backStack) {
+        chatViewModel?.let { ConversationNavigation(it, drawerController, modeController, backStack) }
+    }
 
     CompositionLocalProvider(
         LocalDrawerController provides drawerController,
+        LocalConversationNavigation provides conversations,
         LocalGenerationModeController provides modeController,
         LocalFocusModeController provides focusModeController,
     ) {
         val currentScreen = backStack.lastOrNull()
+        // A first turn can already fill the screen before a saved row exists. Keep the
+        // mode selected until the active conversation is actually available in Recents.
+        val selectedChat = if (chatViewModel != null && currentScreen == AppScreen.Home &&
+            focusModeController.isActive && expanded && drawerController.isOpen
+        ) {
+            val history = chatViewModel.conversations
+            val active by history.active.collectAsStateWithLifecycle()
+            val recent by history.recent.collectAsStateWithLifecycle()
+            active.id.takeIf { id -> !active.temporary && recent.any { it.id == id } }
+        } else null
         val selectedItemId = when (currentScreen) {
             AppScreen.Home -> generationDestinations.entries.first { it.value == modeController.mode }.key
             AppScreen.Search -> "models"
+            AppScreen.ChatHistory, is AppScreen.KnowledgeGraph -> "history"
             AppScreen.Downloads -> "models"
-            AppScreen.Device -> "device"
+            AppScreen.Device -> "settings"
             is AppScreen.Details -> "models"
             AppScreen.Settings -> "settings"
             else -> null
@@ -80,16 +104,17 @@ fun AppDrawerShell(
             val requestedMode = generationDestinations[item.id]
             val target = if (requestedMode != null) AppScreen.Home else when (item.id) {
                 "models" -> AppScreen.Search
-                "device" -> AppScreen.Device
+                "history" -> {
+                    conversations?.showLibrary()
+                    null
+                }
                 "settings" -> AppScreen.Settings
                 else -> null
             }
             if (target != null) {
                 Snapshot.withMutableSnapshot {
                     requestedMode?.let(modeController::setState)
-                    if (target == AppScreen.Device) {
-                        if (currentScreen != AppScreen.Device) backStack.add(AppScreen.Device)
-                    } else if (currentScreen != target) {
+                    if (currentScreen != target) {
                         backStack.clear()
                         backStack.add(target)
                     }
@@ -109,9 +134,12 @@ fun AppDrawerShell(
             }
             AdaptiveNavigation(
                 navigation = effectiveNavigation,
-                items = primaryNavigationItems,
-                footerItems = utilityNavigationItems,
-                selectedItemId = selectedItemId,
+                items = drawerDestinations,
+                footerItems = if (conversations == null) utilityNavigationItems.takeLast(1) else utilityNavigationItems,
+                historyContent = if (conversations == null) null else ({
+                    conversations.Recents(selectedChat, expanded) { expanded = it }
+                }),
+                selectedItemId = selectedItemId.takeIf { selectedChat == null },
                 onItemClick = navigateToItem,
                 onFooterItemClick = navigateToItem,
                 drawerController = drawerController,
@@ -134,5 +162,6 @@ fun AppDrawerShell(
                 },
             )
         }
+        conversations?.Dialogs()
     }
 }

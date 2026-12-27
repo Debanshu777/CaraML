@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,6 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.icons.AppIcons
+import com.mikepenz.markdown.annotator.annotatorSettings
+import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mikepenz.markdown.compose.LocalMarkdownColors
+import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
@@ -38,22 +43,17 @@ import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownTable
 import com.mikepenz.markdown.compose.elements.MarkdownTableHeader
 import com.mikepenz.markdown.compose.elements.MarkdownTableRow
+import com.mikepenz.markdown.compose.elements.material.MarkdownBasicText
 import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
 import kotlinx.coroutines.delay
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 
 /** Shared by live and completed replies; preserve Markdown semantics while making content usable. */
 @Composable
-internal fun chatMarkdownComponents(animateTail: Boolean = false): MarkdownComponents = markdownComponents(
-    paragraph = { model ->
-        // Keep block and inline image measurement and accessibility with the stock renderer.
-        if (animateTail && model.node.endOffset >= model.content.length - 1 &&
-            !model.content.contains("![")
-        ) {
-            StreamingParagraph(model)
-        } else MarkdownParagraph(model.content, model.node, style = model.typography.paragraph)
-    },
+internal fun chatMarkdownComponents(): MarkdownComponents = markdownComponents(
+    paragraph = { ChatParagraph(it) },
     checkbox = { model -> MarkdownCheckBox(model.content, model.node, model.typography.text) },
     table = { model ->
         MarkdownTable(
@@ -77,6 +77,29 @@ internal fun chatMarkdownComponents(animateTail: Boolean = false): MarkdownCompo
         }
     },
 )
+
+@Composable
+private fun ChatParagraph(model: MarkdownComponentModel) {
+    val node = model.node
+    val style = model.typography.paragraph
+    // The streaming parser replaces a whole open list at each append. Retain only
+    // this item's text and spans, never a previous tree or full response.
+    if (node.parent?.type == MarkdownElementTypes.LIST_ITEM) {
+        val source = model.content.substring(node.startOffset, node.endOffset)
+        // References and inline images can depend on later parts of the document.
+        if ('[' !in source) {
+            val settings = annotatorSettings()
+            val spans = remember(source, model.typography, LocalMarkdownColors.current) {
+                model.content.buildMarkdownAnnotatedString(node, style, settings)
+            }
+            if (spans.getLinkAnnotations(0, spans.length).isEmpty()) {
+                MarkdownBasicText(text = spans, style = style, modifier = Modifier.graphicsLayer())
+                return
+            }
+        }
+    }
+    MarkdownParagraph(model.content, node, style = style)
+}
 
 /** Keep code tokens and newlines while excluding Markdown container prefixes and delimiters. */
 private fun fencedCodeText(content: String, node: ASTNode): String? {

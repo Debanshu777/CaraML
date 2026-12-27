@@ -28,8 +28,6 @@ Install a current build and check that the merged `MainActivity` manifest retain
 
 If `prepareOnnxIosSimulatorArm64` or `prepareOnnxIosArm64` reports a missing package, allow HTTPS access to `api.nuget.org` and run the task once without `--offline`. For a hash mismatch, remove only the affected `.nupkg` in `build/onnx-apple-runtime` and retry. Keep certificate and checksum verification enabled. Each target produces its own headers and runtime for the speech bridge.
 
-If Xcode 16 reports `unknown architecture specification flag` followed by an archive path, put the file before the list of architectures. From the repository root, check the simulator output with `xcrun lipo app/composeApp/build/sherpa/iosSimulatorArm64/libcaraml_sherpa_apple.a -verify_arch arm64`. A nonzero exit still fails the build.
-
 Speech native preparation is implemented as Gradle tasks and does not need Python. Android requires the configured NDK and CMake packages; iOS requires Xcode, CMake and Ninja. The tasks download only pinned archives, check SHA-256 before use, and can run offline after those archives and the Android ONNX Runtime AAR are cached. The separate plugin-onnx Apple runtime archive task still invokes its Python helper on iOS.
 
 For Android, install NDK 28.2.13676358 and CMake 3.31.1 in the selected SDK. Run `./gradlew :plugin-speech:prepareAndroidSherpa` online once to populate the native source and dependency caches.
@@ -37,6 +35,8 @@ For Android, install NDK 28.2.13676358 and CMake 3.31.1 in the selected SDK. Run
 If the APK has duplicate ONNX libraries, ensure the speech and text plugins resolve the same Android runtime version. Only the JNI wrapper and a single shared ONNX Runtime are needed per ABI.
 
 For `prepareSherpaIosSimulatorArm64` or `prepareSherpaIosArm64`, check Xcode selection and CMake/Ninja discovery. Pass `-PCMAKE_PATH=/absolute/path/to/cmake` and `-PNINJA_PATH=/absolute/path/to/ninja` for IDE environments with limited PATH. [Verification commands](development.md#offline-speech-verification)
+
+If Xcode 16 reports `unknown architecture specification flag` followed by an archive path, put the file before the list of architectures. From the repository root, check the simulator output with `xcrun lipo app/composeApp/build/sherpa/iosSimulatorArm64/libcaraml_sherpa_apple.a -verify_arch arm64`. A nonzero exit still fails the build.
 
 ## Android exits while reading a reply aloud
 
@@ -85,17 +85,31 @@ If admission reports insufficient memory, try a smaller model or shorter context
 
 ## Onboarding setup needs attention
 
-If **Dictate** or **Read aloud** is missing, open **Settings → Local AI setup → Manage** and select that option. Wait until its row says **Ready**. Chat works independently.
+If **Dictate** or **Read aloud** is missing, open **Settings → Voice & dictation** and select that option. Wait until its row says **Ready**. Chat works independently.
 
-If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Local AI setup → Manage** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
+If an onboarding row is waiting for a connection, reconnect the device so the platform can schedule its transfer. Free storage before retrying a failed space check. Return to **Settings → Voice & dictation** after deleting model files or interrupting installation. Repair reinstalls the affected capability. Older installations can install the current Whisper ONNX dictation bundle from that screen. Grant microphone access in the platform's app settings if Dictate reports that permission was denied. [Android and iOS onboarding setup](getting-started.md#android-and-ios-onboarding-setup)
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 
+## A long answer paused when the ring filled
+
+Tap the [context ring](demo.md#understand-the-two-token-counts) beside Stop to see how much of the current window the model has used. **Making room…** means CaraML is rebuilding the window with short excerpts. The same reply resumes automatically up to twice. You can still stop it.
+
+If **Continue** appears, use it to ask for the next part. Include any exact facts or constraints the model needs again. A smaller working window can leave out older details even though the chat still shows them. The token count below the answer covers the whole reply and can exceed the size of one window.
+
 ## A text chat is missing from history
 
-Open **Chat** and choose **Chat history**. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, tags or visible messages. For non-ASCII text, use the same capitalization.
+Open the sidebar and choose **All chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, summary, tags or visible messages. For non-ASCII text, use the same capitalization.
 
-Temporary chats, drafts and unfinished turns are excluded. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+Check the Chat header for **Incognito**. Incognito chats, drafts and unfinished turns are excluded. The update preserves existing saved text history. Older builds did not save image or video conversations, so those sessions cannot be restored from the database. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
+
+## A saved conversation is missing from the graph
+
+The [graph overview](demo.md#knowledge-graph) shows up to 96 pinned and recent conversations. Find older entries in **All chats** and choose **View connections**. Upgrading a large library can delay the first result while CaraML builds local metadata. If two chats have no obvious link, add a common tag with **Edit chat**. The graph indexes the first 16 distinct tags per chat.
+
+## A follow-up did not use a saved fact
+
+Ask in a regular text chat and include the same project or subject name and a few distinctive words from the original. A short paraphrase, an unanswered question without a factual statement, limited context space or a slow lookup can leave the message without a source. Try adding a precise summary to the original chat. Incognito skips the lookup. Use **Source chat** to verify any fact before relying on it.
 
 ## Browsing or downloads fail while chat still works
 

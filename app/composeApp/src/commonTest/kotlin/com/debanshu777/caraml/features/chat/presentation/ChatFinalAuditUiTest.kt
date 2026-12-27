@@ -3,7 +3,11 @@
 package com.debanshu777.caraml.features.chat.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +41,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -43,6 +49,7 @@ import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.drawer.FocusModeController
 import com.debanshu777.caraml.core.drawer.LocalFocusModeController
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
+import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.core.ui.layout.AppNavigationLayout
 import com.debanshu777.caraml.core.ui.layout.LocalAppNavigationLayout
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
@@ -51,6 +58,7 @@ import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.components.ChatIconAction
 import com.debanshu777.caraml.features.chat.presentation.components.ContextProgressIndicator
 import com.debanshu777.caraml.features.chat.presentation.components.GenerationActivity
 import com.debanshu777.caraml.features.chat.presentation.components.MessageBubble
@@ -62,6 +70,85 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ChatFinalAuditUiTest {
+
+    @Test
+    fun onlySendAndStopKeepTheButtonSurfaceStillWhilePressed() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        var generating by mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                MaterialTheme {
+                    Column(Modifier.background(AppTheme.colors.surface)) {
+                        ChatIconAction(
+                            if (generating) "Stop generation" else "Send message",
+                            if (generating) AppIcons.Stop else AppIcons.Send,
+                            onClick = { generating = !generating }, primary = true,
+                        )
+                        ChatIconAction("Copy reply", AppIcons.Copy, onClick = {})
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeByFrame()
+        for (label in listOf("Send message", "Stop generation", "Copy reply")) {
+            val button = onNodeWithContentDescription(label)
+                .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+            val idle = button.captureToImage().toPixelMap()
+            button.performTouchInput { down(center) }
+            mainClock.advanceTimeBy(150)
+            val down = button.captureToImage().toPixelMap()
+            // Sample the button face between the 20 dp icon and the outer focus stroke.
+            if (label == "Copy reply") {
+                assertTrue(idle[10, 24] != down[10, 24], "Secondary actions retain their ripple")
+            } else {
+                assertEquals(idle[10, 24], down[10, 24], "Unexpected ripple on $label")
+                assertTrue((14..33).any { x -> (14..33).any { y -> idle[x, y] != down[x, y] } },
+                    "Press scale should still change the $label glyph")
+            }
+            button.performTouchInput { up() }
+            mainClock.advanceTimeBy(320)
+        }
+        onNodeWithContentDescription("Send message").assertIsDisplayed()
+    }
+
+    @Test
+    fun completionReEnablesEarlierEditsWithoutReplayingTheIconSwap() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        var generating by mutableStateOf(false)
+        val earlier = ChatMessage("earlier", MessageRole.User, "An earlier question")
+        setContent {
+            MaterialTheme {
+                Column(Modifier.requiredSize(320.dp, 160.dp).background(AppTheme.colors.surface)) {
+                    MessageBubble(earlier, onBranch = {}, canSwitchChats = !generating)
+                    ChatIconAction(
+                        if (generating) "Stop" else "Send",
+                        if (generating) AppIcons.Stop else AppIcons.Send,
+                        onClick = {}, modifier = Modifier.testTag("send-stop"),
+                    )
+                }
+            }
+        }
+        fun pixels(tag: String): IntArray {
+            val image = onNodeWithTag(tag).captureToImage()
+            return IntArray(image.width * image.height).also { image.readPixels(it) }
+        }
+        mainClock.advanceTimeByFrame()
+        val edit = pixels("chat-branch-earlier")
+        val send = pixels("send-stop")
+        runOnIdle { generating = true }
+        mainClock.advanceTimeBy(300)
+        assertTrue(!edit.contentEquals(pixels("chat-branch-earlier")), "Edit must show the disabled tint")
+        runOnIdle { generating = false }
+        mainClock.advanceTimeByFrame()
+        repeat(4) {
+            assertTrue(edit.contentEquals(pixels("chat-branch-earlier")), "Edit moved on frame $it")
+            mainClock.advanceTimeByFrame()
+        }
+        assertTrue(!send.contentEquals(pixels("send-stop")), "A real glyph change should still animate")
+        mainClock.advanceTimeBy(220)
+        assertTrue(send.contentEquals(pixels("send-stop")))
+        assertTrue(edit.contentEquals(pixels("chat-branch-earlier")))
+    }
 
     @Test
     fun focusedConversationKeepsDrawerAndSeparateComposerControlsAvailable() = runComposeUiTest {
@@ -99,7 +186,7 @@ class ChatFinalAuditUiTest {
         onAllNodesWithText("Write").assertCountEquals(0)
         onAllNodesWithText("Imagine").assertCountEquals(0)
         onAllNodesWithText("Animate").assertCountEquals(0)
-        onNodeWithTag("focus-navigation-action").assertIsDisplayed()
+        onNodeWithContentDescription("Open navigation menu").assertIsDisplayed()
         onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
@@ -190,6 +277,7 @@ class ChatFinalAuditUiTest {
                 }
             }
 
+            onNodeWithTag("chat-assistant-reply-message-11").assertIsDisplayed()
             val completeDraft = "Line one\nLine two\nLine three\nLine four"
             onNode(hasSetTextAction()).performTextInput(completeDraft)
             runOnIdle { generating = true }
@@ -206,6 +294,30 @@ class ChatFinalAuditUiTest {
             onNodeWithText("Live output").assertDoesNotExist()
             onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
         }
+
+    @Test
+    fun tokenSizedContextChangesSettleImmediatelyEvenDuringALargerFill() = runComposeUiTest {
+        var used by mutableStateOf(200)
+        mainClock.autoAdvance = false
+        setContent {
+            MaterialTheme { ContextProgressIndicator(contextUsed = used, contextLimit = 2048) }
+        }
+        mainClock.advanceTimeByFrame()
+        runOnIdle { used = 201 }
+        mainClock.advanceTimeByFrame()
+        assertEquals(201f / 2048, determinateProgress())
+        runOnIdle { used = 1600 }
+        mainClock.advanceTimeBy(64)
+        assertTrue(determinateProgress() in (201f / 2048)..< (1600f / 2048))
+        for (next in listOf(1601, 1609, 1629)) {
+            runOnIdle { used = next }
+            mainClock.advanceTimeByFrame()
+            assertEquals(next.toFloat() / 2048, determinateProgress())
+            onNodeWithContentDescription("Context usage, $next of 2048 tokens").assertIsDisplayed()
+        }
+        mainClock.advanceTimeBy(230)
+        assertEquals(1629f / 2048, determinateProgress())
+    }
 
     @Test
     fun contextProgressInterpolatesTowardReportedValueForOneHundredEightyMillis() =
@@ -287,16 +399,16 @@ class ChatFinalAuditUiTest {
             }
             mainClock.advanceTimeByFrame()
 
-            onNodeWithTag("context-disclosure").performClick()
+            onNodeWithContentDescription("Context usage, 0 of 100 tokens").performClick()
             mainClock.advanceTimeByFrame()
             mainClock.advanceTimeBy(45)
             val midBounds = onNodeWithTag("context-disclosure").fetchSemanticsNode().boundsInRoot
-            val midSignal = onNodeWithText("0/100 (0%)")
+            val midSignal = onNodeWithText("0 / 100")
                 .captureToImage().toPixelMap().averageSignal()
 
             mainClock.advanceTimeBy(50)
             val settledBounds = onNodeWithTag("context-disclosure").fetchSemanticsNode().boundsInRoot
-            val settledSignal = onNodeWithText("0/100 (0%)")
+            val settledSignal = onNodeWithText("0 / 100")
                 .captureToImage().toPixelMap().averageSignal()
             assertEquals(midBounds.left, settledBounds.left, absoluteTolerance = 0.5f)
             assertEquals(midBounds.top, settledBounds.top, absoluteTolerance = 0.5f)
@@ -308,7 +420,7 @@ class ChatFinalAuditUiTest {
             )
 
             mainClock.advanceTimeBy(100)
-            val afterBudgetSignal = onNodeWithText("0/100 (0%)")
+            val afterBudgetSignal = onNodeWithText("0 / 100")
                 .captureToImage().toPixelMap().averageSignal()
             assertEquals(
                 settledSignal,
@@ -360,6 +472,49 @@ class ChatFinalAuditUiTest {
     }
 
     @Test
+    fun contextFeedbackTintsOnlyWhilePressedAndOutlinesFocusWithoutChangingBounds() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        val source = MutableInteractionSource()
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                MaterialTheme {
+                    Box(Modifier.requiredSize(240.dp, 48.dp).background(AppTheme.colors.surface)) {
+                        ContextProgressIndicator(25, 100, interactionSource = source)
+                    }
+                }
+            }
+        }
+        val button = onNodeWithContentDescription("Context usage, 25 of 100 tokens")
+        val bounds = button.fetchSemanticsNode().boundsInRoot
+        fun pixels() = button.captureToImage().toPixelMap()
+        val idle = pixels()
+        val focus = FocusInteraction.Focus()
+        runOnIdle { assertTrue(source.tryEmit(focus)) }
+        mainClock.advanceTimeByFrame()
+        val focused = pixels()
+        assertTrue(focused[24, 1] != idle[24, 1], "Focus must draw a visible outer stroke")
+        assertEquals(idle[24, 24], focused[24, 24])
+        for (cancel in listOf(false, true)) {
+            val press = PressInteraction.Press(Offset.Zero)
+            runOnIdle { assertTrue(source.tryEmit(press)) }
+            mainClock.advanceTimeByFrame()
+            val down = pixels()
+            assertTrue(down[24, 24] != idle[24, 24], "Press feedback must appear on the next frame")
+            assertEquals(focused[24, 1], down[24, 1])
+            assertEquals(bounds, button.fetchSemanticsNode().boundsInRoot)
+            runOnIdle {
+                assertTrue(source.tryEmit(if (cancel) PressInteraction.Cancel(press) else PressInteraction.Release(press)))
+            }
+            mainClock.advanceTimeByFrame()
+            assertEquals(idle[24, 24], pixels()[24, 24], "The tint must clear without a trailing animation")
+        }
+        runOnIdle { assertTrue(source.tryEmit(FocusInteraction.Unfocus(focus))) }
+        mainClock.advanceTimeByFrame()
+        assertEquals(idle[24, 1], pixels()[24, 1])
+        assertEquals(bounds, button.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
     fun contextDisclosureHasOneFortyEightDpExpandCollapseActionAtTwoHundredPercent() =
         runComposeUiTest {
             mainClock.autoAdvance = false
@@ -378,7 +533,7 @@ class ChatFinalAuditUiTest {
             )
             onNode(hasClickAction(), useUnmergedTree = true).performClick()
             mainClock.advanceTimeByFrame()
-            onNodeWithText("25/100 (25%)").assertIsDisplayed()
+            onNodeWithText("25 / 100").assertIsDisplayed()
             assertSingleDisclosureAction(
                 state = "Expanded",
                 actionLabel = "Collapse context usage",
@@ -405,7 +560,7 @@ class ChatFinalAuditUiTest {
 
         onNode(hasClickAction(), useUnmergedTree = true).performClick()
         mainClock.advanceTimeByFrame()
-        onNodeWithText("25/100 (25%)").assertIsDisplayed()
+        onNodeWithText("25 / 100").assertIsDisplayed()
         runOnIdle { mounted = false }
         runOnIdle { mounted = true }
         mainClock.advanceTimeByFrame()
@@ -413,7 +568,7 @@ class ChatFinalAuditUiTest {
             state = "Expanded",
             actionLabel = "Collapse context usage",
         )
-        onNodeWithText("25/100 (25%)").assertIsDisplayed()
+        onNodeWithText("25 / 100").assertIsDisplayed()
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.assertSingleDisclosureAction(

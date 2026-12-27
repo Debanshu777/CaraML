@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.debanshu777.caraml.core.recommendation.DiffusionMode
+import com.debanshu777.caraml.core.recommendation.DiffusionRunPlan
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.theme.AuroraSurfaceLevel
 import com.debanshu777.caraml.core.ui.components.BrandButton
@@ -29,25 +31,27 @@ import com.debanshu777.caraml.features.chat.presentation.PendingLoadAction
 internal fun LoadActionRequiredScreen(
     action: PendingLoadAction,
     onConfirmLoad: (PendingLoadAction.ConfirmRisk) -> Unit,
-    onAcceptAlternative: (PendingLoadAction) -> Unit,
     onRetryLoad: (PendingLoadAction.RetryQuarantined) -> Unit,
     onCancelLoad: (PendingLoadAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (title, detail) = when (action) {
-        is PendingLoadAction.ConfirmRisk -> "Confirm model load" to
-            "This configuration may put the device under heavy memory pressure."
-        is PendingLoadAction.AcceptAlternative -> "Safer configuration available" to
-            "A lower-resource configuration is available for this device."
-        is PendingLoadAction.AcceptSafeAlternative -> "Safer configuration available" to
-            "A lower-resource configuration is available for this device."
+        is PendingLoadAction.ConfirmRisk -> {
+            val plan = action.request.plan as? DiffusionRunPlan
+            "Confirm model load" to if (plan?.requiresUserAcceptance == true) {
+                val frames = when {
+                    plan.mode == DiffusionMode.IMAGE -> ""
+                    plan.frameCount == 1 -> " and 1 frame"
+                    else -> " and ${plan.frameCount} frames"
+                }
+                "This changes the output to ${plan.width} × ${plan.height} pixels$frames. The model may still use a lot of memory."
+            } else "This configuration may put the device under heavy memory pressure."
+        }
         is PendingLoadAction.RetryQuarantined -> "Previous load may have crashed" to
             "This exact configuration is paused. Retry it only if you accept the risk."
     }
     val compromises = when (action) {
         is PendingLoadAction.ConfirmRisk -> action.request.plan.compromises
-        is PendingLoadAction.AcceptAlternative -> action.saferPlan.compromises
-        is PendingLoadAction.AcceptSafeAlternative -> action.saferRequest.plan.compromises
         is PendingLoadAction.RetryQuarantined -> action.request.plan.compromises
     }
     Column(
@@ -75,8 +79,6 @@ internal fun LoadActionRequiredScreen(
                     onClick = {
                         when (action) {
                             is PendingLoadAction.ConfirmRisk -> onConfirmLoad(action)
-                            is PendingLoadAction.AcceptAlternative -> onAcceptAlternative(action)
-                            is PendingLoadAction.AcceptSafeAlternative -> onAcceptAlternative(action)
                             is PendingLoadAction.RetryQuarantined -> onRetryLoad(action)
                         }
                     },
@@ -85,8 +87,6 @@ internal fun LoadActionRequiredScreen(
                     Text(
                         when (action) {
                             is PendingLoadAction.ConfirmRisk -> "Continue"
-                            is PendingLoadAction.AcceptAlternative -> "Use safer plan"
-                            is PendingLoadAction.AcceptSafeAlternative -> "Use safer plan"
                             is PendingLoadAction.RetryQuarantined -> "Retry explicitly"
                         },
                     )

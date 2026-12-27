@@ -293,6 +293,38 @@ class AdaptiveNavigationUiTest {
     }
 
     @Test
+    fun resizingDuringDrawerCloseShowsTheCommittedRouteOnTheRail() = runComposeUiTest {
+        val backStack = NavBackStack<NavKey>(AppScreen.Home)
+        var width by mutableStateOf(420.dp)
+        mainClock.autoAdvance = false
+        setContent {
+            MaterialTheme {
+                AppDrawerShell(Modifier.requiredSize(width, 720.dp), backStack) {
+                    NavigationTransitionDisplay(
+                        modifier = Modifier.fillMaxSize(),
+                        backStack = backStack,
+                        motionPolicy = LocalAuroraMotionPolicy.current,
+                        detailOffsetPx = 16,
+                        entryDecorators = emptyList(),
+                        entryProvider = { key ->
+                            NavEntry(key) { route -> CaraMLPrimaryTopBar(title = route.routeLabel()) }
+                        },
+                    )
+                }
+            }
+        }
+        onNodeWithContentDescription("Open navigation menu").performClick()
+        mainClock.advanceTimeBy(600)
+        onNodeWithContentDescription("Models").performClick()
+        mainClock.advanceTimeBy(60)
+        runOnIdle { width = 680.dp }
+        mainClock.advanceTimeBy(600)
+        onNodeWithText("Models route").assertIsDisplayed()
+        onAllNodesWithContentDescription("Models, selected").assertCountEquals(1)
+        runOnIdle { assertEquals(listOf<NavKey>(AppScreen.Search), backStack.toList()) }
+    }
+
+    @Test
     fun peerDestinationMovesVerticallyInsideTheFixedNavigationRail() = runComposeUiTest {
         lateinit var backStack: NavBackStack<NavKey>
         mainClock.autoAdvance = false
@@ -396,7 +428,7 @@ class AdaptiveNavigationUiTest {
         }
 
     @Test
-    fun contextualSidebarRemainsScrollableInsideSafeInsetsAtTwoHundredPercentFontScale() =
+    fun sidebarDestinationsRemainScrollableInsideSafeInsetsAtTwoHundredPercentFontScale() =
         runComposeUiTest {
             val height = 360.dp
 
@@ -407,13 +439,10 @@ class AdaptiveNavigationUiTest {
                     MaterialTheme {
                         AdaptiveNavigation(
                             navigation = AppNavigationLayout.Sidebar,
-                            items = primaryNavigationItems(),
-                            selectedItemId = "create",
+                            items = drawerDestinations,
+                            selectedItemId = "chat",
                             onItemClick = {},
                             navigationInsets = WindowInsets(top = 48.dp, bottom = 56.dp),
-                            contextualItems = modeNavigationItems(),
-                            selectedContextualItemId = "mode-text",
-                            onContextualItemClick = {},
                             modifier = Modifier.requiredSize(width = 520.dp, height = height),
                             content = { Box(Modifier.fillMaxSize()) },
                         )
@@ -423,11 +452,11 @@ class AdaptiveNavigationUiTest {
 
             val header = onNodeWithText("CaraML").fetchSemanticsNode().boundsInRoot
             assertTrue(header.top >= 48f)
-            onNodeWithContentDescription("Video")
+            onNodeWithContentDescription("Models")
                 .performScrollTo()
                 .assertIsDisplayed()
-            val lastMode = onNodeWithContentDescription("Video").fetchSemanticsNode().boundsInRoot
-            assertTrue(lastMode.bottom <= height.value - 56f)
+            val lastDestination = onNodeWithContentDescription("Models").fetchSemanticsNode().boundsInRoot
+            assertTrue(lastDestination.bottom <= height.value - 56f)
         }
 
     @Test
@@ -474,12 +503,6 @@ private fun primaryNavigationItems() = listOf(
     DrawerItem("create", "Chat", Icons.Default.ChatBubbleOutline),
     DrawerItem("models", "Models", Icons.Default.Storage),
     DrawerItem("settings", "Settings", Icons.Default.Settings),
-)
-
-private fun modeNavigationItems() = listOf(
-    DrawerItem("mode-text", "Text", Icons.Default.ChatBubbleOutline),
-    DrawerItem("mode-image", "Image", Icons.Default.ChatBubbleOutline),
-    DrawerItem("mode-video", "Video", Icons.Default.ChatBubbleOutline),
 )
 
 private fun NavKey.routeLabel(): String = when (this) {

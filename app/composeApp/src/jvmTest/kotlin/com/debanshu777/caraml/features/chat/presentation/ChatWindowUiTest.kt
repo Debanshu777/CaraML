@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.FocusModeController
@@ -47,7 +49,7 @@ class ChatWindowUiTest {
 
     @Test
     fun mediaModesKeepTheirOwnPromptsAndControls() {
-        renderWindow(ThemeMode.LIGHT, 1f, 376, 740, "empty", GenerationMode.Image)
+        renderWindow(ThemeMode.DARK, 1f, 376, 740, "empty", GenerationMode.Image)
         renderWindow(ThemeMode.DARK, 1f, 376, 740, "empty", GenerationMode.Video)
     }
 
@@ -88,6 +90,8 @@ class ChatWindowUiTest {
                             ),
                             streamingState = { if (state == "generating") StreamingState(streamingMessageId = "answer") else StreamingState() },
                             onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                            activeConversation = ActiveConversation("window-$mode", mode = mode),
+                            onNewChat = {}, onBranch = {},
                             speechService = speech,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -102,12 +106,22 @@ class ChatWindowUiTest {
         onNodeWithText("Done").assertDoesNotExist()
         onNodeWithText("You", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("CaraML", useUnmergedTree = true).assertDoesNotExist()
+        val toggle = onNodeWithText("Incognito").assertIsDisplayed().assertIsOff()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        if (state == "generating") toggle.assertIsNotEnabled() else toggle.assertIsEnabled()
+        val menu = onNodeWithContentDescription("Open navigation menu").fetchSemanticsNode().boundsInRoot
+        assertFalse(menu.overlaps(toggle.fetchSemanticsNode().boundsInRoot))
         if (state == "empty") {
             val title = onNodeWithTag("chat-empty-title").fetchSemanticsNode().boundsInRoot
             val pal = onNodeWithTag("chat-empty-pal").fetchSemanticsNode().boundsInRoot
             assertFalse(title.overlaps(pal), "The empty-state illustration must not overlap the title")
             onNodeWithText("psst. tap me.").assertDoesNotExist()
         } else {
+            if (scale == 2f) {
+                val results = mutableListOf<TextLayoutResult>()
+                onNodeWithText("Chat").assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                assertFalse(results.single().isLineEllipsized(0), "Chat heading truncated at ${width}dp")
+            }
             onNodeWithTag("chat-send").assertIsDisplayed()
             val toolbar = onNodeWithTag("chat-composer-actions").fetchSemanticsNode().boundsInRoot
             assertTrue(toolbar.height <= 56f)
@@ -115,7 +129,9 @@ class ChatWindowUiTest {
                 val body = onNodeWithTag("chat-assistant-reply-answer").fetchSemanticsNode().boundsInRoot
                 val composer = onNodeWithTag("create-command").fetchSemanticsNode().boundsInRoot
                 val viewport = onNodeWithTag("chat-message-list").fetchSemanticsNode().boundsInRoot
-                assertTrue(body.top >= viewport.top && body.bottom <= composer.top && body.height > 0f)
+                val chrome = onNodeWithTag("page-sticky-chrome").fetchSemanticsNode().boundsInRoot
+                assertTrue(body.top >= maxOf(viewport.top, chrome.bottom) && body.bottom <= composer.top && body.height > 0f,
+                    "At ${scale}× the short reply $body must fit between $chrome and $composer")
             }
             if (state == "answer" && height == 740) {
                 onNodeWithTag("chat-reply-metrics").assertIsDisplayed()

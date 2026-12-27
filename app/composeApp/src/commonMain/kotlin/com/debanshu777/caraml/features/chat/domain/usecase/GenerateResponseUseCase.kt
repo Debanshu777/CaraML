@@ -1,6 +1,7 @@
 package com.debanshu777.caraml.features.chat.domain.usecase
 
 import com.debanshu777.caraml.core.data.inference.InferenceRepository
+import com.debanshu777.caraml.core.data.inference.PromptContextFullException
 import com.debanshu777.caraml.core.benchmark.BenchmarkUtils
 import com.debanshu777.caraml.core.platform.AppLogger
 import com.debanshu777.caraml.core.recommendation.InferenceObservationRecorder
@@ -12,7 +13,10 @@ import com.debanshu777.caraml.features.chat.data.TokenTimer
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.StopReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapNotNull
 import kotlin.time.TimeSource
 
 data class GenerationResult(
@@ -28,6 +32,9 @@ class GenerateResponseUseCase(
     companion object {
         private const val TAG = "Inference"
         private const val UI_UPDATE_INTERVAL_MS = 50L
+        private const val MAX_CONTINUATIONS = 2
+        private const val CONTINUE_PROMPT =
+            "Continue the unfinished answer from the exact point it stopped. Write only the next part, without repeating or introducing it."
     }
 
     private fun stopReasonLabel(code: Int): String = when (code) {
@@ -40,6 +47,67 @@ class GenerateResponseUseCase(
     }
 
     suspend operator fun invoke(
+        userPrompt: String,
+        compact: (suspend (answer: String) -> Boolean)? = null,
+        onToken: (thinking: String, output: String, liveStats: LiveGenerationStats) -> Unit,
+    ): GenerationResult {
+        var answer = ""
+        var thoughts = ""
+        var result = segment(userPrompt) { reasoning, text, stats ->
+            thoughts = reasoning
+            answer = text
+            onToken(reasoning, text, stats)
+        }
+        if (compact == null) return result
+
+        // Each decode has its own parser and timing. Only the visible reply spans windows.
+        var intervals = ((result.metrics?.tokenCount ?: 0) - 1).coerceAtLeast(0)
+        repeat(MAX_CONTINUATIONS) {
+            if (result.stopReason != StopReason.CONTEXT_FULL || answer.isBlank()) return result
+            currentCoroutineContext().ensureActive()
+            if (!compact(answer)) return result
+            currentCoroutineContext().ensureActive()
+            val prefix = answer
+            val priorThoughts = thoughts
+            val prior = result.metrics
+            val next = try {
+                segment(CONTINUE_PROMPT) { reasoning, text, stats ->
+                    answer = prefix.joinContinuation(text)
+                    thoughts = priorThoughts.joinContinuation(reasoning)
+                    onToken(thoughts, answer, stats.copy(outputTokenCount = (prior?.tokenCount ?: 0) + stats.outputTokenCount))
+                }
+            } catch (_: PromptContextFullException) {
+                // The original prompt has already produced text. Never retry it as a rejected prefill.
+                return result
+            }
+            val metrics = next.metrics?.let { part ->
+                intervals += part.tokenCount - 1
+                val elapsed = (prior?.generationTimeMs ?: 0L) + part.generationTimeMs
+                InferenceMetrics(
+                    tpotMs = if (intervals > 0) elapsed.toDouble() / intervals else 0.0,
+                    tokenCount = (prior?.tokenCount ?: 0) + part.tokenCount,
+                    generationTimeMs = elapsed,
+                )
+            } ?: prior
+            result = next.copy(
+                metrics = metrics,
+                nativeDecodeNanoseconds = result.nativeDecodeNanoseconds + next.nativeDecodeNanoseconds,
+            )
+            if (answer == prefix && next.stopReason != StopReason.ERROR && next.stopReason != StopReason.CANCELLED) {
+                return result.copy(stopReason = StopReason.CONTEXT_FULL)
+            }
+        }
+        return result
+    }
+
+    private fun String.joinContinuation(part: String): String = when {
+        part.isBlank() -> this
+        part.startsWith(this) -> part
+        isEmpty() || last().isWhitespace() || part.first().isWhitespace() || part.first() in ".,;:!?)]}" -> this + part
+        else -> "$this $part"
+    }
+
+    private suspend fun segment(
         userPrompt: String,
         onToken: (thinking: String, output: String, liveStats: LiveGenerationStats) -> Unit,
     ): GenerationResult {
@@ -75,23 +143,20 @@ class GenerateResponseUseCase(
 
         detailedTimer?.startPrefill()
 
-        fun emit(thinking: String, output: String) {
+        fun liveStats(): LiveGenerationStats {
             val (tokenCount, tokensPerSecond) = timer.buildLiveMetrics()
-            onToken(
-                thinking,
-                output,
-                LiveGenerationStats(
-                    contextUsed = inferenceRepository.getContextUsed(),
-                    contextLimit = contextLimit,
-                    outputTokenCount = tokenCount,
-                    tokensPerSecond = tokensPerSecond,
-                ),
+            return LiveGenerationStats(
+                contextUsed = inferenceRepository.getContextUsed(),
+                contextLimit = contextLimit,
+                outputTokenCount = tokenCount,
+                tokensPerSecond = tokensPerSecond,
             )
         }
 
+        // Count every token on IO. Only a due snapshot and its matching metrics
+        // cross the dispatcher boundary, even if the caller is busy rendering.
         inferenceRepository.generateResponse(userPrompt)
-            .flowOn(Dispatchers.IO)
-            .collect { chunk ->
+            .mapNotNull { chunk ->
                 if (chunk.isTokenEvent) {
                     nativeDecodeNanoseconds = if (
                         chunk.nativeDecodeNanoseconds > Long.MAX_VALUE - nativeDecodeNanoseconds
@@ -108,10 +173,14 @@ class GenerateResponseUseCase(
                 }
                 accumulator.apply(chunk)
                 accumulator.snapshotIfDue(generationStart.elapsedNow().inWholeMilliseconds)
-                    ?.let { emit(it.reasoning, it.content) }
+                    ?.let { it to liveStats() }
+            }
+            .flowOn(Dispatchers.IO)
+            .collect { (snapshot, stats) ->
+                onToken(snapshot.reasoning, snapshot.content, stats)
             }
 
-        accumulator.finalSnapshot()?.let { emit(it.reasoning, it.content) }
+        accumulator.finalSnapshot()?.let { onToken(it.reasoning, it.content, liveStats()) }
 
         val metrics = timer.buildMetrics()
         val stopReason = inferenceRepository.getStopReason()

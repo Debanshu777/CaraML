@@ -65,6 +65,8 @@ class ChatLandscapeImeUiTest {
                                 ), selectedModel = model, topModels = persistentListOf(model)),
                                 onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {},
                                 onNavigateToSearch = {},
+                                activeConversation = ActiveConversation("rotation"),
+                                onNewChat = {},
                                 speechService = remember { ChatWindowUiTest.RenderOnlySpeech() },
                             )
                         }
@@ -76,10 +78,12 @@ class ChatLandscapeImeUiTest {
                 onNodeWithTag("chat-composer").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
                 return layouts.single().layoutInput.softWrap
             }
+            onNodeWithText("Incognito").assertIsOff().assertIsDisplayed()
             onNodeWithTag("chat-composer").performClick().performTextInput("Rotation test draft")
             for (left in listOf(true, false)) {
                 runOnIdle { landscape = true; cutoutLeft = left }
                 waitForIdle()
+                onNodeWithText("Incognito").assertDoesNotExist()
                 onNodeWithTag("chat-composer").assertIsFocused().assertTextContains("Rotation test draft")
                 val field = onNodeWithTag("chat-composer").fetchSemanticsNode().boundsInRoot
                 val actions = onNodeWithTag("chat-composer-actions").fetchSemanticsNode().boundsInRoot
@@ -93,6 +97,7 @@ class ChatLandscapeImeUiTest {
             }
             assertFalse(editorWraps())
             runOnIdle { keyboardVisible = false }
+            onNodeWithText("Incognito").assertIsOff().assertIsDisplayed()
             onNodeWithTag("chat-composer").assertIsFocused().assertTextContains("Rotation test draft")
             assertFalse(editorWraps(), "Back dismissal must not reconfigure the focused editor and restart input")
             runOnIdle { landscape = false }

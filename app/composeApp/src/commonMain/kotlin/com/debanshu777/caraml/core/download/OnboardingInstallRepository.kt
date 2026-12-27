@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Clock
 
 enum class OnboardingInstallStatus {
     NOT_INSTALLED,
@@ -87,7 +86,6 @@ class OnboardingInstallRepository(
     private val storagePaths: StoragePathProvider,
     private val runtimeSupport: OnboardingRuntimeSupport,
     private val scope: CoroutineScope,
-    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val onboardingChatPathRebinder: OnboardingChatCatalogPathRebinder? = null,
 ) {
     private val workflowMutex = Mutex()

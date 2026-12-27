@@ -1457,6 +1457,7 @@ internal fun task6DiffusionPlan(
     height: Int = 512,
     frames: Int = if (mode == DiffusionMode.IMAGE) 1 else 8,
     steps: Int = 20,
+    requiresUserAcceptance: Boolean = false,
 ) = DiffusionRunPlan(
     mode = mode,
     width = width,
@@ -1470,7 +1471,7 @@ internal fun task6DiffusionPlan(
     keepVaeOnCpu = false,
     maxVramBytes = null,
     segmentedCompute = false,
-    requiresUserAcceptance = false,
+    requiresUserAcceptance = requiresUserAcceptance,
     backend = BackendKind.METAL,
     memoryTopology = MemoryTopology.UNIFIED,
     compromises = emptyList(),

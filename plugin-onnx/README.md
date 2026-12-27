@@ -135,5 +135,6 @@ a sparse 3 GiB tensor field without allocating or reading that payload.
 
 ## Recent Changes
 
+- A prompt that leaves no room for decoding throws `OnnxPromptContextFullException` before output on every target. The app can compact and retry a follow-up once. Other argument and inference errors retain their original meaning.
 - Apple builds use the checksum-pinned Microsoft.ML.OnnxRuntime package for the same runtime version. The previous CocoaPods download endpoint failed TLS verification.
 - Android speech and text share the catalog ONNX Runtime version and override. Apple preparation exposes the thin runtime archive for the iOS speech build.

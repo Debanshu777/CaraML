@@ -51,6 +51,43 @@ Keep the repository About text specific: local AI, Kotlin/Compose Multiplatform,
 
 Upload `docs/assets/social-preview.png` in **Settings → General → Social preview** for GitHub link cards. GitHub's repository preview is separate from the documentation site's Open Graph image. Set the About website to the docs URL only after deployment is verified.
 
+## Refresh the app tour
+
+The [app tour](demo.md), [home page](index.md) and repository README share the same dark-mode PNGs in `docs/assets/screenshots/`. Capture the production composables with the sample conversations and model catalog supplied by the JVM tests. From the repository root, run
+
+```bash
+./gradlew :app:composeApp:jvmTest -PcaramlVisualEvidenceDir=build/app-tour \
+  --tests '*SettingsGalleryTest' \
+  --tests '*ModelHubProductionBranchUiTest.catalogAndFiltersUseTheCurrentNavigationShell*' \
+  --tests '*ModelHubVisualEvidenceTest.deviceReadingsAndUnavailableRecoveryAt390*' \
+  --tests '*ModelHubProductionBranchUiTest.downloadsShowsReadinessPerRowWithoutFilterChips*' \
+  --tests '*ConversationLibraryScreenTest' \
+  --tests '*ChatWindowUiTest' \
+  --tests '*KnowledgeGraphUiTest' \
+  --tests '*ChatGenerationUiTest'
+```
+
+Open the PNGs in `build/app-tour/` and check labels, bottom controls and the selected topic before copying them. Check that chat fixtures supply an active conversation, the Incognito switch and the pencil beside a prompt, including during generation when these controls are disabled. The chat window tests also cover light mode and large text. Use the dark, 100% examples for the public tour. Keep real conversations and personal device information out of the gallery.
+
+| Test output, without the `.png` extension | Published filename, without the `.png` extension |
+| --- | --- |
+| `setup-welcome` | `app-setup` |
+| `models-390` | `app-models` |
+| `models-1100` | `app-models-wide` |
+| `brand-390-device` | `app-device` |
+| `settings` | `app-settings` |
+| `settings-privacy` | `app-privacy` |
+| `window-dark-376-740-1.0-generating` | `chat-ribbon-generating` |
+| `create-Image` | `starter-images` |
+| `create-Video` | `starter-videos` |
+| `library-compact` | `app-downloads` |
+| `window-dark-376-740-1.0-empty` | `chat-ribbon-welcome` |
+| `all-chats`, `chat-markdown`, `chat-writing`, `chat-complete` | Keep each original name |
+| `context-376-collapsed`, `context-376-expanded` | Keep each original name |
+| `graph-phone`, `graph-branch`, `graph-selected`, `graph-wide` | Keep each original name |
+
+Review the README links, image descriptions and captions together. Build the site in strict mode, run the site checker, then check the gallery on both narrow and wide screens. If you replace a device recording, update its date, model and capture notes separately.
+
 ## Demo and evidence
 
 The cover uses an original blue-flower image processed with [Paper's Lens Distortion shader](https://shaders.paper.design/lens-distortion). Keep the masthead compact: an upright CaraML wordmark and a factual subtitle on the left, with the flower filling the right side. The docs open into standard project documentation with direct setup links. Use the blue palette and flower texture in the product cards and video. Flow remains the small blue wave avatar in `docs/assets/flow.svg`. This artwork applies to the README and docs; the app retains its current branding.
@@ -74,7 +111,7 @@ python tools/docs/render_readme.py
 
 The renderer uses the bundled Bricolage Grotesque and DM Sans fonts as outlines and writes the 1600 × 560 `readme-banner.png`, its lighter WebP preview, `blue-flower-lens.webp`, and the 1200 × 630 `social-preview.png`. `grain_pattern()` adds reproducible fine grain beneath the lettering; adjust its opacity and scale to tune the texture without softening text. The intermediate SVG stays in ignored `build/artwork/`. The README loads WebP and links to the full PNG. Published pages use a static shader export: no WebGL runtime, animation, or remote image/font request is needed. Documentation text uses system fonts.
 
-Regenerate the store-style product screenshots with:
+The [capture archive](capture-archive.md#product-screenshots) preserves the earlier store cards. To reproduce those historical cards, run
 
 ```bash
 python tools/docs/render_product_shots.py
@@ -82,6 +119,6 @@ python tools/docs/render_product_shots.py
 
 The renderer composes SVG layouts around the original PNG captures, then exports 1080 × 1920 RGB PNGs and 540 × 960 WebP previews into `docs/assets/product/`. Editable layout code lives in `tools/docs/render_product_shots.py`; intermediate SVGs stay in ignored `build/product/`. CairoSVG needs a system Cairo library (`brew install cairo` on macOS or `sudo apt install libcairo2` on Debian/Ubuntu). If macOS cannot locate it, prefix the rendering command with `DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib"`. Review all four cards after editing copy or replacing captures; keep app pixels and feature claims faithful to the source screens.
 
-Keep the [demo transcript and capture notes](demo.md) synchronized with the media. Use actual app captures and public sample prompts. Clearly identify edited pacing; do not use launch-video timing as a throughput claim. Keep large raw recordings and model weights out of Git.
+Keep the [demo transcript and capture notes](capture-archive.md) synchronized with the media. Use actual app captures and public sample prompts. Clearly identify edited pacing; do not use launch-video timing as a throughput claim. Keep large raw recordings and model weights out of Git.
 
 The documentation organization takes inspiration from [FileKit's clear setup and documentation links](https://github.com/vinceglb/FileKit), [XCalendar's platform captures](https://github.com/Debanshu777/XCalendar), and [Brag's short product-video structure](https://github.com/latent-spaces/brag). CaraML's visual composition is defined above; keep future artwork consistent with it.

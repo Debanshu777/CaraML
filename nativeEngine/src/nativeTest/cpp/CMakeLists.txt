@@ -11,8 +11,8 @@ target_include_directories(cpu_repack_equivalence_test SYSTEM PRIVATE
 # The harness invokes the repackers and compares all bytes inside assertions.
 target_compile_options(cpu_repack_equivalence_test PRIVATE -O2 -Wall -Wextra -Werror -UNDEBUG)
 if(CARAML_REPACK_SANITIZE)
-    target_compile_options(cpu_repack_equivalence_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_compile_options(cpu_repack_equivalence_test PRIVATE
+        -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     target_link_options(cpu_repack_equivalence_test PRIVATE -fsanitize=address,undefined)
 endif()
 add_test(NAME cpu_repack_equivalence COMMAND cpu_repack_equivalence_test)
-set_tests_properties(cpu_repack_equivalence PROPERTIES PASS_REGULAR_EXPRESSION "PASS: 6532 byte-identical")

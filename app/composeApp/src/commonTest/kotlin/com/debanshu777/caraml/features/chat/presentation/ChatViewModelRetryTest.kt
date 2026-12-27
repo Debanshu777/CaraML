@@ -3,6 +3,7 @@ package com.debanshu777.caraml.features.chat.presentation
 import com.debanshu777.caraml.core.data.inference.DiffusionInferenceRepository
 import com.debanshu777.caraml.core.data.inference.InferenceRepository
 import com.debanshu777.caraml.core.data.inference.ModelLoadResult
+import com.debanshu777.caraml.core.data.inference.PromptContextFullException
 import com.debanshu777.caraml.core.data.settings.SettingsRepository
 import com.debanshu777.caraml.core.media.GeneratedMediaStore
 import com.debanshu777.caraml.core.platform.BackendKind
@@ -37,7 +38,12 @@ import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelRepository
 import com.debanshu777.caraml.core.storage.localmodel.ModelType
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
+import com.debanshu777.caraml.features.chat.data.ChatMessage
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
+import com.debanshu777.caraml.features.chat.data.history.ChatHistoryDao
+import com.debanshu777.caraml.features.chat.data.history.ChatRecall
+import com.debanshu777.caraml.features.chat.data.history.ChatThread
+import com.debanshu777.caraml.features.chat.data.history.StoredMessage
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.usecase.GenerateResponseUseCase
 import com.debanshu777.caraml.features.chat.domain.usecase.GetAvailableModelsUseCase
@@ -58,6 +64,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -68,10 +75,251 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelRetryTest {
+    @Test
+    fun stoppingARecalledAnswerKeepsTheSourceWhenReopened() = runTest {
+        val rows = RecordingHistory()
+        val history = object : ChatHistoryDao by rows {
+            override suspend fun recall(query: String, excludeId: String) =
+                ChatRecall("source", "Rover notes", "The rover project codename is Juniper.")
+        }
+        withRecallModel({ history }) { vm, inference ->
+            val id = vm.conversations.active.value.id
+            inference.response = flow {
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "Juniper"))
+                awaitCancellation()
+            }
+            vm.sendMessage("What is our rover called?")
+            vm.streamingState.first { it.streamingText == "Juniper" }
+            vm.cancelGeneration()
+            advanceUntilIdle()
+            assertEquals("source", rows.messages(id).last().sourceChatId)
+            vm.newConversation(false)
+            vm.openConversation(id)
+            advanceUntilIdle()
+            val reply = vm.transcript.value.last()
+            assertEquals(MessageDelivery.Stopped, reply.delivery)
+            assertEquals("Juniper", reply.text)
+            assertEquals("source", reply.sourceChatId)
+        }
+    }
+
+    @Test
+    fun recalledFactsReachOnlyTheModelAndTheVisibleAnswerLinksToItsSource() = runTest {
+        val rows = RecordingHistory()
+        val question = "  What is the rover project codename?  "
+        val note = ChatRecall("source", "Rover notes", "The rover project codename is Juniper.")
+        val history = object : ChatHistoryDao by rows {
+            override suspend fun recall(query: String, excludeId: String): ChatRecall? {
+                assertTrue(excludeId != note.id)
+                return note.takeIf { query == question }
+            }
+        }
+        withRecallModel({ history }) { vm, inference ->
+            val id = vm.conversations.active.value.id
+            val answer = vm.sendAndFinish(question)
+            runCurrent()
+            assertEquals(note.prompt(question), inference.prompts.single())
+            assertTrue(inference.prompts.single().contains(note.excerpt))
+            assertEquals(note.id, answer.sourceChatId)
+            assertEquals(listOf(question, "A complete answer"), rows.messages(id).map { it.text })
+            assertEquals(listOf(null, note.id), rows.messages(id).map { it.sourceChatId })
+            assertEquals(question.trim(), rows.thread(id)?.title)
+
+            val followUp = "How does a sundial work?"
+            assertNull(vm.sendAndFinish(followUp).sourceChatId)
+            assertEquals(followUp, inference.prompts.last())
+            assertEquals("User: $question\nAssistant: A complete answer", inference.restoredExchanges.single())
+            assertFalse(inference.restoredExchanges.single().contains(note.excerpt))
+            vm.deleteConversation(note.id)
+            runCurrent()
+            assertTrue(vm.transcript.value.all { it.sourceChatId == null })
+        }
+    }
+
+    @Test
+    fun directNumberLookupsCannotSaveAnInventedCalculationAsTheAnswer() = runTest {
+        val rows = RecordingHistory()
+        val fact = ChatRecall("garden", "Willow", "The Willow garden has 18 lavender plants in raised beds.")
+        val history = object : ChatHistoryDao by rows {
+            override suspend fun recall(query: String, excludeId: String) = fact
+        }
+        withRecallModel({ history }) { vm, inference ->
+            val question = "How many lavender plants are in the Willow garden?"
+            inference.response = flow {
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "There are 18 in raised beds. "))
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "Subtract 18 from 72 to get 54."))
+            }
+            val answer = vm.sendAndFinish(question)
+            runCurrent()
+            assertEquals("garden", answer.sourceChatId)
+            assertEquals("From your saved chat\n\n> ${fact.excerpt}", answer.text)
+            assertEquals(answer.text, rows.messages(vm.conversations.active.value.id).last().text)
+            assertEquals(MessageDelivery.Complete, answer.delivery)
+            assertEquals("There are 18 plants.", fact.checkNumbers("There are 18 plants."))
+            assertFalse(fact.isNumberLookup("How many plants would be left if we gave half away?"))
+            assertFalse(fact.isNumberLookup("How many more if we buy 6 plants?"))
+        }
+    }
+
+    @Test
+    fun incognitoNeverResolvesStorageOrUsesAPreviousSavedFact() = runTest {
+        var accesses = 0
+        val dao = object : ChatHistoryDao by RecordingHistory() {
+            override suspend fun recall(query: String, excludeId: String) = ChatRecall("other", "Plans", "Rover is Juniper.")
+        }
+        withRecallModel({ accesses++; dao }) { vm, inference ->
+            assertEquals("other", vm.sendAndFinish("What is our rover called?").sourceChatId)
+            runCurrent()
+            val before = accesses
+            vm.newConversation(temporary = true)
+            assertTrue(vm.conversations.active.value.temporary)
+            assertTrue(vm.transcript.value.isEmpty())
+            val privateQuestion = "Repeat the rover codename"
+            assertNull(vm.sendAndFinish(privateQuestion).sourceChatId)
+            runCurrent()
+            assertEquals(before, accesses)
+            assertEquals(privateQuestion, inference.prompts.last())
+            assertEquals("", inference.restoredExchanges.last())
+        }
+    }
+
+    @Test
+    fun unavailableHistoryAndLimitedContextFallBackToTheOriginalQuestion() = runTest {
+        val question = "Which rover project?"
+        val note = ChatRecall("other", "Rover", "Our rover project is called Juniper.")
+        var attempts = 0
+        val dao = object : ChatHistoryDao by RecordingHistory() {
+            override suspend fun recall(query: String, excludeId: String): ChatRecall {
+                if (++attempts == 1) error("History unavailable")
+                return note
+            }
+        }
+        withRecallModel({ dao }) { vm, inference ->
+            assertNull(vm.sendAndFinish(question).sourceChatId)
+            inference.usedTokens = 3_780
+            assertNull(vm.sendAndFinish(question).sourceChatId)
+            assertEquals(listOf(question, question), inference.prompts)
+            assertEquals(2, attempts)
+            inference.usedTokens = 0
+            inference.response = flow {
+                if (inference.prompts.last() != question) throw PromptContextFullException()
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "Plain reply"))
+            }
+            val answer = vm.sendAndFinish(question)
+            assertEquals(MessageDelivery.Complete, answer.delivery)
+            assertNull(answer.sourceChatId)
+            assertEquals("Plain reply", answer.text)
+            assertEquals(listOf(note.prompt(question), question), inference.prompts.takeLast(2))
+            assertEquals(6, vm.transcript.value.size)
+        }
+    }
+
+    @Test
+    fun prefillReportsPreparedContextBeforeAnyOutput() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.usedTokens = 414
+            inference.response = flow { awaitCancellation() }
+            vm.sendMessage("Which planet?")
+            runCurrent()
+            val stats = requireNotNull(vm.streamingState.value.liveStats)
+            assertEquals(414, stats.contextUsed)
+            assertEquals(4096, stats.contextLimit)
+            assertEquals(0, stats.outputTokenCount)
+            vm.cancelGeneration()
+            runCurrent()
+            assertNull(vm.streamingState.value.liveStats)
+        }
+    }
+
+    @Test
+    fun rejectedFollowUpCompactsPriorTurnsAndRetriesOnlyOnce() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            vm.sendAndFinish("Tell me about Mars")
+            inference.response = flow {
+                if (inference.prompts.size == 2) throw PromptContextFullException()
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "It has two moons"))
+            }
+            val answer = vm.sendAndFinish("How many moons?")
+            assertEquals("It has two moons", answer.text)
+            assertEquals(listOf("Tell me about Mars", "How many moons?", "How many moons?"), inference.prompts)
+            assertEquals("User: Tell me about Mars\nAssistant: A complete answer", inference.restoredExchanges.last())
+            assertEquals(4, vm.transcript.value.size)
+            inference.response = flow { throw PromptContextFullException() }
+            assertEquals(MessageDelivery.Error, vm.sendAndFinish("Still too big").delivery)
+            assertEquals(2, inference.prompts.count { it == "Still too big" })
+        }
+    }
+
+    @Test
+    fun cancellingDuringRecallDoesNotStartInferenceOrLeaveTheTurnReserved() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val history = object : ChatHistoryDao by RecordingHistory() {
+            override suspend fun recall(query: String, excludeId: String): ChatRecall? {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        withRecallModel({ history }) { vm, inference ->
+            vm.sendMessage("Recall my rover project")
+            started.await()
+            vm.cancelGeneration()
+            runCurrent()
+            assertTrue(inference.prompts.isEmpty())
+            assertEquals(MessageDelivery.Stopped, vm.transcript.value.last().delivery)
+            assertNull(vm.transcript.value.last().sourceChatId)
+            assertFalse(assertIs<ChatUiState.Ready>(vm.uiState.value).isGenerating)
+        }
+    }
+
+    private suspend fun ChatViewModel.sendAndFinish(question: String): ChatMessage {
+        val expected = transcript.value.size + 2
+        sendMessage(question)
+        // A new thread may have the same message count as the previous UI snapshot.
+        val replyId = transcript.value.last().id
+        val state = uiState.first {
+            it is ChatUiState.Ready && !it.isGenerating && it.messages.size == expected &&
+                it.messages.last().id == replyId && it.messages.last().delivery != null
+        }
+        return assertIs<ChatUiState.Ready>(state).messages.last()
+    }
+
+    private suspend fun TestScope.withRecallModel(
+        provider: () -> ChatHistoryDao,
+        block: suspend (ChatViewModel, RecordingInferenceRepository) -> Unit,
+    ) {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val model = textModel()
+            val request = loadRequest(model, "fresh-cpu", BackendKind.CPU)
+            val inference = RecordingInferenceRepository(request)
+            val local = LocalModelRepository(StaticLocalModelDao(model))
+            val vm = ChatViewModel(
+                getAvailableModels = GetAvailableModelsUseCase(local, ChatConfig()),
+                generateResponse = GenerateResponseUseCase(inference),
+                manageContext = ManageContextUseCase(inference, ChatConfig()),
+                trackModelUsage = TrackModelUsageUseCase(local),
+                inferenceRepository = inference,
+                diffusionRepository = DiffusionInferenceRepository(DiffusionRunner(), DeviceCapabilities(), StaticSettingsRepository()),
+                generatedMediaStore = GeneratedMediaStore(baseDirectory = "/tmp", sessionId = "recall"),
+                installedModelLoadRequestResolver = RecordingResolver(ArrayDeque(listOf(InstalledModelLoadResolution.Ready(request)))),
+                modelLoadDispatcher = dispatcher,
+                releaseDiffusionModel = {},
+                historyProvider = provider,
+            )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+            advanceUntilIdle()
+            block(vm, inference)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun frequentChatModelsDoNotHideImageAndVideoInventory() = runTest {
         val textModels = (1L..4L).map { id -> textModel().copy(id = id, modelType = ModelType.TEXT) }
@@ -147,6 +395,7 @@ class ChatViewModelRetryTest {
 
             // The prompt is reserved synchronously. Stop without requiring a native model.
             assertTrue(open(GenerationMode.Image).messages.isEmpty())
+            val imageId = viewModel.conversations.active.value.id
             viewModel.sendMessage("Image prompt")
             viewModel.cancelGeneration()
             if (runner.supportsVideoGeneration()) {
@@ -168,13 +417,48 @@ class ChatViewModelRetryTest {
             assertEquals("", inference.restoredExchanges.last())
             viewModel.openConversation(savedId)
             advanceUntilIdle()
-            assertEquals(listOf(2, 2), history.batchSizes)
+            assertEquals(4, history.messages(savedId).size)
+            assertEquals(GenerationMode.Image, history.thread(imageId)?.mode)
+            assertEquals("Image prompt", history.messages(imageId).first().text)
+            assertEquals("Stopped", history.messages(imageId).last().delivery)
             assertEquals("Text question", viewModel.transcript.value.first().text)
             viewModel.sendMessage("Reopened")
             viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 6 }
             assertTrue("Continue" in inference.restoredExchanges.last())
             assertTrue("Private" !in inference.restoredExchanges.last())
             assertEquals("Image prompt", open(GenerationMode.Image).messages.first().text)
+
+            viewModel.newConversation(temporary = true)
+            val privateImage = viewModel.conversations.active.value
+            assertEquals(GenerationMode.Image, privateImage.mode)
+            viewModel.sendMessage("Private image")
+            viewModel.cancelGeneration()
+            viewModel.openConversation(savedId, GenerationMode.Text)
+            advanceUntilIdle()
+            assertEquals(savedId, viewModel.conversations.active.value.id)
+            assertEquals(6, viewModel.transcript.value.size)
+            assertTrue(history.messages(privateImage.id).isEmpty())
+            assertEquals("Private image", open(GenerationMode.Image).messages.first().text)
+            assertEquals(privateImage, viewModel.conversations.active.value)
+
+            inventory.value = emptyList()
+            advanceUntilIdle()
+            assertIs<ChatUiState.NoModels>(viewModel.uiState.value)
+            val savedVideo = ChatThread("video-history", "Travel", 1, mode = GenerationMode.Video)
+            history.save(savedVideo, listOf(StoredMessage(savedVideo.id, 0, "q", "User", "Moving train")))
+            viewModel.openConversation(savedVideo.id, GenerationMode.Video)
+            advanceUntilIdle()
+            assertEquals(GenerationMode.Video, viewModel.generationMode.value)
+            assertEquals(savedVideo.id, viewModel.conversations.active.value.id)
+            assertEquals("Moving train", viewModel.transcript.value.single().text)
+            // The original single-argument entry point resolves mode from Room too.
+            viewModel.openConversation(imageId)
+            advanceUntilIdle()
+            assertEquals(GenerationMode.Image, viewModel.generationMode.value)
+            assertEquals("Image prompt", viewModel.transcript.value.first().text)
+            viewModel.setGenerationMode(GenerationMode.Text)
+            assertEquals(savedId, viewModel.conversations.active.value.id)
+            assertEquals("Reopened", viewModel.transcript.value[4].text)
         } finally {
             Dispatchers.resetMain()
         }
@@ -188,13 +472,16 @@ class ChatViewModelRetryTest {
             val persistedInventory = CompletableDeferred<Unit>()
             val releaseFinished = CompletableDeferred<Unit>()
             val model = textModel()
-            val request = loadRequest(model, "unused", BackendKind.CPU)
+            val request = loadRequest(model, "first", BackendKind.CPU)
             val inference = RecordingInferenceRepository(request)
-            val resolver = RecordingResolver(ArrayDeque())
+            val resolver = RecordingResolver(ArrayDeque(listOf(InstalledModelLoadResolution.Ready(request))))
+            val installed = CompletableDeferred<Unit>()
             val dao = object : LocalModelDao by StaticLocalModelDao(model) {
                 override fun getAllDownloadedFiles(): Flow<List<LocalModelEntity>> = flow {
                     persistedInventory.await()
                     emit(emptyList())
+                    installed.await()
+                    emit(listOf(model))
                 }
             }
             val localModels = LocalModelRepository(dao)
@@ -223,8 +510,15 @@ class ChatViewModelRetryTest {
             advanceUntilIdle()
             assertIs<ChatUiState.NoModels>(viewModel.uiState.value)
             assertTrue(viewModel.inventoryInitialized.value, "A persisted empty inventory is a valid ready state")
+            viewModel.onAppBackgrounded()
+            advanceUntilIdle()
+            installed.complete(Unit)
+            advanceUntilIdle()
             assertEquals(0, resolver.calls)
             assertTrue(inference.loadedAssessmentKeys.isEmpty())
+            viewModel.onAppForegrounded()
+            advanceUntilIdle()
+            assertEquals(listOf("first"), inference.loadedAssessmentKeys)
         } finally {
             Dispatchers.resetMain()
         }
@@ -402,6 +696,74 @@ class ChatViewModelRetryTest {
     }
 
     @Test
+    fun compactedReplyKeepsOneMessageAcrossParserResyncAndCountsAllSegments() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.response = flow {
+                if (inference.prompts.size == 1) {
+                    inference.responseStopReason = StopReason.CONTEXT_FULL
+                    emit(InferenceChunk("thinking", "The planet is"))
+                } else {
+                    inference.responseStopReason = StopReason.EOG
+                    emit(InferenceChunk("", "Pluto"))
+                    emit(InferenceChunk("", "Mars.", contentResync = true, isTokenEvent = false))
+                }
+            }
+            val message = vm.sendAndFinish("Where are we?")
+            assertEquals(MessageDelivery.Complete, message.delivery)
+            assertEquals("The planet is Mars.", message.text)
+            assertEquals("thinking", message.thinking)
+            assertEquals(2, message.inferenceMetrics?.tokenCount)
+            assertEquals(listOf("Where are we?", "The planet is Mars."), vm.transcript.value.map { it.text })
+            assertEquals("User: Where are we?\nAssistant: The planet is", inference.restoredExchanges.last())
+            assertEquals(2, inference.prompts.size)
+        }
+    }
+
+    @Test
+    fun stoppingDuringCompactionPreservesThePartialReplyAndNeverResumes() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.aboveThreshold = false
+            inference.responseStopReason = StopReason.CONTEXT_FULL
+            inference.resetGate = CompletableDeferred()
+            vm.sendMessage("Tell a story")
+            inference.resetStarted.await()
+            assertTrue(vm.streamingState.value.isCompacting)
+            assertEquals("A complete answer", vm.streamingState.value.streamingText)
+            val reserved = vm.transcript.value.last().id
+            vm.cancelGeneration()
+            inference.resetGate!!.complete(Unit)
+            vm.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 2 }
+            assertEquals(listOf("Tell a story"), inference.prompts)
+            val stopped = vm.transcript.value.last()
+            assertEquals(reserved, stopped.id)
+            assertEquals("A complete answer", stopped.text)
+            assertEquals(MessageDelivery.Stopped, stopped.delivery)
+        }
+    }
+
+    @Test
+    fun repeatedFullWindowsAreBoundedAndRejectedContinuationsNeverReplayThePrompt() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.responseStopReason = StopReason.CONTEXT_FULL
+            inference.response = flow { emit(InferenceChunk("", "part${inference.prompts.size}")) }
+            val limited = vm.sendAndFinish("Write a long story")
+            assertEquals(MessageDelivery.ContextLimit, limited.delivery)
+            assertEquals("part1 part2 part3", limited.text)
+            assertEquals(3, limited.inferenceMetrics?.tokenCount)
+            assertEquals(3, inference.prompts.size)
+            inference.response = flow {
+                if (inference.prompts.last() != "Next") throw PromptContextFullException()
+                emit(InferenceChunk("", "Saved text"))
+            }
+            val rejected = vm.sendAndFinish("Next")
+            assertEquals(MessageDelivery.ContextLimit, rejected.delivery)
+            assertEquals("Saved text", rejected.text)
+            assertEquals(1, inference.prompts.count { it == "Next" })
+            assertEquals(4, vm.transcript.value.size)
+        }
+    }
+
+    @Test
     fun tokenAndContextLimitsPreserveTextAndNeverReportAnEmptyAnswerAsComplete() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -480,6 +842,7 @@ class ChatViewModelRetryTest {
             advanceUntilIdle()
             val prompt = "explain ADMX in more details"
             viewModel.sendMessage(prompt)
+            inference.resetStarted.await()
             runCurrent()
             val busy = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
             assertTrue(busy.isGenerating, "Compression must reserve the turn before it suspends")
@@ -507,9 +870,14 @@ class ChatViewModelRetryTest {
             assertTrue(assertIs<ChatUiState.Ready>(viewModel.uiState.value).isGenerating)
             assertTrue(viewModel.streamingState.value.isCompacting)
             viewModel.sendMessage("must not interleave")
+            inference.responseStopReason = StopReason.EOG
+            inference.response = flow { emit(InferenceChunk("", "continues")) }
             inference.resetGate!!.complete(Unit)
             viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating }
-            assertEquals(listOf(prompt, "follow-up"), inference.prompts)
+            assertEquals(listOf(prompt, "follow-up"), inference.prompts.take(2))
+            assertEquals(3, inference.prompts.size)
+            assertEquals("A complete answer continues", viewModel.transcript.value.last().text)
+            assertEquals(4, viewModel.transcript.value.size)
             assertEquals(2, inference.resetCalls)
 
             viewModel.sendMessage("cancel before the coroutine starts")
@@ -520,7 +888,7 @@ class ChatViewModelRetryTest {
                 MessageDelivery.Stopped,
                 assertIs<ChatUiState.Ready>(viewModel.uiState.value).messages.last().delivery,
             )
-            assertEquals(listOf(prompt, "follow-up"), inference.prompts)
+            assertEquals(3, inference.prompts.size)
         } finally {
             Dispatchers.resetMain()
         }
@@ -628,7 +996,7 @@ class ChatViewModelRetryTest {
     }
 
     @Test
-    fun postAssessmentCpuAlternativeWaitsForExplicitUserAcceptance() = runTest {
+    fun postAssessmentCpuAlternativeLoadsOnceAndNoticeIsBoundToItsAttempt() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         try {
@@ -672,16 +1040,14 @@ class ChatViewModelRetryTest {
 
             advanceUntilIdle()
 
-            val action = assertIs<PendingLoadAction.AcceptSafeAlternative>(
-                assertIs<ChatUiState.LoadActionRequired>(viewModel.uiState.value).action,
-            )
-            assertEquals(cpuRequest, action.saferRequest)
-            assertEquals(emptyList(), inference.loadedAssessmentKeys)
-
-            viewModel.acceptSaferPlan()
+            val ready = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            val loadId = requireNotNull(ready.optimizedLoadId)
+            viewModel.dismissOptimizationNotice(loadId - 1)
             advanceUntilIdle()
-
-            assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            assertEquals(ready, viewModel.uiState.value)
+            viewModel.dismissOptimizationNotice(loadId)
+            advanceUntilIdle()
+            assertEquals(ready.copy(optimizedLoadId = null), viewModel.uiState.value)
             assertEquals(listOf("post-release-cpu"), inference.loadedAssessmentKeys)
             collection.cancel()
         } finally {
@@ -745,17 +1111,8 @@ class ChatViewModelRetryTest {
             viewModel.retryCurrentModel()
             advanceUntilIdle()
 
-            val action = assertIs<ChatUiState.LoadActionRequired>(viewModel.uiState.value).action
-            val alternative = assertIs<PendingLoadAction.AcceptAlternative>(action)
-            assertEquals("fresh-gpu", alternative.original.assessmentKey)
-            assertEquals("fresh-cpu", alternative.saferRequest.assessmentKey)
-            assertEquals(2, resolver.calls)
-            assertEquals(listOf("restored", "fresh-gpu"), inference.loadedAssessmentKeys)
-
-            viewModel.acceptSaferPlan()
-            advanceUntilIdle()
-
-            assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            val ready = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
+            assertTrue(ready.optimizedLoadId != null)
             assertEquals(
                 listOf("restored", "fresh-gpu", "fresh-cpu"),
                 inference.loadedAssessmentKeys,
@@ -813,6 +1170,7 @@ private class RecordingInferenceRepository(
     var cancelCalls = 0
     var resetGate: CompletableDeferred<Unit>? = null
     var resetCalls = 0
+    var usedTokens = 0
     var aboveThreshold = true
     var responseStopReason = 0
     var resetStarted = CompletableDeferred<Unit>()
@@ -850,7 +1208,7 @@ private class RecordingInferenceRepository(
         return response
     }
     override fun cancelGeneration() { cancelCalls++ }
-    override fun getContextUsed(): Int = 0
+    override fun getContextUsed(): Int = usedTokens
     override fun getContextLimit(): Int = 4_096
     override fun getStopReason(): Int = responseStopReason
     override fun isContextAboveThreshold(): Boolean = aboveThreshold && resetGate != null

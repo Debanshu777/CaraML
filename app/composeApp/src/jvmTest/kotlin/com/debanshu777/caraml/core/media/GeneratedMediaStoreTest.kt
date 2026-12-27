@@ -17,10 +17,70 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GeneratedMediaStoreTest {
+    @Test
+    fun failedPublicationRollsBackOnlyNewFilesAndRetryCanCopyFromSavedMedia() = runTest {
+        val base = Files.createTempDirectory("caraml-retained-media")
+        val store = GeneratedMediaStore(base.toString(), "write")
+        try {
+            val image = store.saveImage("image", byteArrayOf(1))
+            val frames = store.saveVideo("video", listOf(byteArrayOf(2), byteArrayOf(3)))
+            store.retain("thread", mapOf("image" to listOf(image))) {}
+            assertFailsWith<IllegalStateException> {
+                store.retain("thread", mapOf("video" to frames)) { error("Room write failed") }
+            }
+            assertNull(store.savedPaths("thread", "video", 1))
+            val saved = assertNotNull(store.savedPaths("thread", "image", 1))
+            assertContentEquals(byteArrayOf(1), store.read(saved.single()))
+            store.retain("thread", mapOf("video" to frames)) {}
+            assertEquals(2, store.savedPaths("thread", "video", 2)?.size)
+            store.retain("child", mapOf("new-id" to saved)) {}
+            store.deleteHistory("thread")
+            store.clear()
+            val child = assertNotNull(store.savedPaths("child", "new-id", 1))
+            assertContentEquals(byteArrayOf(1), store.read(child.single()))
+        } finally {
+            store.clear()
+            base.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun historyRejectsTraversalOversizedCountsAndSymlinksOnReadWriteAndDeletion() = runTest {
+        val base = Files.createTempDirectory("caraml-history-root")
+        val outside = Files.createTempDirectory("caraml-history-outside")
+        val store = GeneratedMediaStore(base.toString(), "write")
+        try {
+            val image = store.saveImage("src", byteArrayOf(1))
+            assertFailsWith<IllegalArgumentException> {
+                store.retain("../outside", mapOf("image" to listOf(image))) {}
+            }
+            assertNull(store.savedPaths("thread", "../outside", 1))
+            assertNull(store.savedPaths("thread", "image", Int.MAX_VALUE))
+            val folder = base.resolve("chat-media").createDirectories()
+            val external = outside.resolve("image.0000.png")
+            external.writeBytes(byteArrayOf(99))
+            val link = folder.resolve("thread")
+            runCatching { link.createSymbolicLinkPointingTo(outside) }.getOrElse { return@runTest }
+            assertNull(store.savedPaths("thread", "image", 1))
+            assertNull(store.read(link.resolve("image.0000.png").toString()))
+            assertFailsWith<IllegalStateException> {
+                store.retain("thread", mapOf("other" to listOf(image))) {}
+            }
+            store.deleteHistory("thread")
+            assertTrue(external.exists())
+            assertFalse(outside.resolve("other.0000.png").exists())
+        } finally {
+            store.clear()
+            base.toFile().deleteRecursively()
+            outside.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun savesReadsAndClearsSessionMedia() = runTest {
         val base = Files.createTempDirectory("caraml-media-test")

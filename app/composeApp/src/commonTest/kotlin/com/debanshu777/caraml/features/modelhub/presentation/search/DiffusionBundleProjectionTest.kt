@@ -82,6 +82,34 @@ class DiffusionBundleProjectionTest {
     }
 
     @Test
+    fun completedCancellationLetsTheSameBundleBeInstalledAgain() {
+        val primary = ui(identity("checkpoint.safetensors"))
+        val metadata = buildDeterministicDiffusionBundleMetadata(listOf(primary), emptyList(), null, null, null)
+        val running = snapshot("cancelled", metadata, DownloadArtifactState.RUNNING)
+        val cancelled = running.copy(
+            state = DownloadBatchState.CANCELLED,
+            userIntent = DownloadUserIntent.CANCEL,
+            artifacts = running.artifacts.map {
+                it.copy(state = DownloadArtifactState.CANCELLED, userIntent = DownloadUserIntent.CANCEL)
+            },
+        )
+        fun project(cleanupPending: Boolean, file: GgufFileUiState) = projectDetailDownloads(
+            batches = listOf(cancelled.copy(cancellationCleanupPending = cleanupPending)),
+            currentRequestBundles = mapOf(requireNotNull(primary.artifact) to requests(metadata)),
+            files = listOf(file),
+            components = emptyList(),
+            selectedPath = primary.path,
+        ).files.single()
+
+        val pending = project(true, primary)
+        assertTrue(assertNotNull(pending.durableControl).cancellationPending)
+        val cleaned = project(false, pending)
+        val control = assertNotNull(cleaned.durableControl)
+        assertEquals(DownloadBatchState.CANCELLED, control.batchState)
+        assertFalse(control.cancellationPending)
+    }
+
+    @Test
     fun losingTheDurableObservationClearsProgressAndControls() {
         val primary = ui(identity("checkpoint.safetensors"))
         val exact = buildDeterministicDiffusionBundleMetadata(

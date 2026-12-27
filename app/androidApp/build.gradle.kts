@@ -88,6 +88,7 @@ dependencies {
     "benchmarkImplementation"(project(":plugin-llama"))
     "benchmarkImplementation"(project(":plugin-speech"))
     "benchmarkImplementation"(project(":plugin-onnx"))
+    debugImplementation(libs.androidx.room.runtime)
     debugImplementation(project(":model-discovery"))
     debugImplementation(project(":plugin-diffusion"))
     implementation(project(":app:composeApp"))

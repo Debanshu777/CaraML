@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.ui.components.AppBarIconSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,7 +33,7 @@ internal fun ModelSearchAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 22.dp,
+    iconSize: Dp = AppBarIconSize,
     badge: Int? = null,
     compactBadge: Boolean = false,
     badgeDescription: String = "",

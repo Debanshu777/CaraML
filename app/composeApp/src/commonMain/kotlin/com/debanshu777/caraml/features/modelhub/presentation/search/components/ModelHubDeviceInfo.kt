@@ -44,6 +44,7 @@ import com.debanshu777.caraml.core.platform.ThermalState
 import com.debanshu777.caraml.core.recommendation.RecommendationProfile
 import com.debanshu777.caraml.core.rating.ui.formatStorageBytes
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.ui.components.AppBarIconSize
 import com.debanshu777.caraml.core.ui.components.BrandIconButton
 import com.debanshu777.caraml.core.ui.components.BrandPageHeader
 import com.debanshu777.caraml.core.ui.components.CaraMLPane
@@ -98,7 +99,7 @@ internal fun ModelHubDeviceInfo(
                 navigationContentDescription = backContentDescription,
                 actions = {
                     BrandIconButton(onClick = onRefresh, modifier = Modifier.size(AppTheme.spacing.spacing48)) {
-                        Icon(AppIcons.Refresh, contentDescription = "Refresh device info", modifier = Modifier.size(22.dp))
+                        Icon(AppIcons.Refresh, contentDescription = "Refresh device info", modifier = Modifier.size(AppBarIconSize))
                     }
                 },
             )
@@ -187,7 +188,7 @@ internal fun ModelHubBackHeader(onBack: () -> Unit, contentDescription: String =
         horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
     ) {
         BrandIconButton(onClick = onBack, modifier = Modifier.size(AppTheme.spacing.spacing48).semantics { this.contentDescription = contentDescription }) {
-            Icon(AppIcons.Back, contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(AppIcons.Back, contentDescription = null, modifier = Modifier.size(AppBarIconSize))
         }
         label?.let { Text(it, style = AppTheme.typography.bodyBase, color = AppTheme.colors.onSurface) }
     }

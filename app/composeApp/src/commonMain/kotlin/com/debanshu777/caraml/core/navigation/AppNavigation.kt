@@ -33,6 +33,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.drawer.LocalDrawerVisible
+import com.debanshu777.caraml.core.drawer.LocalConversationNavigation
 import com.debanshu777.caraml.core.drawer.LocalGenerationModeController
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.matchesGenerationMode
@@ -66,6 +67,13 @@ internal fun returnHomeAfterModelSelection(backStack: NavBackStack<NavKey>) {
         backStack.clear()
         backStack.add(AppScreen.Home)
     }
+}
+
+/** A page opened from the sidebar returns to its caller. Re-selecting it never grows the stack. */
+internal fun openConversationPage(backStack: NavBackStack<NavKey>, page: AppScreen) {
+    val index = backStack.indexOf(page)
+    if (index < 0) backStack.add(page)
+    else while (backStack.lastIndex > index) backStack.removeLastOrNull()
 }
 
 internal fun openDownloads(backStack: NavBackStack<NavKey>) {
@@ -262,6 +270,7 @@ fun NavigationHost(
     // Resolve these only in the entries that need them. The host keeps the same
     // catalog across Search/Details and lets pending writes finish after navigation.
     val host = checkNotNull(LocalViewModelStoreOwner.current)
+    val openSetup: () -> Unit = { backStack.add(AppScreen.OnboardingSetup) }
 
     NavigationTransitionDisplay(
         modifier = modifier,
@@ -280,7 +289,7 @@ fun NavigationHost(
                     ChatScreen(
                         viewModel = chatViewModel,
                         onNavigateToSearch = { backStack.add(AppScreen.Search) },
-                        onNavigateToOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
+                        onNavigateToOnboardingSetup = openSetup,
                         dictationReady = setup?.isReady(OnboardingCapability.DICTATION) == true,
                         readAloudReady = setup?.isReady(OnboardingCapability.READ_ALOUD) == true,
                         showOnboardingSetupResume = setup?.shouldResumeSetup == true,
@@ -289,6 +298,12 @@ fun NavigationHost(
                             backStack.add(AppScreen.Details(modelId, mode))
                         },
                     )
+                }
+                entry(AppScreen.ChatHistory) {
+                    checkNotNull(LocalConversationNavigation.current).HistoryPage()
+                }
+                entry<AppScreen.KnowledgeGraph> { route ->
+                    checkNotNull(LocalConversationNavigation.current).GraphPage(route.focusId)
                 }
                 entry(AppScreen.OnboardingSetup) {
                     OnboardingSetupScreen(
@@ -379,8 +394,8 @@ fun NavigationHost(
                     SettingsScreen(
                         viewModel = koinViewModel(viewModelStoreOwner = host),
                         onOpenDownloads = { openDownloads(backStack) },
-                        onOpenOnboardingSetup = { backStack.add(AppScreen.OnboardingSetup) },
-                        onboardingSetupReady = onboarding?.snapshot?.collectAsStateWithLifecycle()?.value?.chatReady,
+                        onOpenOnboardingSetup = openSetup.takeIf { onboarding != null },
+                        onOpenDevice = { backStack.add(AppScreen.Device) },
                     )
                 }
             },

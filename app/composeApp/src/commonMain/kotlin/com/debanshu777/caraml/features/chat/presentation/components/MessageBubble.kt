@@ -16,21 +16,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
@@ -62,6 +65,7 @@ import com.debanshu777.caraml.core.ui.components.BrandPalState
 import com.debanshu777.caraml.core.ui.graphics.decodePngToImageBitmap
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import com.debanshu777.caraml.features.chat.data.ChatMessage
+import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.presentation.components.providers.ChatMessagePreviewProvider
@@ -101,17 +105,18 @@ fun MessageBubble(
     readAloudPaused: Boolean = false,
     readAloudPreparing: Boolean = false,
     modifier: Modifier = Modifier,
-    liveTokenCount: Int? = null,
     onBranch: ((String) -> Unit)? = null,
-    branchEnabled: Boolean = true,
+    canSwitchChats: Boolean = true,
+    onOpenSource: ((String) -> Unit)? = null,
+    liveStats: LiveGenerationStats? = null,
+    liveText: (() -> String?)? = null,
+    compacting: Boolean = false,
 ) {
     val isUser = message.role == MessageRole.User
     val alignment = if (isUser) Alignment.End else Alignment.Start
     val textColor = AppTheme.colors.onSurface
 
-    // For assistant messages: prefer the live streamingThinking (only set on the
-    // streaming bubble); otherwise fall back to the persisted value. Output is
-    // always `message.text` — the streaming list passes the live text through.
+    // Only the reserved assistant row has a live source.
     val thinkingText = remember(message.id, streamingThinking, message.thinking) {
         when {
             streamingThinking.isNotBlank() -> streamingThinking
@@ -119,19 +124,27 @@ fun MessageBubble(
             else -> ""
         }
     }
-    val output = message.text
+    val output = liveText?.invoke()?.takeIf { it.isNotEmpty() } ?: message.text
     val mediaPhase = reportedMediaPhase(imageGenStep, imageGenTotalSteps)
+    val metrics = message.inferenceMetrics?.takeIf { !isStreaming && !isUser }
+    val live = liveStats?.takeIf { metrics == null && !showMediaPending }
+    val tokenCount = live?.outputTokenCount?.takeIf { it > 0 } ?: metrics?.tokenCount
+    var statsExpanded by rememberSaveable(message.id, tokenCount != null) { mutableStateOf(false) }
+    val countAction: (@Composable () -> Unit)? = tokenCount?.let {
+        { ReplyMetrics(it, statsExpanded) { statsExpanded = !statsExpanded } }
+    }
+    val thoughtsOnly = thinkingText.isNotEmpty() && output.isBlank() && !showMediaPending
+    val liveReply = isStreaming && message.role == MessageRole.Assistant && !showMediaPending
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = AppTheme.spacing.spacing12),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = alignment
     ) {
         if (!isUser && thinkingText.isNotEmpty()) {
             ThoughtsDisclosure(
                 thinking = thinkingText,
                 active = isStreaming && output.isBlank() && !showMediaPending,
+                trailing = if (thoughtsOnly) countAction else null,
             )
         }
 
@@ -142,7 +155,7 @@ fun MessageBubble(
                         ChatIconAction(
                             label = "Edit in a new chat",
                             icon = AppIcons.Create,
-                            enabled = branchEnabled,
+                            enabled = canSwitchChats,
                             onClick = { onBranch(message.id) },
                             modifier = Modifier.testTag("chat-branch-${message.id}").semantics {
                                 stateDescription = message.text.take(80)
@@ -152,14 +165,13 @@ fun MessageBubble(
                     PromptNote(message.text, textColor, Modifier.padding(start = if (onBranch == null) 32.dp else 4.dp))
                 }
             }
-        } else if (message.role == MessageRole.Assistant && output.isNotEmpty()) {
+        } else if (liveReply || (message.role == MessageRole.Assistant && output.isNotBlank())) {
+            // Create the empty document during prefill so the first token only appends text.
             val outputModifier = Modifier.fillMaxWidth().testTag("chat-assistant-reply-${message.id}")
-            ChatMarkdownContent(content = output, modifier = outputModifier, streaming = isStreaming)
+            ChatMarkdownContent(content = output, modifier = outputModifier, liveText = liveText)
+        } else if (message.role == MessageRole.System && !showMediaPending) {
+            Text("Notice", style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
         }
-
-        // The live status occupies the action row, so the first line of a reply stays
-        // anchored when Writing gives way to Copy and read-aloud controls.
-        if (!showMediaPending) MessageIdentity(message, isStreaming, thinkingText, liveTokenCount)
 
         val hasImage = message.imagePath != null || message.imageBytes?.isNotEmpty() == true
         val fraction = if (imageGenStep > 0 && imageGenTotalSteps > 0) {
@@ -229,17 +241,40 @@ fun MessageBubble(
             }
         }
 
-        val canReadAloud = message.role == MessageRole.Assistant && output.isNotBlank() && !isStreaming &&
-            (message.delivery == null || message.delivery == MessageDelivery.Complete) && onReadAloud != null
-        val canCopy = message.role == MessageRole.Assistant && output.isNotBlank() && !isStreaming
-        val metrics = message.inferenceMetrics?.takeIf { !isStreaming && !isUser }
-        if (canCopy || metrics != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = AppTheme.spacing.spacing4),
-                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4),
-                verticalAlignment = Alignment.CenterVertically,
+        val sourceId = message.sourceChatId
+        if (message.role == MessageRole.Assistant && !sourceId.isNullOrBlank() && onOpenSource != null) {
+            TextButton(
+                onClick = { onOpenSource(sourceId) },
+                enabled = canSwitchChats && !isStreaming,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("chat-source-${message.id}"),
             ) {
-                if (canCopy) CopyReply(output)
+                Icon(AppIcons.Chat, contentDescription = null, modifier = Modifier.size(ChatIconSize))
+                Text("Source chat", modifier = Modifier.padding(start = 6.dp), style = AppTheme.typography.labelBase)
+            }
+        }
+        val hasAnswer = message.role == MessageRole.Assistant && output.isNotBlank()
+        val canReadAloud = hasAnswer &&
+            (message.delivery == null || message.delivery == MessageDelivery.Complete) && onReadAloud != null
+        if (compacting || !thoughtsOnly && (liveReply || (hasAnswer && !isStreaming) || metrics != null)) {
+            // Prepare the controls once, without passing partial text into their callbacks.
+            val actionText = if (liveReply) "" else output
+            val replyId = message.id
+            ReplyActionRow(
+                countAction.takeUnless { thoughtsOnly }, Modifier.testTag("chat-reply-footer-$replyId").graphicsLayer(),
+                status = when {
+                    compacting -> ({
+                        Text(
+                            if (hasAnswer) "Making room…" else "Making room for your next reply…",
+                            style = AppTheme.typography.labelLarge,
+                            color = AppTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.testTag("chat-context-maintenance").semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    })
+                    liveReply -> ({ ReplyStatus(waiting = !hasAnswer) })
+                    else -> null
+                },
+            ) {
+                if (hasAnswer) CopyReply(actionText)
                 if (canReadAloud) {
                     ChatIconAction(
                         label = when {
@@ -255,14 +290,14 @@ fun MessageBubble(
                             else -> AppIcons.Pause
                         },
                         onClick = when {
-                            !readAloudActive -> ({ onReadAloud(message.id, output) })
+                            !readAloudActive -> ({ onReadAloud(replyId, actionText) })
                             readAloudPaused -> onResumeReadAloud ?: {}
                             else -> onPauseReadAloud ?: {}
                         },
-                        enabled = !readAloudPreparing,
+                        enabled = !liveReply && !readAloudPreparing,
                         modifier = Modifier.testTag(when {
                             readAloudPreparing -> "chat-read-aloud-preparing"
-                            !readAloudActive -> "chat-read-aloud-${message.id}"
+                            !readAloudActive -> "chat-read-aloud-$replyId"
                             readAloudPaused -> "chat-read-aloud-resume"
                             else -> "chat-read-aloud-pause"
                         }).semantics {
@@ -279,16 +314,40 @@ fun MessageBubble(
                             Modifier.testTag("chat-read-aloud-stop"))
                     }
                 }
-                if (metrics != null) {
-                    ReplyMetrics(message.id, metrics, Modifier.weight(1f))
-                }
             }
         }
-        if (message.role == MessageRole.Assistant && !showMediaPending &&
+        if (statsExpanded && tokenCount != null) {
+            GenerationStatsBar(tokenCount, live?.tokensPerSecond ?: metrics?.tokensPerSecond ?: 0.0)
+        }
+        if (message.role == MessageRole.Assistant && !showMediaPending && !compacting &&
             message.delivery != null && message.delivery != MessageDelivery.Complete
         ) {
             ReplyNotice(message)
         }
+    }
+}
+
+/** Keep the count on the trailing edge even if large text moves it to a second line. */
+@Composable
+private fun ReplyActionRow(
+    count: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    status: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Keep the same wrap point for Writing and the two 48 dp actions, even without speech.
+        ChatActionSlot(
+            writing = status != null,
+            modifier = Modifier.weight(1f).widthIn(min = 100.dp).heightIn(min = 48.dp),
+            status = { status?.invoke() },
+            actions = actions,
+        )
+        count?.invoke()
     }
 }
 
@@ -328,6 +387,7 @@ private fun CopyReply(text: String) {
         label = if (copied) "Copied" else "Copy reply",
         icon = if (copied) AppIcons.Check else AppIcons.Copy,
         onClick = { clipboard.setText(AnnotatedString(text)); copied = true },
+        enabled = text.isNotEmpty(),
         modifier = Modifier.testTag("chat-copy-reply").semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -365,20 +425,20 @@ private fun ReplyNotice(message: ChatMessage) {
     val hasAnswer = message.text.isNotBlank()
     val title = when (message.delivery) {
         MessageDelivery.TokenLimit -> if (hasAnswer) "Reply paused at the length limit" else "Length limit reached before an answer"
-        MessageDelivery.ContextLimit -> if (hasAnswer) "Reply paused: context is full" else "Context filled before an answer"
+        MessageDelivery.ContextLimit -> if (hasAnswer) "This reply reached the context limit" else "Context filled before an answer"
         MessageDelivery.NoAnswer -> "The model finished without an answer"
         MessageDelivery.Stopped -> "Reply stopped"
         else -> "Couldn’t finish this reply"
     }
     val note = when (message.delivery) {
         MessageDelivery.TokenLimit -> if (hasAnswer) "Continue the reply, or try a shorter request." else "Try a shorter request or raise the output limit."
-        MessageDelivery.ContextLimit -> "Continue in a refreshed context, or try another model."
+        MessageDelivery.ContextLimit -> if (hasAnswer) "Continue to pick up where the reply stopped." else "Try a shorter request."
         MessageDelivery.NoAnswer -> "Try again or choose another model."
         MessageDelivery.Stopped -> "Continue whenever you’re ready."
         else -> "Your message is still here. Try again."
     }
     Column(
-        Modifier.fillMaxWidth().padding(vertical = AppTheme.spacing.spacing12)
+        Modifier.fillMaxWidth().padding(top = AppTheme.spacing.spacing4)
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
             },
@@ -390,34 +450,13 @@ private fun ReplyNotice(message: ChatMessage) {
 }
 
 @Composable
-private fun MessageIdentity(
-    message: ChatMessage,
-    isStreaming: Boolean,
-    thinking: String,
-    liveTokenCount: Int?,
-) {
-    if (message.role == MessageRole.System) {
-        Text("Notice", style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
-        return
-    }
-    if (message.role != MessageRole.Assistant || !isStreaming) return
-    if (thinking.isNotBlank() && message.text.isBlank()) return
-    val status = if (message.text.isNotBlank()) "Writing" else "Getting ready"
-    Row(
-        Modifier.fillMaxWidth().padding(top = AppTheme.spacing.spacing4).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (message.text.isBlank()) ReplySignal()
-        else ReplyWave(Modifier.size(44.dp, 26.dp).testTag("chat-reply-wave"))
-        // Keep frequent count updates outside the status announcement.
-        Text(status, style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurface,
-            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-        if (liveTokenCount != null && liveTokenCount > 0 && LocalDensity.current.fontScale < 1.5f) {
-            Text(tokenLabel(liveTokenCount), style = AppTheme.typography.numeric12,
-                color = AppTheme.colors.onSurfaceVariant,
-                modifier = Modifier.padding(end = 8.dp).testTag("chat-live-count"))
-        }
+private fun ReplyStatus(waiting: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (waiting) ReplySignal()
+        Text(if (waiting) "Getting ready" else "Writing",
+            style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                .then(if (waiting) waitingShimmer() else Modifier))
     }
 }
 
@@ -458,56 +497,14 @@ private fun rememberDecodedMediaBitmap(
 private fun ThoughtsDisclosure(
     thinking: String,
     active: Boolean,
+    trailing: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val motion = LocalAuroraMotionPolicy.current
-    var override by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val expanded = override ?: false
-    val turn = animateFloatAsState(if (expanded) 180f else 0f,
-        tween(if (motion.spatialTransitionsEnabled) 200 else 0), label = "Thoughts disclosure")
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = AppTheme.spacing.spacing8)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppTheme.spacing.spacing48)
-                .clip(AppTheme.shapes.small)
-                .testTag("chat-thoughts-toggle")
-                .clickable(
-                    onClickLabel = if (expanded) "Collapse thoughts" else "Expand thoughts",
-                    role = Role.Button,
-                    onClick = { override = !expanded },
-                )
-                .semantics {
-                    if (active) liveRegion = LiveRegionMode.Polite
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
-                }
-                .padding(horizontal = AppTheme.spacing.spacing8, vertical = AppTheme.spacing.spacing4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing8),
-        ) {
-            if (active) {
-                ThinkingOrbit()
-            } else {
-                Icon(AppIcons.Compute, null, Modifier.size(ChatIconSize),
-                    tint = AppTheme.colors.onSurfaceVariant)
-            }
-            Text(
-                text = if (active) "Thinking" else "Thoughts",
-                style = if (active) AppTheme.typography.labelLarge else AppTheme.typography.labelBase,
-                color = if (active) AppTheme.colors.onSurface else AppTheme.colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                imageVector = AppIcons.ChevronDown,
-                contentDescription = null,
-                modifier = Modifier.size(ChatCaretSize).graphicsLayer { rotationZ = turn.value },
-                tint = AppTheme.colors.onSurfaceVariant,
-            )
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        ReplyActionRow(trailing) {
+            ThoughtsToggle(active, expanded) { expanded = !expanded }
         }
 
         AnimatedVisibility(
@@ -531,11 +528,50 @@ private fun ThoughtsDisclosure(
                 color = AppTheme.colors.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = AppTheme.spacing.spacing4)
+                    .padding(bottom = AppTheme.spacing.spacing4)
                     .clip(AppTheme.shapes.medium)
                     .background(AppTheme.colors.surfaceContainerLow)
                     .padding(AppTheme.spacing.spacing12),
             )
         }
+    }
+}
+
+@Composable
+private fun ThoughtsToggle(active: Boolean, expanded: Boolean, onToggle: () -> Unit) {
+    val motion = LocalAuroraMotionPolicy.current
+    val turn = animateFloatAsState(if (expanded) 180f else 0f,
+        tween(if (motion.spatialTransitionsEnabled) 200 else 0), label = "Thoughts disclosure")
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppTheme.spacing.spacing48)
+            .clip(AppTheme.shapes.small)
+            .testTag("chat-thoughts-toggle")
+            .clickable(
+                onClickLabel = if (expanded) "Collapse thoughts" else "Expand thoughts",
+                role = Role.Button,
+                onClick = onToggle,
+            )
+            .semantics {
+                if (active) liveRegion = LiveRegionMode.Polite
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (active) ThinkingOrbit()
+        else Icon(AppIcons.Compute, null, Modifier.size(ChatIconSize), tint = AppTheme.colors.onSurfaceVariant)
+        Text(
+            text = if (active) "Thinking" else "Thoughts",
+            style = if (active) AppTheme.typography.labelLarge else AppTheme.typography.labelBase,
+            color = if (active) AppTheme.colors.onSurface else AppTheme.colors.onSurfaceVariant,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            imageVector = AppIcons.ChevronDown,
+            contentDescription = null,
+            modifier = Modifier.size(ChatCaretSize).graphicsLayer { rotationZ = turn.value },
+            tint = AppTheme.colors.onSurfaceVariant,
+        )
     }
 }

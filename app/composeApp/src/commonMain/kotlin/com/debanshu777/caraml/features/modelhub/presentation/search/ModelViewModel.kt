@@ -1870,7 +1870,12 @@ class ModelViewModel(
                         recommendationService.evaluateInitial(session, profile)
                         initial = false
                     } else {
-                        recommendationService.rerank(session, profile)
+                        // A profile edit can trigger a device read when the cached snapshot expires.
+                        val reranked = readDeviceValue { recommendationService.rerank(session, profile) }
+                        if (reranked == null && recommendationSession === session && !recommendingForDetail) {
+                            fitRefreshFailed = true
+                            _recommendedModels.value = emptyList()
+                        }
                     }
                 }
         }

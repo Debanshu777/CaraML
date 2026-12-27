@@ -48,13 +48,14 @@ nav:
   - Overview: index.md
   - Build and run: getting-started.md
   - Choose a model: models.md
-  - Demo: demo.md
+  - App tour: demo.md
   - Architecture and SDK: architecture.md
   - Contributing and testing: development.md
   - Benchmarks: benchmarks.md
   - Troubleshooting: troubleshooting.md
   - License and commercial use: licensing.md
   - Maintain the docs: maintaining-docs.md
+  - Capture archive: capture-archive.md
 validation:
   links:
     not_found: warn

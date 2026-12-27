@@ -2939,6 +2939,57 @@ class ModelViewModelRecommendationTest {
     }
 
     @Test
+    fun stalePriorityRefreshFailureKeepsTheCatalogAndProfileCollectorAlive() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        var requests = 0
+        var refreshes = 0
+        var now = 1_000L
+        val engine = object : MockEngine(MockEngineConfig().apply {
+            addHandler {
+                requests++
+                respondPage(pageResponse("org/local"))
+            }
+        }) { override val dispatcher: CoroutineDispatcher = dispatcher }
+        val client = HttpClient(engine)
+        try {
+            val vm = viewModel(
+                client, dispatcher,
+                recommendationService = recommendationService(
+                    dispatcher, clock = { now },
+                    onRefresh = {
+                        refreshes++
+                        if (refreshes == 1) error("Resource reading unavailable")
+                    },
+                ),
+            )
+            fun currentPriority() = vm.recommendedModels.value.single().personalizedResult?.profile?.optimizationPriority
+            vm.ensureDiscoverLoaded()
+            advanceUntilIdle()
+            assertEquals("org/local", vm.recommendedModels.value.single().repositoryId)
+            now += 60_000L
+            vm.setBrowsePriority(OptimizationPriority.SPEED_EFFICIENCY)
+            advanceUntilIdle()
+            assertEquals(1, refreshes)
+            assertTrue(vm.recommendedModels.value.isEmpty())
+            assertEquals("org/local", vm.results.value.models.single().id)
+
+            vm.refreshBrowseFit()
+            advanceUntilIdle()
+            assertEquals(2, refreshes)
+            assertEquals(OptimizationPriority.SPEED_EFFICIENCY, currentPriority())
+            vm.setBrowsePriority(OptimizationPriority.QUALITY_CONTEXT)
+            advanceUntilIdle()
+            assertEquals(OptimizationPriority.QUALITY_CONTEXT, currentPriority())
+            assertEquals(2, refreshes)
+            assertEquals(1, requests)
+        } finally {
+            client.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun calibrationRevisionReassessesActiveDescriptorsWithoutAnotherNetworkRequest() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -3364,6 +3415,7 @@ private fun recommendationService(
     recommendationStorageFit: FitBand? = null,
     onPersonalize: (RecommendationProfile) -> Unit = {},
     onRefresh: () -> Unit = {},
+    clock: () -> Long = { 1_000L },
     variantSet: ((String) -> RepositoryVariantSet)? = null,
 ) = ModelRecommendationService(
     metadataSource = ModelMetadataSource { repositoryId, _ ->
@@ -3403,8 +3455,11 @@ private fun recommendationService(
         )
     },
     snapshotSource = object : RecommendationSnapshotSource {
-        override suspend fun captureInitial(): DeviceSnapshot = recommendationSnapshot()
-        override suspend fun refreshResources(previous: DeviceSnapshot): DeviceSnapshot = previous.also { onRefresh() }
+        override suspend fun captureInitial(): DeviceSnapshot = recommendationSnapshot(clock())
+        override suspend fun refreshResources(previous: DeviceSnapshot): DeviceSnapshot {
+            onRefresh()
+            return recommendationSnapshot(clock())
+        }
     },
     variantEvaluator = object : RecommendationVariantEvaluator {
         override suspend fun assess(
@@ -3451,7 +3506,7 @@ private fun recommendationService(
         )
     },
     evaluationDispatcher = dispatcher,
-    clock = { 1_000L },
+    clock = clock,
 )
 
 private class MutableCalibrationSource : CalibrationSource {
@@ -3481,7 +3536,7 @@ private fun recommendationAssessment(key: String) = ModelAssessment(
     evidence = emptyList(),
 )
 
-private fun recommendationSnapshot(): DeviceSnapshot {
+private fun recommendationSnapshot(capturedAt: Long): DeviceSnapshot {
     val hardware = HardwareProfile(
         cpuArchitecture = "arm64",
         logicalCoreCount = 8,
@@ -3502,7 +3557,7 @@ private fun recommendationSnapshot(): DeviceSnapshot {
         lowMemory = false,
         thermalState = ThermalState.NOMINAL,
         powerPolicyState = PowerPolicyState.NORMAL,
-        capturedAtEpochMs = 1_000L,
+        capturedAtEpochMs = capturedAt,
         evidence = emptyList(),
         confidence = ResourcePoolConfidence(host = Confidence.HIGH, storage = Confidence.HIGH),
     )

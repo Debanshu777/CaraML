@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Chat, dictate, listen and generate images on your own hardware.<br>
+  <strong>Chat, search your saved conversations and create images on your own device.<br>
   Built with Kotlin Multiplatform for Android, iOS, and desktop.</strong>
 </p>
 
@@ -17,23 +17,36 @@
   <a href="https://debanshu777.github.io/CaraML/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
   <a href="#download-size-and-performance"><strong>Size and speed</strong></a> &nbsp;·&nbsp;
   <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
-  <a href="https://debanshu777.github.io/CaraML/demo/"><strong>Watch the demo</strong></a> &nbsp;·&nbsp;
+  <a href="#see-it-in-action"><strong>App tour</strong></a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
 </p>
 
-<br>
+## See it in action
+
+<p align="center">
+  <a href="docs/assets/screenshots/chat-ribbon-welcome.png"><img src="docs/assets/screenshots/chat-ribbon-welcome.png" width="24%" alt="Dark Chat screen with a message field, Incognito switch and three starter ideas"></a>
+  <a href="docs/assets/screenshots/chat-markdown.png"><img src="docs/assets/screenshots/chat-markdown.png" width="24%" alt="A formatted answer with a heading, GLSL code and copy controls"></a>
+  <a href="docs/assets/screenshots/all-chats.png"><img src="docs/assets/screenshots/all-chats.png" width="24%" alt="All chats with search, a pinned conversation and saved image and video entries"></a>
+  <a href="docs/assets/screenshots/graph-phone.png"><img src="docs/assets/screenshots/graph-phone.png" width="24%" alt="Knowledge graph with four topics, chat counts and a list view button"></a>
+</p>
+
+**Start a chat → Read a reply → Find it in All chats → Explore related topics**
+
+These are the shared Compose screens with sample conversations. Select any image to see it at full size. [Tour the current interface](docs/demo.md) · [Try a follow-up across two chats](docs/demo.md#try-a-follow-up-in-a-different-chat) · [See the graph on a wide screen](docs/assets/screenshots/graph-wide.png)
 
 ## What you can do offline
 
-[Search, tag, pin or branch text chats](docs/demo.md#saved-and-temporary-chats) in local history. Temporary chats stay out of the library. Regular chats are stored as plain text on your device.
+Expand **Recent chats** to resume a conversation in its original mode. Open **All chats** beside Settings to [search, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats) or [explore topics in the knowledge graph](docs/demo.md#knowledge-graph). When an answer draws on a saved conversation, **Source chat** opens the original. Chat text is stored locally as plain text by default. Turn on **Incognito** in the app bar for a temporary conversation.
 
-Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
+Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Leaving the app cancels microphone setup and recording. Browse Hugging Face while online, then use downloaded models without a connection.
+
+Tap a reply’s token count for speed, or the ring beside **Stop** for the current context usage. When a long answer fills the window, CaraML makes room and continues in the same message up to twice. [How continuation works](docs/models.md#chat-and-speech-controls) · [Pixel 9 results](docs/benchmarks.md#automatic-reply-continuation)
 
 ## Download size and performance
 
 **209.2 MiB for chat · 343.8 MiB with both speech options · Works offline after setup**
 
-On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Local AI setup → Manage**. Choose **Maybe later** to skip setup entirely.
+On Android and iOS, **Install models** downloads [LiquidAI LFM2.5 350M QAD Q4_0](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf). Dictation and read-aloud start unchecked. Choose either, both or neither. Add them later in **Settings → Voice & dictation**. Choose **Maybe later** to skip setup entirely.
 
 | Feature | Model | Download | Pixel 9 result |
 | --- | --- | ---: | --- |
@@ -60,26 +73,6 @@ LFM2.5 matched six of ten short instructions, tying Qwen2.5 at about half the fi
 Exact replies require the requested format. Generating 96 tokens took a median **2.28 s** with QAD and **1.58 s** with SmolLM2 135M. Timings exclude model loading and UI work. Speed varied between passes. RAM is the highest sampled app memory during those replies. Existing users keep their downloaded models and selection.
 
 [Supported formats and limits](docs/models.md) · [Pixel 9 benchmark details](benchmarks/android/README.md#small-chat-models-on-pixel-9) · [Performance overview](benchmarks/README.md)
-
-## See it in action
-
-<p align="center">
-  <a href="docs/assets/product/01-local-chat.png"><img src="docs/assets/product/01-local-chat.webp" width="24%" alt="Ideas in. Answers out. Real local Qwen2.5 chat on Pixel 9."></a>
-  <a href="docs/assets/product/02-model-library.png"><img src="docs/assets/product/02-model-library.webp" width="24%" alt="Your models. Your choice. GGUF and ONNX model library on Pixel 9."></a>
-  <a href="docs/assets/product/03-image-generation.png"><img src="docs/assets/product/03-image-generation.webp" width="24%" alt="Picture it. Create it. Real SD-Turbo image generation on Pixel 9."></a>
-  <a href="docs/assets/product/04-iphone.png"><img src="docs/assets/product/04-iphone.webp" width="24%" alt="Feels at home. On iPhone. CaraML start screen on iPhone 13."></a>
-</p>
-
-[**Watch the 32-second walkthrough →**](https://debanshu777.github.io/CaraML/demo/) &nbsp; Local chat and image generation on a Pixel 9, with captions and a transcript.
-
-<details>
-<summary>About these screenshots</summary>
-
-Store-style layouts around actual Pixel 9 and iPhone 13 captures. Select a card for its full-size PNG. The iPhone capture shows the initial chat screen; [capture notes and original screenshots](docs/demo.md#product-screenshots) provide the details. These images show an earlier version of the interface.
-
-The video is edited for readability; measured performance lives in the [benchmark reports](benchmarks/README.md).
-
-</details>
 
 ## Get started
 
@@ -131,6 +124,7 @@ Start with the [architecture guide](docs/architecture.md), [contributing guide](
 | Area | Modules |
 | --- | --- |
 | App and shared UI | [App](app/README.md) · [Compose app](app/composeApp/README.md) |
+| On-device knowledge graph | [Room graph](room-graph/README.md) · [Local history and recall](docs/architecture.md#local-conversation-history) |
 | SDK contracts and lifecycle | [core-api](core-api/README.md) · [core](core/README.md) · [storage](storage/README.md) |
 | Models and native engines | [discovery](model-discovery/README.md) · [llama](plugin-llama/README.md) · [ONNX](plugin-onnx/README.md) · [diffusion](plugin-diffusion/README.md) · [speech](plugin-speech/README.md) · [native builds](nativeEngine/README.md) |
 
@@ -169,23 +163,14 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- The compact drawer keeps the current page in view while it closes, then opens the selected screen. See the [Pixel 9 drawer traces](docs/benchmarks.md#compact-drawer-handoff).
-- [Local chat history](docs/demo.md#saved-and-temporary-chats) now offers **Retry save**. [Device guidance](docs/models.md#device-guidance-and-privacy) hides suggestions after failed readings, and clearing recent model views also covers queued visits.
-
-- Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
-- Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).
-
-- [Illustrated starters](docs/demo.md#current-chat-screens) let you try a prompt, shuffle ideas and edit before sending. The light behind the editor pauses while you write. [Pixel 9 interaction traces](docs/benchmarks.md#starter-and-keyboard-traces) cover this flow.
-- [CaraML’s design principles](DESIGN.md) now guide every workspace. Setup, Models, Downloads, Device and Settings share chat’s background, type and controls. [Review the screens](docs/demo.md#current-app-screens) and [Pixel 9 frame measurements](docs/benchmarks.md#app-screen-rendering).
-- [Pixel 9 Vulkan chat](docs/benchmarks.md#vulkan-graph-replay-and-shader-reuse) used 151 MiB less peak process memory in a 96-token reply. With compiled shaders cached, median time from engine initialization to the first token fell from 3.50 to 2.18 seconds across four pairs. First use still compiles shaders.
-- Updated [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/tree/b13719) and [stable-diffusion.cpp master-1307](https://github.com/leejet/stable-diffusion.cpp/tree/master-1307-0a45f1e). Chat templates treat control markers in user text literally. Both engines share GGML and use [on-demand Vulkan shader compilation](docs/getting-started.md) on supported Android devices. See the [Pixel 9 tradeoffs](docs/benchmarks.md#native-engine-upgrade).
-- Before the engine upgrade, on Pixel 9 with the default LFM2.5 model, [Vulkan chat](docs/benchmarks.md#pixel-9-inference-speed-and-vulkan-memory) used 60 MiB less peak process memory in a 2,048-token context. Short follow-ups were faster in four paired runs. Full reply times were mixed.
-- On a Pixel 9, [Android CPU chat](docs/benchmarks.md#android-c-runner-comparison) used 168 MiB less peak process memory with the default LFM2.5 model and a 2,048-token context. Median reply time stayed near 1.11 seconds in this test.
-
-- [Pixel 9 model comparison](docs/benchmarks.md#small-chat-models-on-pixel-9) shows download size, response time, memory and example answers for small chat models.
-- [Mobile setup](docs/getting-started.md#android-and-ios-onboarding-setup) defaults to LFM2.5 350M QAD. Dictation and read-aloud are separate opt-ins. See the [Pixel 9 setup and upgrade checks](docs/benchmarks.md#pixel-9-onboarding-checks-on-25-december-2026).
-- [Chat](docs/demo.md#composer-and-reply-controls) renders Markdown during generation, wraps tables and supports copying code. [Offline speech](plugin-speech/README.md) splits long recordings and replies into bounded segments.
-- Native CI allows more time for cold builds. The [Apple build](docs/getting-started.md) verifies the Microsoft ONNX Runtime package and checks the speech archive with Xcode 16.
+- Download tests now wait for the client to record partial transfers before the test server continues.
+- The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
+- **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
+- The [dark-mode app tour](docs/demo.md) follows the current screens from setup to search, cross-chat recall and topic branches. Historical recordings have a [separate archive](docs/capture-archive.md).
+- When a reply fills the context, CaraML [continues in the same message](docs/demo.md#composer-and-reply-controls) automatically, up to twice. Stop stays available throughout. See the [Pixel measurements](docs/benchmarks.md#automatic-reply-continuation).
+- The [Mali GPU priority patch](libraries/patches/README.md#android-vulkan-queue-priority) now applies on Windows checkouts with CRLF line endings.
+- **All chats** brings search, saved media and the [knowledge graph](docs/demo.md#knowledge-graph) together. The [Room graph module](room-graph/README.md) stores links and optional vectors in the host database.
+- On restored chats, the latest reply stays in view as Markdown finishes loading. [Chat checks](docs/development.md#screen-review) cover four-line drafts at 200% text size.
 
 ---
 

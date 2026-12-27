@@ -70,7 +70,7 @@ class SettingsGalleryTest {
     @Test
     fun preferencesRemainReachableWithSetupAndPalette() = runComposeUiTest {
         val fixture = SettingsFixture()
-        setContent { ReviewWindow(menu = {}) { fixture.Screen(setupReady = true) } }
+        setContent { ReviewWindow(menu = {}) { fixture.Screen(onOpenSetup = {}) } }
         onNodeWithTag("settings-onboarding-setup").assertIsDisplayed()
         saveModelHubEvidence("settings.png")
         onNodeWithContentDescription("Jump to section").performClick()
@@ -108,7 +108,7 @@ class SettingsGalleryTest {
 @Composable
 private fun ReviewWindow(menu: (() -> Unit)? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(1f), LocalNavigationMenuAction provides menu) {
-        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.LIGHT, reduceMotion = true)) {
+        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK, reduceMotion = true)) {
             Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) { content() }
         }
     }

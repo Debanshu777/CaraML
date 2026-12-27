@@ -95,7 +95,7 @@ Gradle builds sherpa-onnx for the selected target. Android shares the text plugi
 
 For iOS IDE builds, set `-PCMAKE_PATH` and `-PNINJA_PATH` to absolute executable paths if automatic discovery fails. [Speech build recovery](troubleshooting.md#speech-runtime-preparation-fails)
 
-Choose **Install models** to download your selection or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. If a restart pauses the download, choose **Resume setup**. The queue keeps your choices until it finishes. Reopen **Settings → Set up local AI** to resume, or **Local AI setup → Manage** once ready. Your existing chat model selection is kept when it remains available. Choose **Start chatting** as soon as chat is ready. Speech controls appear as each corresponding download verifies. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
+Choose **Install models** to download your selection or **Maybe later** to skip it. On Android, notification permission is optional and the download queue asks at most once per app process. During installation, **Continue later** leaves the queue running. If a restart pauses the download, choose **Resume setup**. The queue keeps your choices until it finishes. Open **Settings → Voice & dictation** to resume setup or manage verified models. Your existing chat model selection is kept when it remains available. Choose **Start chatting** as soon as chat is ready. Speech controls appear as each corresponding download verifies. **Dictate** records an utterance and adds the final transcript to the draft. **Cancel** discards the transcript and lets the current decode finish in the background. **Read aloud** plays a completed assistant reply with the local English voice. [Supported models and platform limits](models.md#android-and-ios-onboarding-models)
 
 ### iOS
 
@@ -121,6 +121,8 @@ The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requ
 5. Use **Stop** to cancel a response. After download, local inference does not need a cloud service.
 
 Model file size is not the same as working memory. If loading is refused, start with a smaller model or context; the [troubleshooting guide](troubleshooting.md) explains common failures.
+
+Regular chats save on this device. Choose **All chats** in the sidebar to search your history or open the [knowledge graph](demo.md#knowledge-graph). Select a topic to see full conversation titles. The bundled Room module builds the graph locally without an extra model. For a temporary conversation, enable **Incognito** before sending a message.
 
 ## 5. Generate an image
 

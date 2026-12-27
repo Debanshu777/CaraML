@@ -1,5 +1,6 @@
 package com.debanshu777.caraml.core.media
 
+import com.debanshu777.caraml.features.chat.data.history.chatHistoryDirectory
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSFileManager
@@ -17,3 +18,5 @@ actual fun generatedMediaCacheDirectory(): String {
     require(!path.isNullOrBlank()) { "Media cache directory is unavailable" }
     return "$path/caraml"
 }
+
+internal actual fun generatedMediaHistoryDirectory(): String = "${chatHistoryDirectory()}/chat-media"

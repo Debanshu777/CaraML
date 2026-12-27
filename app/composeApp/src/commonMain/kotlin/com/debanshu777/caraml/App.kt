@@ -46,6 +46,8 @@ private val config =
                 polymorphic(NavKey::class) {
                     subclass(AppScreen.Home::class, serializer<AppScreen.Home>())
                     subclass(AppScreen.Search::class, serializer<AppScreen.Search>())
+                    subclass(AppScreen.ChatHistory::class, serializer<AppScreen.ChatHistory>())
+                    subclass(AppScreen.KnowledgeGraph::class, serializer<AppScreen.KnowledgeGraph>())
                     subclass(AppScreen.Device::class, serializer<AppScreen.Device>())
                     subclass(AppScreen.Downloads::class, serializer<AppScreen.Downloads>())
                     subclass(AppScreen.Details::class, serializer<AppScreen.Details>())
@@ -119,7 +121,7 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
                 .then(if (startupReady) Modifier.testTag("caraml-app-ready") else Modifier)
         ) {
             if (chat != null) {
-                AppDrawerShell(backStack = backStack) {
+                AppDrawerShell(backStack = backStack, chatViewModel = chat) {
                     NavigationHost(
                         modifier = Modifier.fillMaxSize(),
                         backStack = backStack,

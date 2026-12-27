@@ -209,8 +209,7 @@ internal class OrtTextRuntime(private val promptDate: () -> String = ::onnxPromp
             val codec = checkNotNull(tokenizer)
             require(maxNewTokens in 1..4096)
             val prompt = tokenize(messages, traceEnabled)
-            require(prompt.isNotEmpty() && prompt.size < configuration.contextTokens) { "Conversation exceeds the ONNX context limit" }
-            val limit = minOf(maxNewTokens, configuration.contextTokens - prompt.size)
+            val limit = onnxGenerationLimit(prompt.size, configuration.contextTokens, maxNewTokens)
             val kvInputs = active.inputInfo.filterKeys { it.startsWith("past_key_values.") }
             val generated = ArrayList<Int>()
             var previous: OrtSession.Result? = null

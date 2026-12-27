@@ -12,7 +12,7 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary) apply false
 }
 
-val sdkModules = listOf(":core-api", ":core", ":storage", ":model-discovery", ":native-runtime")
+val sdkModules = listOf(":core-api", ":core", ":storage", ":model-discovery", ":native-runtime", ":room-graph")
 
 tasks.register("verifySdk") {
     group = "verification"
@@ -28,6 +28,7 @@ tasks.register("verifySdkBoundaries") {
         val allowedProjects = mapOf(
             ":core-api" to emptySet(),
             ":native-runtime" to emptySet(),
+            ":room-graph" to emptySet(),
             ":core" to setOf(":core-api"),
             ":storage" to setOf(":core-api"),
             ":model-discovery" to setOf(":core-api"),

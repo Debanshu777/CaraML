@@ -24,12 +24,15 @@ internal fun suggestedModel(candidates: List<RecommendedModelUiState>): Recommen
 internal fun noSuggestionReason(candidates: List<RecommendedModelUiState>): String = when {
     candidates.any { it.descriptorState == DescriptorState.CHECKING } ->
         "Checking device fit…"
-    candidates.any { it.browseFit?.memoryFit == BrowseResourceFit.TIGHT_FIT } ->
-        "Memory is tight for some models. Close other apps and refresh Device, or try a smaller model."
-    candidates.any { it.browseFit?.memoryFit == BrowseResourceFit.TOO_LARGE } ->
-        "Some models exceed available memory. Try filtering for fewer parameters."
-    candidates.any { it.browseFit?.storageFit == BrowseResourceFit.TOO_LARGE } ->
-        "Some files need more space. Review installed models in Downloads."
+    candidates.any {
+        it.browseFit?.memoryFit == BrowseResourceFit.TIGHT_FIT || it.personalizedResult?.memoryFit == FitBand.BORDERLINE
+    } -> "Memory is tight for some models. Close other apps and refresh Device, or try a smaller model."
+    candidates.any {
+        it.browseFit?.memoryFit == BrowseResourceFit.TOO_LARGE || it.personalizedResult?.memoryFit == FitBand.NO_FIT
+    } -> "Some models exceed available memory. Try filtering for fewer parameters."
+    candidates.any {
+        it.browseFit?.storageFit == BrowseResourceFit.TOO_LARGE || it.personalizedResult?.storageFit == FitBand.NO_FIT
+    } -> "Some files need more space. Review installed models in Downloads."
     else -> "No clear match yet. Check individual files for more details."
 }
 

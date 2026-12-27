@@ -54,11 +54,7 @@ class OnboardingModelJourney {
     fun install() {
         val started = now()
         launch()
-        waitFor("resume setup after process restart", 30_000) {
-            device.findObject(By.text("Set up local AI"))?.let { return@waitFor it }
-            device.findObject(By.res("chat-resume-onboarding-setup"))?.click()
-            null
-        }
+        openSetup()
         // A process stop during transfer can leave a resumable batch.
         device.findObject(By.text("Resume setup").hasAncestor(By.res("onboarding-install")))?.click()
         waitFor("all onboarding models to become ready", 480_000) {
@@ -72,15 +68,15 @@ class OnboardingModelJourney {
         capabilities.forEach { await(By.res("onboarding-row-state-$it").text("Ready")) }
         emit("installed", "onlineResumeToReadyMs" to elapsed(started))
         await(By.res("onboarding-ready").enabled(true)).click()
-        emit("chatHandoff", "usedSaferPlan" to awaitComposer())
+        awaitComposer()
+        emit("chatHandoff", "optimizationNoticeVisible" to optimizationNoticeVisible())
     }
 
     @Test
     fun upgradeChat() {
         launch()
         awaitComposer()
-        await(By.res("chat-resume-onboarding-setup")).click()
-        await(By.text("Set up local AI"))
+        openSetup()
         await(By.text("LFM2.5 350M QAD Q4_0"))
         for (id in listOf("dictation", "read-aloud")) {
             await(By.res("onboarding-row-state-$id").text("Ready"))
@@ -110,8 +106,9 @@ class OnboardingModelJourney {
     fun offlineChat() {
         val launchStarted = now()
         launch()
-        val usedSaferPlan = awaitComposer()
-        emit("offlineReady", "launchToComposerMs" to elapsed(launchStarted), "usedSaferPlan" to usedSaferPlan)
+        awaitComposer()
+        emit("offlineReady", "launchToComposerMs" to elapsed(launchStarted),
+            "optimizationNoticeVisible" to optimizationNoticeVisible())
         val coldMessageId = chat("Reply with just the number. What is two plus three?", "cold")
         val warmPrompt = if (microphoneMillis == 0L) {
             "Give one short fact about the Moon."
@@ -235,20 +232,34 @@ class OnboardingModelJourney {
         await(By.pkg(TARGET_PACKAGE).depth(0))
     }
 
-    private fun awaitComposer(): Boolean {
-        var usedSaferPlan = false
-        waitFor("chat composer or the safer load plan", 60_000) {
-            device.findObject(composer)?.let { return@waitFor it }
-            if (!usedSaferPlan) {
-                device.findObject(By.text("Use safer plan"))?.let { alternative ->
-                    alternative.click()
-                    usedSaferPlan = true
-                }
+    private fun openSetup() {
+        val setup = By.text("Set up local AI")
+        val menu = By.desc("Open navigation menu")
+        val settings = By.desc("Settings")
+        val alreadyOpen = waitFor("setup or app navigation", 30_000) {
+            when {
+                device.hasObject(setup) -> true
+                device.hasObject(menu) || device.hasObject(settings) -> false
+                else -> null
             }
-            null
         }
-        return usedSaferPlan
+        if (alreadyOpen) return
+        // Upgrades with both speech models installed have no Chat setup shortcut.
+        val resume = device.findObject(By.res("chat-resume-onboarding-setup"))
+        if (resume != null) {
+            resume.click()
+        } else {
+            device.findObject(menu)?.click()
+            await(settings).click()
+            clickAccessibilityAction("settings-onboarding-setup")
+        }
+        await(setup)
     }
+
+    private fun awaitComposer() = await(composer, 60_000)
+
+    // A brief notice can disappear before accessibility observes it.
+    private fun optimizationNoticeVisible() = device.hasObject(By.text("Optimized model settings for your device"))
 
     private fun await(selector: BySelector, timeout: Long = UI_TIMEOUT_MS): UiObject2 =
         waitFor(selector.toString(), timeout) { device.findObject(selector) }

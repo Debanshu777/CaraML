@@ -4,6 +4,10 @@
 #include <random>
 #include <vector>
 
+#ifdef NDEBUG
+#error "The repack comparisons require assertions"
+#endif
+
 template <typename Input, typename Output, typename Reference, typename Candidate>
 static size_t check_layout(ggml_type type, Reference reference, Candidate candidate) {
     std::mt19937_64 random(0xc4a6a1);
@@ -73,5 +77,10 @@ int main() {
     cases += check_layout<block_q6_K, block_q6_Kx8>(GGML_TYPE_Q6_K,
         [](ggml_tensor * t, const void * data, size_t bytes) { return reference::repack_q6_K_to_q6_K_8_bl(t, 8, data, bytes); },
         candidate::repack_q6_K_to_q6_K_8_bl<8>);
+    // Let CTest check the process exit status, including late sanitizer failures.
+    if (cases != 6532) {
+        std::fprintf(stderr, "Expected 6532 repack cases, ran %zu\n", cases);
+        return 1;
+    }
     std::printf("PASS: %zu byte-identical Q4_K/Q6_K repack cases (4/8-byte layouts)\n", cases);
 }

@@ -25,7 +25,7 @@ On Android and iOS, **Install models** starts with [LiquidAI LFM2.5 350M QAD Q4_
 
 The version 3 [catalog](https://github.com/Debanshu777/CaraML/blob/main/app/composeApp/src/commonMain/kotlin/com/debanshu777/caraml/core/download/OnboardingModelCatalog.kt) pins 219,312,832 bytes for chat. Whisper tiny INT8 adds 103,609,903 bytes. KittenTTS Nano v0.8 INT8 adds 37,526,463 bytes, plus 33,954,515 bytes of prepared voice files on disk. Totals use exact bytes before rounding. Allow extra space for the app, temporary files, metadata and other models.
 
-**Start chatting** is available once chat verifies. To add speech later, open **Settings → Local AI setup → Manage**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Set up local AI** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
+**Start chatting** is available once chat verifies. To add speech later, open **Settings → Voice & dictation**, choose the missing option and press **Install models**. Verified files are reused. Existing SmolLM2 installations keep their original names and storage. You can download LFM2.5 from **Settings → Voice & dictation** and choose it in the chat picker. The old file remains available until you remove it from **Downloads**.
 
 Whisper and Kitten run through sherpa-onnx. The [Whisper bundle](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c) includes the encoder, decoder and token table. **Dictate** asks for microphone access. Recordings are limited to 120 seconds on Android and 60 seconds on iOS. CaraML splits them into balanced clips of at most 29 seconds without overlap or voice activity detection. Words near the cuts can be missed. Setup checks each capability separately and offers repair if files go missing. [Original model research](research/onboarding-models.md#model-selection)
 
@@ -35,11 +35,17 @@ Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Wit
 
 ## Chat and speech controls
 
-Model selection, speech and Send/Stop share one compact toolbar. At normal text size the selected model is a quiet text action; enlarged text and recording use a model icon. The full model identity remains in its accessibility label and picker. The microphone starts dictation; recording exposes Stop recording and Discard icons, while transcription exposes Cancel. Icon actions retain 48dp targets, names, tooltips and keyboard focus. A speaker icon reads the reply, changing to Pause/Resume with a separate Stop playback action. Token count, speed (`tok/s`) and elapsed seconds are visible directly below the answer and wrap without splitting their units. Routine You/CaraML/Done labels and the privacy subtitle are omitted; incomplete/error notices and real generation phases remain explicit. This changes presentation, not inference, recording, or installation policy.
+Leaving the app cancels a pending microphone request or recording. Return to Chat and tap **Dictate** again to start. If you edit the draft during transcription, **Insert transcript** replaces your current selection.
+
+Model selection, speech and Send or Stop share a compact toolbar. A named icon represents the model when space is tight. The microphone starts dictation. Recording exposes Stop recording and Discard, while transcription offers Cancel. A speaker reads the reply, changing to Pause or Resume with a separate Stop playback action.
+
+See [both token indicators in the app tour](demo.md#understand-the-two-token-counts). Tap the token count during or after a reply to show the count and measured speed (`tok/s`) underneath. The count includes reasoning. During generation the ring beside Stop tracks context usage when a positive limit is available. Tap it to see used / total tokens. The ring fills at the limit. A missing speed or limit stays unavailable until the model reports it.
+
+The context window holds the model’s instructions, conversation and generated tokens. Before a new turn, CaraML checks whether the window is at least 85% full. If needed, it summarizes earlier text with the local model and keeps recent excerpts. When a window fills mid-answer, CaraML uses short excerpts of earlier turns, the request and the end of the reply to resume quickly. This can omit older details. The visible transcript stays intact. Automatic continuation stops after two restarts to bound battery use if the model keeps writing.
 
 ## Find and manage models
 
-The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads, and the sidebar opens Device. Menu, Downloads, Filters and Clear use 22 dp icons inside 48 dp touch targets. Downloads shows the combined recorded size of the visible models when all sizes are available. This value changes with your search. Device shows total disk use separately from model storage. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Device** opens storage and device capabilities, with recommendation profiles available on supported configurations.
+The Models page opens to a full-width search field with Filters at the trailing edge. The app bar opens Downloads. Open **Settings → Your device → View details** for device information. The navigation and search actions retain 48 dp touch targets. Downloads shows the combined recorded size of the visible models when all sizes are available. This value changes with your search. Device shows total disk use separately from model storage. Filters uses a small active-filter dot. Long-press Downloads or Filters (or hover with a pointer) to read its label and count; screen readers also announce the count. Pull down on the results while they are at the top to focus search. The current query stays in the field. **Your device** shows storage and device capabilities, with recommendation profiles available on supported configurations.
 
 Use **Filters** to select the model type, text format, sort order, and eligible GGUF parameter range. The badge counts applied groups. The default Text, GGUF, and up-to-6B range shows 3. Text with ONNX shows 2, and Image or Video shows 1. Use **View models** to apply changes. **Reset** restores the defaults in the panel.
 
@@ -87,11 +93,13 @@ Hugging Face separates [model-card metadata from its prose](https://huggingface.
 
 ## Device guidance and privacy
 
+When the selected model needs safer settings, CaraML can try one alternative for that same installation. A brief **Optimized model settings for your device** notice confirms success. No other model is downloaded. A lower resolution, fewer video frames, a risky load or a retry after a suspected crash requires your confirmation. If memory is insufficient, free memory or choose a smaller model.
+
 The Models suggestion compares language models in the loaded results. Choose **Quick replies**, **Balanced** or **More context** to change how assessed results rank while browsing. **Use saved** restores your profile. The choice leaves your safety margin and saved settings alone.
 
 A recommendation needs a compatible plan with room for memory and storage. **Why this model?** explains the assessment. If compatibility is unknown, **Possible fit** identifies a specific variant whose memory and storage estimates look promising. It favors the smaller download in this case. When no reliable pick is available, CaraML can suggest how to address tight memory, oversized models or a storage shortfall. **View model** opens details. You still choose the file and confirm the download, and CaraML checks device resources again before loading.
 
-**Device** explains low memory, heat, power saving or unavailable readings. Refresh to resample resources and check cached candidates again. If the reading fails, suggestions stay hidden until another check succeeds. These estimates depend on current device conditions.
+**Your device** explains low memory, heat, power saving or unavailable readings. Refresh to resample resources and check cached candidates again. If the reading fails, suggestions stay hidden until another check succeeds. These estimates depend on current device conditions.
 
 In **Settings → Privacy & inference**, **Clear views** removes recent model visits and the recovery copy. **Reset data** removes local performance observations. New runs can add measurements again. Both actions ask first and leave safety blocks, preferences, installed files and [text chats](demo.md#saved-and-temporary-chats) intact. Model browsing and downloads contact Hugging Face. Inference runs on this device.
 
@@ -128,6 +136,8 @@ Image generation can take considerably longer and use more memory than a short c
 Downloads can remove selected partial or damaged installations even when payloads are missing or fail checksum validation. Shared files and other installed variants remain protected. File cleanup uses contained, non-symlink paths; it never recursively removes a repository root. If a legacy directory or damaged metadata cannot establish which bytes belong to the selected record, the catalog entry is removed with a cleanup warning and those bytes are retained.
 
 ## Download cancellation
+
+Once cancellation cleanup finishes, you can install the bundle again from Details.
 
 If a download fails on the details page, check the message before retrying.
 For a storage warning, compare the required and available space. If storage is

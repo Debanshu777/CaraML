@@ -1,0 +1,27 @@
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -6117,5 +6117,23 @@
+         } else {
+             device_queue_create_infos.push_back({queue_flags, compute_queue_family_index, 1, priorities});
+         }
++#if defined(__ANDROID__) && defined(VK_KHR_global_priority)
++        // Let display work run ahead of sustained decode on the Pixel 9's shared GPU.
++        vk::DeviceQueueGlobalPriorityCreateInfoKHR priority(vk::QueueGlobalPriorityKHR::eLow);
++        if (device->vendor_id == VK_VENDOR_ID_ARM && device->properties.deviceID == 0xb8a20000 &&
++            std::any_of(ext_props.begin(), ext_props.end(), [](const auto & ext) {
++                return strcmp(ext.extensionName, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME) == 0;
++            })) {
++            using Family = vk::StructureChain<vk::QueueFamilyProperties2, vk::QueueFamilyGlobalPriorityPropertiesKHR>;
++            const auto families = device->physical_device.getQueueFamilyProperties2<Family>();
++            const auto & levels = families[compute_queue_family_index].get<vk::QueueFamilyGlobalPriorityPropertiesKHR>();
++            const auto end = levels.priorities.begin() + levels.priorityCount;
++            if (std::find(levels.priorities.begin(), end, priority.globalPriority) != end) {
++                device_extensions.push_back(VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
++                device_queue_create_infos.front().setPNext(&priority);
++                GGML_LOG_INFO("ggml_vulkan: Mali-G715 compute priority LOW\n");
++            }
++        }
++#endif
+ 
+         device->pipeline_executable_properties_support = pipeline_executable_properties_support;

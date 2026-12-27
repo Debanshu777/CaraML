@@ -81,7 +81,7 @@ This prevents duplicate symbol errors from linking two independent GGML builds.
 - Output: `llama_runner.so`, `diffusion_runner.so`
 - Llama builds default to Vulkan on arm64. Use `-PcaramlAndroidBackend=cpu` for an explicit CPU build; diffusion-only builds default to CPU.
 - The Vulkan profile packages arm64 GPU support alongside an x86_64 CPU fallback. Shaderc compiles the requested variants on the target. The Android launcher supplies a private shader cache. First use still incurs compilation. Later processes can reuse optimized SPIR-V for the same native build and recipe. GPU pipeline creation still runs.
-- The first Vulkan build downloads [four SHA-256-pinned source archives](../libraries/llama.cpp/ggml/src/ggml-vulkan/cmake/shaderc/sources.json). To reuse a local Shaderc v2026.4 source tree with matching glslang, SPIRV-Tools and SPIRV-Headers under `third_party`, pass `-PcaramlShadercSourceDir=/absolute/path/to/shaderc`. The former host compiler override is obsolete.
+- The first Vulkan build downloads [four SHA-256-pinned source archives](https://github.com/ggml-org/llama.cpp/blob/525dba5653262812d0a607e9ef1d81a9c74a2fee/ggml/src/ggml-vulkan/cmake/shaderc/sources.json). To reuse a local Shaderc v2026.4 source tree with matching glslang, SPIRV-Tools and SPIRV-Headers under `third_party`, pass `-PcaramlShadercSourceDir=/absolute/path/to/shaderc`. The former host compiler override is obsolete.
 
 ### iOS CMakeLists.txt
 
@@ -169,7 +169,8 @@ Create a **separate** Gradle module + CMake project. Do not add here unless it m
 
 ## Recent Changes
 
-- The CPU repack check now builds a standalone CMake target under `build/cpu-repack` and runs through CTest. Normal and sanitizer builds have separate outputs.
+- The CPU repack harness requires assertions and exactly 6,532 comparisons. CTest checks the exit status, including fatal sanitizer failures. Normal and sanitizer builds use separate directories under `build/cpu-repack`.
+- [Patch 0016](../libraries/patches/README.md#android-vulkan-queue-priority) lets display work take precedence over Vulkan inference on the measured Android Mali-G715 when the compute queue supports LOW priority. Source preparation accepts the same patch with LF or CRLF checkouts. The [Pixel study](../docs/benchmarks.md#automatic-reply-continuation) reports streaming and reset timing.
 - [Patches 0014 and 0015](../libraries/patches/README.md#android-vulkan-replay-and-shader-cache) keep Mali-G715 decode replay while skipping prompt capture and allow Android to reuse compiled SPIR-V. Desktop tests cover the graph predicate and POSIX cache.
 - Android keeps Q6_K tensors in a lossless layout instead of expanding and rounding them to Q8 on load. See the [engine comparison](../benchmarks/android/cpp-study/upstream.md).
 - Updated llama.cpp to `b13719` and stable-diffusion.cpp to `master-1307-0a45f1e`. Both use the same GGML implementation. Retained the [Android memory patches](../libraries/patches/README.md#android-model-and-kv-memory) and switched to upstream small-graph scheduling and target-side Shaderc.

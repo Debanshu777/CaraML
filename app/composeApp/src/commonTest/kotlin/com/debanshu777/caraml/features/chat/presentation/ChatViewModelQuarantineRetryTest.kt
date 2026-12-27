@@ -114,21 +114,28 @@ class ChatViewModelQuarantineRetryTest {
 
     @Test
     fun lowMemoryDefersReleaseUntilTheActiveTurnFinishes() = runTest {
-        val scenario = scenario(lowMemory = { true }) { }
+        val released = CompletableDeferred<Unit>()
+        var watchingTurn = false
+        val scenario = scenario(
+            lowMemory = { true },
+            onUnload = { if (watchingTurn) released.complete(Unit) },
+        ) { }
         withScenario(scenario) {
             advanceUntilIdle()
             val chat = scenario.viewModel
             chat.retryPendingLoad()
             advanceUntilIdle()
             val unloads = scenario.inference.unloadCalls
+            watchingTurn = true
             scenario.inference.resetGate = CompletableDeferred()
             chat.sendMessage("A turn waiting for context preparation")
-            runCurrent()
+            scenario.inference.resetStarted.await()
             chat.onAppBackgrounded()
             runCurrent()
             assertTrue(assertIs<ChatUiState.Ready>(chat.uiState.value).isGenerating)
             assertEquals(unloads, scenario.inference.unloadCalls)
             chat.cancelGeneration()
+            released.await()
             runCurrent()
             assertEquals(unloads + 1, scenario.inference.unloadCalls)
         }
@@ -154,8 +161,6 @@ class ChatViewModelQuarantineRetryTest {
     fun stalePendingActionCallbacksCannotAffectReplacementLoad() = runTest {
         val cases = listOf(
             StalePendingActionCase(InitialPendingAction.CONFIRM, StalePendingCallback.CONFIRM),
-            StalePendingActionCase(InitialPendingAction.ALTERNATIVE, StalePendingCallback.ACCEPT),
-            StalePendingActionCase(InitialPendingAction.SAFE_ALTERNATIVE, StalePendingCallback.ACCEPT),
             StalePendingActionCase(InitialPendingAction.RETRY, StalePendingCallback.RETRY),
             StalePendingActionCase(InitialPendingAction.CONFIRM, StalePendingCallback.CANCEL),
         )
@@ -241,12 +246,76 @@ class ChatViewModelQuarantineRetryTest {
     }
 
     @Test
-    fun pendingActionAcceptConfirmAndCancelUseRealRunnerReleaseOwnership() = runTest {
+    fun saferPlanLoadsWithoutGrantingCrashRetryOrCarryingRiskConsent() = runTest {
+        for (source in listOf(InitialPendingAction.ALTERNATIVE, InitialPendingAction.SAFE_ALTERNATIVE)) {
+            var releases = 0
+            val scenario = scenario(
+                initialPendingAction = source,
+                releaseDiffusionModel = { releases++ },
+            ) { error("A fallback must not grant retry permission") }
+            withScenario(scenario) {
+                advanceUntilIdle()
+                scenario.assertReadyFor(scenario.modelA, MODEL_A_CONTEXT)
+                assertTrue(scenario.states.none { it is ChatUiState.LoadActionRequired })
+                val expectedLoads = if (source == InitialPendingAction.ALTERNATIVE) 2 else 1
+                assertEquals(expectedLoads, scenario.inference.loadRequests.size)
+                assertEquals(expectedLoads, releases)
+                assertEquals(expectedLoads, scenario.inference.unloadCalls)
+                val fallback = scenario.inference.loadRequests.last()
+                assertEquals(null, fallback.riskAcknowledgement)
+                assertEquals(null, fallback.backendAlternative)
+                assertTrue(assertIs<ChatUiState.Ready>(scenario.viewModel.uiState.value).optimizedLoadId != null)
+                scenario.viewModel.selectModel(scenario.modelB)
+                advanceUntilIdle()
+                scenario.assertReadyFor(scenario.modelB, MODEL_B_CONTEXT)
+                assertEquals(null, assertIs<ChatUiState.Ready>(scenario.viewModel.uiState.value).optimizedLoadId)
+            }
+        }
+    }
+
+    @Test
+    fun secondAlternativeStopsInsteadOfRecursivelyRetrying() = runTest {
+        val scenario = scenario(
+            initialPendingAction = InitialPendingAction.ALTERNATIVE,
+            loadOverride = { request ->
+                val next = retryRequest(request.model, "another", acknowledged = false, batchSize = 96)
+                ModelLoadResult.AdmissionRequired(LoadAdmission.AlternativeAvailable(request, next.plan))
+            },
+        ) { error("Unexpected permission") }
+        withScenario(scenario) {
+            advanceUntilIdle()
+            assertIs<ChatUiState.ModelError>(scenario.viewModel.uiState.value)
+            assertEquals(2, scenario.inference.loadRequests.size)
+            assertTrue(scenario.states.none { it is ChatUiState.Ready })
+        }
+    }
+
+    @Test
+    fun fallbackStillRequiresConfirmationWhenItIsQuarantined() = runTest {
+        val scenario = scenario(
+            initialPendingAction = InitialPendingAction.ALTERNATIVE,
+            loadOverride = { request ->
+                ModelLoadResult.AdmissionRequired(
+                    LoadAdmission.ConfirmationRequired(
+                        request, LoadAdmissionReason.KNOWN_UNSTABLE_CONFIGURATION, explicitRetryRequired = true,
+                    ),
+                )
+            },
+        ) { error("Unexpected permission") }
+        withScenario(scenario) {
+            advanceUntilIdle()
+            val action = scenario.assertRetryActionFor(scenario.modelA.id)
+            assertEquals("fallback", action.request.assessmentKey)
+            assertEquals(2, scenario.inference.loadRequests.size)
+            assertTrue(scenario.inference.permissionRequests.isEmpty())
+        }
+    }
+
+    @Test
+    fun pendingConfirmAndCancelUseRealRunnerReleaseOwnership() = runTest {
         val cases = listOf(
             StalePendingActionCase(InitialPendingAction.CONFIRM, StalePendingCallback.CONFIRM),
-            StalePendingActionCase(InitialPendingAction.ALTERNATIVE, StalePendingCallback.ACCEPT),
-            StalePendingActionCase(InitialPendingAction.SAFE_ALTERNATIVE, StalePendingCallback.ACCEPT),
-            StalePendingActionCase(InitialPendingAction.ALTERNATIVE, StalePendingCallback.CANCEL),
+            StalePendingActionCase(InitialPendingAction.CONFIRM, StalePendingCallback.CANCEL),
         )
 
         cases.forEach { case ->
@@ -287,20 +356,9 @@ class ChatViewModelQuarantineRetryTest {
                     }
                     else -> {
                         scenario.assertReadyFor(scenario.modelA, MODEL_A_CONTEXT)
-                        val expectedEvents = if (case.action == InitialPendingAction.SAFE_ALTERNATIVE) {
-                            listOf("load:a.gguf")
-                        } else {
-                            listOf("unload-text:2", "release-diffusion:2", "load:a.gguf")
-                        }
-                        assertEquals(expectedEvents, events)
-                        assertEquals(
-                            if (case.action == InitialPendingAction.SAFE_ALTERNATIVE) 1 else 2,
-                            scenario.inference.unloadCalls,
-                        )
-                        assertEquals(
-                            if (case.action == InitialPendingAction.SAFE_ALTERNATIVE) 1 else 2,
-                            diffusionReleaseCalls,
-                        )
+                        assertEquals(listOf("unload-text:2", "release-diffusion:2", "load:a.gguf"), events)
+                        assertEquals(2, scenario.inference.unloadCalls)
+                        assertEquals(2, diffusionReleaseCalls)
                     }
                 }
             }
@@ -1206,8 +1264,6 @@ class ChatViewModelQuarantineRetryTest {
         is ChatUiState.ModelError -> message == STALE_RETRY_ERROR
         is ChatUiState.LoadActionRequired -> when (val pending = action) {
             is PendingLoadAction.ConfirmRisk -> pending.request.model == model
-            is PendingLoadAction.AcceptAlternative -> pending.original.model == model
-            is PendingLoadAction.AcceptSafeAlternative -> pending.saferRequest.model == model
             is PendingLoadAction.RetryQuarantined -> pending.request.model == model
         }
         else -> false
@@ -1289,15 +1345,15 @@ private class QuarantineRetryInferenceRepository(
                     reason = LoadAdmissionReason.RISK_ACKNOWLEDGEMENT_REQUIRED,
                     explicitRetryRequired = false,
                 )
-                InitialPendingAction.ALTERNATIVE -> LoadAdmission.AlternativeAvailable(
-                    original = quarantinedRequest,
-                    saferPlan = quarantinedRequest.plan,
-                    reason = LoadAdmissionReason.NATIVE_BACKEND_INCOMPATIBLE,
-                    saferRequest = quarantinedRequest.copy(
-                        riskAcknowledgement = null,
-                        backendAlternative = null,
-                    ),
-                )
+                InitialPendingAction.ALTERNATIVE -> {
+                    val fallback = retryRequest(request.model, "fallback", acknowledged = true, batchSize = 64)
+                    LoadAdmission.AlternativeAvailable(
+                        original = request,
+                        saferPlan = fallback.plan,
+                        reason = LoadAdmissionReason.SUSPECTED_PREVIOUS_CRASH,
+                        saferRequest = fallback.copy(backendAlternative = request),
+                    )
+                }
                 InitialPendingAction.RETRY -> LoadAdmission.ConfirmationRequired(
                     request = quarantinedRequest,
                     reason = LoadAdmissionReason.SUSPECTED_PREVIOUS_CRASH,
@@ -1333,9 +1389,11 @@ private class QuarantineRetryInferenceRepository(
     override fun getContextLimit(): Int = 4_096
     override fun getStopReason(): Int = 0
     var resetGate: CompletableDeferred<Unit>? = null
+    val resetStarted = CompletableDeferred<Unit>()
     override fun isContextAboveThreshold(): Boolean = resetGate != null
     override fun summarizeConversation(transcript: String): Flow<String> = emptyFlow()
     override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
+        resetStarted.complete(Unit)
         resetGate?.await()
         return true
     }
@@ -1358,14 +1416,12 @@ private enum class InitialPendingAction {
 
 private enum class StalePendingCallback {
     CONFIRM,
-    ACCEPT,
     RETRY,
     CANCEL;
 
     fun invoke(viewModel: ChatViewModel, action: PendingLoadAction) {
         when (this) {
             CONFIRM -> viewModel.confirmPendingLoad(assertIs<PendingLoadAction.ConfirmRisk>(action))
-            ACCEPT -> viewModel.acceptSaferPlan(action)
             RETRY -> viewModel.retryPendingLoad(assertIs<PendingLoadAction.RetryQuarantined>(action))
             CANCEL -> viewModel.cancelPendingLoad(action)
         }
@@ -1536,6 +1592,7 @@ private fun retryRequest(
     model: LocalModelEntity,
     assessmentKey: String,
     acknowledged: Boolean,
+    batchSize: Int = 128,
 ): LoadRequest {
     val identity = ModelFileIdentity(
         repositoryId = model.modelId,
@@ -1549,7 +1606,7 @@ private fun retryRequest(
     )
     val plan = LlmRunPlan(
         contextTokens = 4_096,
-        batchSize = 128,
+        batchSize = batchSize,
         microBatchSize = 64,
         sequenceCount = 1,
         keyCacheType = KvCacheType.F16,

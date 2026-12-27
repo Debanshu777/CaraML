@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.ui.components.AppBarIconSize
 import com.debanshu777.caraml.core.ui.components.CommandSurface
 
 @Composable
@@ -79,7 +80,7 @@ fun SearchBar(
                 Icon(
                     imageVector = AppIcons.Search,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(AppBarIconSize),
                     tint = AppTheme.colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(if (compact) AppTheme.spacing.spacing8 else AppTheme.spacing.spacing12))
@@ -119,7 +120,7 @@ fun SearchBar(
                             imageVector = AppIcons.Close,
                             contentDescription = "Clear model search",
                             tint = AppTheme.colors.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(AppBarIconSize),
                         )
                     }
                 }

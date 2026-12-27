@@ -30,6 +30,7 @@ object AppIcons {
     val Favorite: ImageVector = outline("CaraML.Favorite", "M12 21 3.5 12.5a5.5 5.5 0 0 1 8.5-7 5.5 5.5 0 0 1 8.5 7Z")
     val Filters: ImageVector = outline("CaraML.Filters", "M3 6h7m4 0h7M3 18h11m4 0h3", "M10 3v6m4 6v6")
     val Forward: ImageVector = outline("CaraML.Forward", "M3 12h14m-7-7 7 7-7 7", autoMirror = true)
+    val Graph: ImageVector = outline("CaraML.Graph", "M14.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM7.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM21.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z", "M12 7.5V12m-5.2 4.2L12 12l5.2 4.2")
     val Help: ImageVector = outline("CaraML.Help", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "M9 8a3 3 0 0 1 6 1c0 2-3 2-3 4m0 4v.1")
     val Hourglass: ImageVector = outline("CaraML.Hourglass", "M6 3h12m-12 18h12M7 3v4l10 10v4M17 3v4L7 17v4")
     val Image: ImageVector = outline("CaraML.Image", "M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "m3 16 5-5 4 4 3-3 6 6", "M17 7v.1")
@@ -40,13 +41,17 @@ object AppIcons {
     val Mic: ImageVector = outline("CaraML.Mic", "M8.5 6a3.5 3.5 0 0 1 7 0v5a3.5 3.5 0 0 1-7 0V6Z", "M5 11a7 7 0 1 0 14 0M12 18v3.5M9 21.5h6")
     val Models: ImageVector = outline("CaraML.Models", "M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z", "m7 16.5-4.74-2.85", "m7 16.5 5-3", "M7 16.5v5.17", "M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z", "m17 16.5-5-3", "m17 16.5 4.74-2.85", "M17 16.5v5.17", "M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z", "M12 8 7.26 5.15", "m12 8 4.74-2.85", "M12 13.5V8")
     val Notes: ImageVector = outline("CaraML.Notes", "M4 5h16M4 10h13M4 15h16M4 20h9")
+    val More: ImageVector = outline("CaraML.More", "M5 12h.2M12 12h.2M19 12h.2")
     val Pause: ImageVector = outline("CaraML.Pause", "M8 5v14M16 5v14")
     val Play: ImageVector = outline("CaraML.Play", "m8 4 12 8-12 8Z")
     val Profile: ImageVector = outline("CaraML.Profile", "M5 4h14v16H5Z", "M8 8h8m-8 4h5m-5 4h8")
     val Refresh: ImageVector = outline("CaraML.Refresh", "M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5", "M4 14a8 8 0 0 0 14 5l3-3m0 5v-5h-5")
     val Search: ImageVector = outline("CaraML.Search", "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z", "m15 15 6 6")
     val Send: ImageVector = outline("CaraML.Send", "M12 20V4", "m4.5 11.5 7.5-7.5 7.5 7.5", autoMirror = true)
-    val Settings: ImageVector = outline("CaraML.Settings", "M10 5H3", "M12 19H3", "M14 3v4", "M16 17v4", "M21 12h-9", "M21 19h-5", "M21 5h-7", "M8 10v4", "M8 12H3")
+    val Settings: ImageVector = outline("CaraML.Settings",
+        "M10.5 2h3l.6 2.5 1.7.7L18 3.9 20.1 6l-1.3 2.2.7 1.7 2.5.6v3l-2.5.6-.7 1.7 1.3 2.2-2.1 2.1-2.2-1.3-1.7.7-.6 2.5h-3l-.6-2.5-1.7-.7L6 20.1 3.9 18l1.3-2.2-.7-1.7-2.5-.6v-3l2.5-.6.7-1.7L3.9 6 6 3.9l2.2 1.3 1.7-.7Z",
+        "M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z",
+    )
     val Spark: ImageVector = outline("CaraML.Spark", "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z")
     val Speaker: ImageVector = outline("CaraML.Speaker", "M11 5 5.5 9H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.5l5.5 4Z", "M15 9a4.5 4.5 0 0 1 0 6M18 5a9 9 0 0 1 0 14")
     val Speed: ImageVector = outline("CaraML.Speed", "M4 19a10 10 0 1 1 16 0", "m12 14 5-6M5 13h1m1-6 1 1m4-4v1m7 8h-1")

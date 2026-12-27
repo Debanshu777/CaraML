@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,22 +23,26 @@ import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.drawer.LocalNavigationMenuAction
 import com.debanshu777.caraml.core.theme.AppTheme
 
+internal val AppBarIconSize = 20.dp
+
 /** Inline page heading. The containing page owns content gutters and safe drawing insets. */
 @Composable
 fun BrandPageHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    titleMaxLines: Int = 2,
     navigationAction: (() -> Unit)? = LocalNavigationMenuAction.current,
     navigationIcon: ImageVector = AppIcons.Menu,
     navigationContentDescription: String = "Open navigation menu",
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val tight = titleMaxLines == 1 && LocalDensity.current.fontScale >= 1.5f
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12),
+        horizontalArrangement = Arrangement.spacedBy(if (tight) AppTheme.spacing.spacing4 else AppTheme.spacing.spacing12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (navigationAction != null) {
@@ -53,7 +58,7 @@ fun BrandPageHeader(
                 modifier = Modifier.semantics { heading() },
                 style = AppTheme.typography.pageTitle,
                 color = AppTheme.colors.onSurface,
-                maxLines = 2,
+                maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -81,6 +86,6 @@ fun BrandNavigationButton(
         modifier = modifier.size(AppTheme.spacing.spacing48)
             .semantics { this.contentDescription = contentDescription },
     ) {
-        Icon(imageVector = navigationIcon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Icon(imageVector = navigationIcon, contentDescription = null, modifier = Modifier.size(AppBarIconSize))
     }
 }

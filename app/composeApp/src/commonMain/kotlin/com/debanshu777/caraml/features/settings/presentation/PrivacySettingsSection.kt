@@ -49,8 +49,8 @@ internal fun PrivacySettingsSection(
             modifier = Modifier.padding(top = spacing.spacing16, bottom = spacing.spacing4),
         )
         Text(
-            "CaraML saves visible chat text locally without extra encryption. Temporary chats stay out of history. " +
-                "To remove a chat, open its menu in Chat history and choose Delete chat. " +
+            "CaraML saves chat text and generated media on this device without extra encryption. Incognito chats stay out of history. " +
+                "In All chats, open a conversation’s menu and choose Delete chat to remove it. " +
                 "Branches keep their own copies.",
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,

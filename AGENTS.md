@@ -11,6 +11,7 @@ Shared guidance for AI coding agents working in this repository.
 ```bash
 # Android
 ./gradlew :app:androidApp:assembleDebug
+# Opt-in Android graph examples and cleanup use the debug-only GraphExamples instrumentation in docs/development.md.
 # Android onboarding setup and physical-device verification
 ./gradlew :app:androidApp:assembleBenchmark
 python3 benchmarks/run.py android onboarding --serial SERIAL
@@ -51,6 +52,7 @@ python3 benchmarks/run.py android inference --help
 - **`:model-discovery`** - Provider-neutral discovery and Hugging Face API; legacy platform downloads live in `:app:composeApp`
 - **`:plugin-llama`**, **`:plugin-onnx`**, **`:plugin-diffusion`** - Engine adapters and their platform bridges
 - **`:plugin-speech`** - Android sherpa-onnx adapters for Whisper dictation and Kitten read-aloud. The iOS C bridge lives in `:app:composeApp`. Shared speech code limits each inference call and verifies model installations.
+- **`:room-graph`** - Reusable Room nodes, edges and optional vectors under `sdk.graph`. The app owns the chat schema, migrations, metadata and graph UI.
 - **`:core-api`**, **`:core`**, **`:storage`**, **`:native-runtime`** - SDK contracts, lifecycle, storage and native ownership
 - **`:nativeEngine`** - CMake build orchestration for native C/C++ libs; produces static libs for iOS + shared libs for JVM
 
@@ -71,6 +73,8 @@ Update JNI symbols/descriptors, cinterop definitions and consumer keep rules tog
 
 Read [DESIGN.md](DESIGN.md) for UI work. Keep shared materials and illustrations in `core/ui/components`, type and motion tokens in `core/theme` and screen-specific behavior in the owning feature. Use the [screen review checks](docs/development.md#screen-review) for visual changes.
 
+For [reply controls](docs/development.md#composer-and-reply-control-regressions), check repeated turns with distinct message IDs, enlarged text and live updates. Disclosure state belongs to the reply. Keep measurements and presentation separate.
+
 For [navigation, scrolling and search](docs/benchmarks.md#navigation-scrolling-and-search) or the [starter and keyboard check](docs/benchmarks.md#starter-and-keyboard-traces), use `benchmarks/android/chat-interaction.pbtxt` with Android’s built-in Perfetto recorder. Keep system trace files local. The opt-in [Models and Downloads benchmark](benchmarks/android/README.md#models-and-downloads) exercises repeated route changes separately from startup.
 
 ### Feature Organization (composeApp)
@@ -83,8 +87,8 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 
 ### Core Infrastructure (composeApp)
 - **DI**: Koin (`core/di/AppModule.kt` + platform-specific `AppModule.{platform}.kt`)
-- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`)
-- **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Text history has a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs when changing its schema.
+- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`). All chats and the knowledge graph use full-page destinations. Topic focus stays within the graph so Back restores the overview. Keep selection, draft and Incognito confirmation shared with the drawer.
+- **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Chat, Images and Videos share a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs with non-destructive migrations. Saved media in `chat-media` belongs to its conversation and must survive temporary cache cleanup.
 - **Preferences**: DataStore (`core/settings/`)
 - **Inference**: `InferenceRepository` interface with `LlamaInferenceRepository`, `OnnxInferenceRepository`, and `DiffusionInferenceRepository` implementations (`core/data/inference/`)
 
@@ -132,6 +136,8 @@ Before handing off a change:
 | Performance or benchmark tooling | `docs/benchmarks.md`, relevant benchmark README, measured evidence when available |
 | UI flows, demo, screenshots, or artwork | `docs/demo.md`, affected guides/media and capture notes; use actual app captures for app behavior |
 | Documentation tooling or publishing | `docs/maintaining-docs.md` |
+
+For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. Keep dated device evidence in the [capture archive](docs/capture-archive.md).
 
 After installing `tools/docs/requirements.txt`, validate documentation changes from the repository root:
 

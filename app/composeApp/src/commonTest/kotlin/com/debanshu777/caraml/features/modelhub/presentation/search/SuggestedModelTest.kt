@@ -51,6 +51,17 @@ class SuggestedModelTest {
     }
 
     @Test
+    fun noMatchAlsoExplainsAssessedMemoryAndStorageLimits() {
+        val tight = assessed("org/tight", category = RecommendationCategory.RISKY, memory = FitBand.BORDERLINE)
+        val large = assessed("org/large", category = RecommendationCategory.NOT_SUITABLE, memory = FitBand.NO_FIT)
+        val disk = assessed("org/disk", category = RecommendationCategory.NOT_SUITABLE, storage = FitBand.NO_FIT)
+        assertNull(suggestedModel(listOf(tight, large, disk)))
+        assertTrue("refresh Device" in noSuggestionReason(listOf(tight)))
+        assertTrue("exceed available memory" in noSuggestionReason(listOf(large)))
+        assertTrue("Downloads" in noSuggestionReason(listOf(disk)))
+    }
+
+    @Test
     fun provisionalChoiceNeedsFreshEvidenceForBothResourcesAndAMatchingVariant() {
         val small = provisional("org/small", bytes = 100)
         val large = provisional("org/large", bytes = 200)
