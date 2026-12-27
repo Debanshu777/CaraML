@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -71,16 +71,14 @@ fun ChatMessageList(
     readAloudPreparing: Boolean = false,
 ) {
     val streamingMessageId by remember(streamingState) { derivedStateOf { streamingState().streamingMessageId } }
-    val initialMessageIds = remember { messages.mapTo(mutableSetOf()) { it.id } }
-    val completedEntryIds = remember { mutableStateMapOf<String, Boolean>() }
+    // Turns append to the transcript. Older rows are already settled, even if
+    // lazy disposal removes and recreates their compositions while scrolling.
+    val settledCount = remember { mutableIntStateOf(messages.size) }
     val motion = LocalAuroraMotionPolicy.current
     val insertionOffset = with(LocalDensity.current) { AppTheme.spacing.spacing8.roundToPx() }
 
-    LaunchedEffect(messages) {
-        val currentMessageIds = messages.mapTo(mutableSetOf()) { it.id }
-        completedEntryIds.keys
-            .filterNot(currentMessageIds::contains)
-            .forEach(completedEntryIds::remove)
+    LaunchedEffect(messages.size) {
+        if (messages.size < settledCount.intValue) settledCount.intValue = messages.size
     }
 
     LazyColumn(
@@ -89,12 +87,12 @@ fun ChatMessageList(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing12)
     ) {
-        items(
+        itemsIndexed(
             items = messages,
-            key = { it.id }
-        ) { message ->
-            val shouldAnimateEntry = message.id !in initialMessageIds &&
-                completedEntryIds[message.id] != true
+            key = { _, message -> message.id },
+            contentType = { _, message -> message.role },
+        ) { index, message ->
+            val shouldAnimateEntry = index >= settledCount.intValue
             Box(
                 modifier = if (shouldAnimateEntry) {
                     Modifier.animateItem(
@@ -128,10 +126,10 @@ fun ChatMessageList(
                     val visibility = remember(message.id) {
                         MutableTransitionState(false).apply { targetState = true }
                     }
-                    LaunchedEffect(message.id) {
+                    LaunchedEffect(message.id, index) {
                         snapshotFlow { visibility.isIdle && visibility.currentState }
                             .first { it }
-                        completedEntryIds[message.id] = true
+                        settledCount.intValue = maxOf(settledCount.intValue, index + 1)
                     }
                     AnimatedVisibility(
                         visibleState = visibility,

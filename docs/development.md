@@ -130,6 +130,8 @@ Model Hub scroll content releases the responsive pane’s trailing gutter throug
 
 ## Screen review
 
+Run `ChatAuroraUiTest` for the 2,000-message viewport case and `ModelHubStickyChromeTest` for compact headers and scrolling. `DiffusionBundleProjectionTest` covers the pure transfer projection. Android navigation timing has its own opt-in instrumentation in the benchmark module.
+
 Exercise **Hide oversized** with an unknown estimate, a tight fit and an empty filtered page. Check **Copy model ID**, then use **Device → Manage downloads → Select**. Back should cancel selection without removing a file. Use **Sections** in Settings to jump to Runtime and return to General. The relevant JVM fixtures are `ModelDetailsWorkbenchUiTest`, `ModelDetailsRouteUiTest`, `ModelHubProductionBranchUiTest`, `ModelHubVisualEvidenceTest`, `BrandSidebarVisualEvidenceTest` and `SettingsGalleryTest`. Compare [separate device traces](benchmarks.md#navigation-scrolling-and-search) for each interaction.
 
 After dismissing the Models keyboard, open and close the drawer by touch. The query should stay visible and the keyboard should stay closed. Repeat with a hardware keyboard. Dismissing the drawer without switching destinations should return keyboard focus to the original control. `SidebarNavigationUiTest` checks both input modes. Use `ShellGutterContractUiTest` to check widths when the app hosts the pane and `ResponsiveContentPaneUiTest` for a standalone pane.

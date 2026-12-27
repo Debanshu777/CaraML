@@ -70,7 +70,7 @@ Update JNI symbols/descriptors, cinterop definitions and consumer keep rules tog
 
 Read [DESIGN.md](DESIGN.md) for UI work. Keep shared materials and illustrations in `core/ui/components`, type and motion tokens in `core/theme` and screen-specific behavior in the owning feature. Use the [screen review checks](docs/development.md#screen-review) for visual changes.
 
-For [navigation, scrolling and search](docs/benchmarks.md#navigation-scrolling-and-search) or the [starter and keyboard check](docs/benchmarks.md#starter-and-keyboard-traces), use `benchmarks/android/chat-interaction.pbtxt` with Android’s built-in Perfetto recorder. Keep system trace files local.
+For [navigation, scrolling and search](docs/benchmarks.md#navigation-scrolling-and-search) or the [starter and keyboard check](docs/benchmarks.md#starter-and-keyboard-traces), use `benchmarks/android/chat-interaction.pbtxt` with Android’s built-in Perfetto recorder. Keep system trace files local. The opt-in [Models and Downloads benchmark](benchmarks/android/README.md#models-and-downloads) exercises repeated route changes separately from startup.
 
 ### Feature Organization (composeApp)
 MVVM under `com.debanshu777.caraml.features.{feature}/`:

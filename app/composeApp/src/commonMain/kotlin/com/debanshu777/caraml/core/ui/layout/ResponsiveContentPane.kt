@@ -14,10 +14,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.debanshu777.caraml.core.drawer.LocalAppWindowHeight
 import com.debanshu777.caraml.core.drawer.LocalAppWindowWidth
 
 val LocalContentEndInset = staticCompositionLocalOf { 0.dp }
 val LocalContentStartInset = staticCompositionLocalOf { 0.dp }
+
+/** Full-height pages share the host measurement. Insets and standalone panes need local bounds. */
+@Composable
+internal fun PageViewport(
+    modifier: Modifier,
+    fullHeight: Boolean = true,
+    content: @Composable (Dp) -> Unit,
+) {
+    val height = if (fullHeight) LocalAppWindowHeight.current else null
+    if (height != null) {
+        Box(modifier) { content(height) }
+    } else {
+        BoxWithConstraints(modifier) { content(maxHeight) }
+    }
+}
 
 @Composable
 fun ResponsiveContentPane(

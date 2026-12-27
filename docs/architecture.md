@@ -219,6 +219,8 @@ The paging source deduplicates repositories, retries failed pages, and keeps the
 
 ## State and ownership
 
+Model details computes transfer progress, variant controls and batch errors through `projectDetailDownloads`. This function receives current data and performs no I/O. The ViewModel owns the subscription and publishes the result.
+
 Chat, Images and Videos keep separate in-memory transcripts, drafts and model choices. The app host starts the idle timer when it stops. The timer waits 60 seconds unless a resource check reports low memory. It waits for loading and generation to finish before releasing a ready runner. Returning cancels a pending timer or admits the selected model again. After a fresh text load, the next turn restores up to two recent answered exchanges. A failed restore blocks generation for that turn. Model reuse keeps its live context.
 
 `App` reads the first setup snapshot to choose the initial route. Chat, Settings and
