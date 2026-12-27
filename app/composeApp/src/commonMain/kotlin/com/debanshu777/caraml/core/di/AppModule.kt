@@ -90,6 +90,7 @@ import com.debanshu777.caraml.core.download.transfer.ArtifactRootLifetime
 import com.debanshu777.caraml.core.download.transfer.artifactRootLifetime
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.LlamaRunner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -358,6 +359,7 @@ val appModule = module {
         )
     }
     viewModel {
+        val capabilities = get<DeviceCapabilities>()
         ChatViewModel(
             getAvailableModels = get(),
             generateResponse = get(),
@@ -367,6 +369,7 @@ val appModule = module {
             diffusionRepository = get(),
             generatedMediaStore = get(),
             installedModelLoadRequestResolver = get<InstalledModelLoadRequestResolver>(),
+            lowMemory = { withContext(Dispatchers.Default) { capabilities.getResourceSnapshot().lowMemory } },
         )
     }
 }

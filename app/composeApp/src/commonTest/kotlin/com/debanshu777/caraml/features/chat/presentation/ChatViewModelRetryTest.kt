@@ -89,6 +89,83 @@ class ChatViewModelRetryTest {
     }
 
     @Test
+    fun switchingWorkspacesRestoresEachTranscriptAndOnlyTextReachesTheChatContext() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val text = textModel()
+            val image = text.copy(id = 8, filename = "image.gguf", modelType = ModelType.IMAGE)
+            val video = text.copy(id = 9, filename = "video.gguf", modelType = ModelType.VIDEO)
+            val inventory = MutableStateFlow(listOf(text, image, video))
+            val localModels = LocalModelRepository(object : LocalModelDao by StaticLocalModelDao(text) {
+                override fun getAllDownloadedFiles() = inventory
+            })
+            val inference = RecordingInferenceRepository(loadRequest(text, "fresh-cpu", BackendKind.CPU))
+            val runner = DiffusionRunner()
+            val viewModel = ChatViewModel(
+                getAvailableModels = GetAvailableModelsUseCase(localModels, ChatConfig()),
+                generateResponse = GenerateResponseUseCase(inference),
+                manageContext = ManageContextUseCase(inference, ChatConfig()),
+                trackModelUsage = TrackModelUsageUseCase(localModels),
+                inferenceRepository = inference,
+                diffusionRepository = DiffusionInferenceRepository(
+                    runner = runner,
+                    deviceCapabilities = DeviceCapabilities(),
+                    settingsRepository = StaticSettingsRepository(),
+                ),
+                generatedMediaStore = GeneratedMediaStore(baseDirectory = "/tmp", sessionId = "workspace-isolation"),
+                installedModelLoadRequestResolver = object : InstalledModelLoadResolver {
+                    override suspend fun prepare(model: LocalModelEntity, expectedMode: GenerationMode) =
+                        InstalledModelLoadPreparation.Terminal(
+                            InstalledModelLoadResolution.Ready(loadRequest(model, "fresh-cpu", BackendKind.CPU)),
+                        )
+
+                    override suspend fun resolve(preparation: InstalledModelLoadPreparation.Ready) =
+                        error("The fixture supplies an already resolved request")
+                },
+                modelLoadDispatcher = dispatcher,
+                releaseDiffusionModel = {},
+                loadDiffusionModel = { ModelLoadResult.Success(contextSize = 0) },
+            )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+            advanceUntilIdle()
+            viewModel.sendMessage("Text question")
+            val initial = assertIs<ChatUiState.Ready>(
+                viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 2 },
+            ).messages
+            assertEquals(MessageDelivery.Complete, initial.last().delivery)
+
+            fun open(mode: GenerationMode): ChatUiState.Ready {
+                viewModel.setGenerationMode(mode)
+                advanceUntilIdle()
+                return assertIs<ChatUiState.Ready>(viewModel.uiState.value).also {
+                    assertEquals(mode, it.generationMode)
+                }
+            }
+
+            // The prompt is reserved synchronously. Stop without requiring a native model.
+            assertTrue(open(GenerationMode.Image).messages.isEmpty())
+            viewModel.sendMessage("Image prompt")
+            viewModel.cancelGeneration()
+            if (runner.supportsVideoGeneration()) {
+                assertTrue(open(GenerationMode.Video).messages.isEmpty())
+                viewModel.sendMessage("Video prompt")
+                viewModel.cancelGeneration()
+                assertEquals("Image prompt", open(GenerationMode.Image).messages.first().text)
+                assertEquals("Video prompt", open(GenerationMode.Video).messages.first().text)
+            }
+            assertEquals(initial, open(GenerationMode.Text).messages)
+            viewModel.sendMessage("Continue")
+            viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 4 }
+            assertEquals(listOf("Text question", "Continue"), inference.prompts)
+            assertEquals(listOf("User: Text question\nAssistant: A complete answer"), inference.restoredExchanges)
+            assertEquals("Image prompt", open(GenerationMode.Image).messages.first().text)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun emptyInventoryReadinessRequiresPersistedEmissionAndSettledSelection() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -726,6 +803,7 @@ private class RecordingInferenceRepository(
     var resetStarted = CompletableDeferred<Unit>()
     var response: Flow<InferenceChunk> = flow { emit(InferenceChunk(reasoningDelta = "", contentDelta = "A complete answer")) }
     val prompts = mutableListOf<String>()
+    val restoredExchanges = mutableListOf<String>()
 
     override suspend fun loadModel(request: LoadRequest): ModelLoadResult {
         loadedAssessmentKeys += request.assessmentKey
@@ -764,6 +842,7 @@ private class RecordingInferenceRepository(
     override fun summarizeConversation(transcript: String): Flow<String> = emptyFlow()
     override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
         resetCalls++
+        restoredExchanges += lastExchange
         resetStarted.complete(Unit)
         resetGate?.await()
         return true

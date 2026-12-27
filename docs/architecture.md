@@ -219,6 +219,8 @@ The paging source deduplicates repositories, retries failed pages, and keeps the
 
 ## State and ownership
 
+Chat, Images and Videos keep separate in-memory transcripts, drafts and model choices. The app host starts the idle timer when it stops. The timer waits 60 seconds unless a resource check reports low memory. It waits for loading and generation to finish before releasing a ready runner. Returning cancels a pending timer or admits the selected model again. After a fresh text load, the next turn restores up to two recent answered exchanges. A failed restore blocks generation for that turn. Model reuse keeps its live context.
+
 `App` reads the first setup snapshot to choose the initial route. Chat, Settings and
 Setup observe later changes while active. Startup reads inventory readiness directly
 from `ChatViewModel`. A separate IO job checks installed files with the shared

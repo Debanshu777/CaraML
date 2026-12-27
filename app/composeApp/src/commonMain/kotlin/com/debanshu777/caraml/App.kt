@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -98,6 +99,12 @@ fun App(onEffectiveDarkThemeChanged: (Boolean) -> Unit = {}) {
         }
         koinViewModel<ChatViewModel>()
     } else null
+    if (chat != null) {
+        LifecycleStartEffect(chat) {
+            chat.onAppForegrounded()
+            onStopOrDispose { chat.onAppBackgrounded() }
+        }
+    }
     val startupReady = chat?.inventoryInitialized?.collectAsStateWithLifecycle()?.value == true
     val reportStartup = LocalAppStartupReporter.current
     SideEffect { reportStartup(startupReady) }

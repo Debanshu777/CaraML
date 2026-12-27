@@ -4,6 +4,7 @@ import com.debanshu777.caraml.core.data.inference.InferenceRepository
 import com.debanshu777.caraml.core.data.inference.ModelLoadResult
 import com.debanshu777.caraml.core.recommendation.LoadRequest
 import com.debanshu777.caraml.features.chat.data.ChatMessage
+import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.InferenceChunk
@@ -18,6 +19,23 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class ManageContextUseCaseTest {
+    @Test
+    fun restoringSkipsErrorsAndOrphanedPromptsAndClearsEmptySessions() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, true)))
+        val useCase = ManageContextUseCase(repository, ChatConfig())
+        useCase.restore(listOf(
+            ChatMessage(role = MessageRole.User, text = "question"),
+            ChatMessage(role = MessageRole.Assistant, text = "answer", thinking = "private"),
+            ChatMessage(role = MessageRole.User, text = "failed"),
+            ChatMessage(role = MessageRole.Assistant, text = "oops", delivery = MessageDelivery.Error),
+            ChatMessage(role = MessageRole.User, text = "unanswered"),
+        ))
+        assertEquals("User: question\nAssistant: answer", repository.exchange)
+        useCase.restore(emptyList())
+        assertEquals("", repository.exchange)
+        assertEquals(2, repository.resetCalls)
+    }
+
     @Test
     fun returnsFailureWhenBothNativeResetAttemptsFail() = runTest {
         val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(false, false)))
@@ -59,6 +77,7 @@ private class FakeInferenceRepository(
     private val summary: Flow<String> = emptyFlow(),
 ) : InferenceRepository {
     var resetCalls: Int = 0
+    var exchange: String? = null
 
     override suspend fun loadModel(request: LoadRequest): ModelLoadResult =
         ModelLoadResult.Success(contextSize = 0)
@@ -74,6 +93,7 @@ private class FakeInferenceRepository(
 
     override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
         resetCalls++
+        exchange = lastExchange
         return resetResults.removeFirstOrNull() ?: false
     }
 
