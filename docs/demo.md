@@ -11,6 +11,8 @@ The [homepage](index.md) lets you swipe between three app captures, drag across 
 
 ## Video walkthrough
 
+On the [homepage](index.md), the video loads when you choose **Watch demo**. Close it to pause playback. Open it again on the same page to resume.
+
 <video controls playsinline preload="none" poster="../assets/tour-preview.jpg" aria-label="CaraML app tour with sample conversations">
   <source src="../assets/caraml-tour.mp4" type="video/mp4">
   <track kind="captions" src="../assets/caraml-tour.vtt" srclang="en" label="English">

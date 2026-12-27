@@ -119,8 +119,11 @@ test("reduced motion skips GSAP, and the page reflows without horizontal scroll"
 
 test("the video returns focus and the searchable guides return home", async ({ page }) => {
   await page.goto("./");
+  const player = page.locator("dialog video");
+  await expect(player).not.toHaveAttribute("src");
   await page.locator("#watch").click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(player).toHaveAttribute("src", "assets/caraml-tour.mp4");
   await expect(page.locator("video track")).toHaveAttribute("kind", "captions");
   await page.keyboard.press("Escape");
   await expect(page.locator("#watch")).toBeFocused();

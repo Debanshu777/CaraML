@@ -80,6 +80,9 @@ if (typeof demo.showModal === 'function') {
   watch.setAttribute('aria-haspopup', 'dialog');
   watch.addEventListener('click', event => {
     event.preventDefault();
+    // WebKit can fetch a source even with preload="none". Set it once so
+    // reopening the player also keeps the visitor's playback position.
+    if (!video.hasAttribute('src')) video.src = video.dataset.src;
     demo.showModal();
     // Playback can be denied by browser settings. Keep the native controls available.
     video.play().catch(() => {});

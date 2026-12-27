@@ -43,7 +43,7 @@ Open [the production preview](http://127.0.0.1:8765/CaraML/). The tests use thei
 The build fails on missing Markdown targets and anchors. The site checker also checks generated HTML links/assets, unique titles/descriptions, canonical URLs, social metadata, structured data, sitemap coverage, and the search index. Check the following interactions after design or media changes.
 
 - At phone and desktop widths, follow **Get started**, **Docs**, the brand link back home, and the in-page menu links. Search for “Incognito” in the guides and test both guide palettes.
-- Open **Watch demo**, check captions and dismiss with Escape. Verify focus returns and playback pauses. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
+- Verify that the homepage makes no MP4 request until you select **Watch demo**. Check captions and dismiss with Escape. Verify focus returns, playback pauses and reopening resumes from the paused position. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
 - Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The phone should meet the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
 - Drag the lighthouse comparison, scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
 - Compare all four mobile sizes with the [model guide](models.md#android-and-ios-onboarding-models). No model or app download should start.

@@ -50,8 +50,7 @@ export function Demo() {
         <h2 id="demo-title">Inside CaraML</h2>
         <form method="dialog"><button className="round" aria-label="Close demo" autoFocus><Icon name="close" /></button></form>
       </div>
-      <video controls playsInline preload="none" aria-label="CaraML chat, images and saved conversations">
-        <source src="assets/caraml-tour.mp4" type="video/mp4" />
+      <video controls playsInline preload="none" data-src="assets/caraml-tour.mp4" aria-label="CaraML chat, images and saved conversations">
         <track kind="captions" src="assets/caraml-tour.vtt" srcLang="en" label="English" />
       </video>
       <p>Sample conversations · <a href="demo/#video-walkthrough">Transcript and capture notes</a></p>
