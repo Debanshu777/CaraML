@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.debanshu777.caraml.core.theme.AppTheme
+import com.debanshu777.caraml.core.drawer.LocalDrawerVisible
 import com.debanshu777.caraml.core.drawer.LocalGenerationModeController
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.domain.matchesGenerationMode
@@ -196,21 +198,26 @@ internal fun NavigationTransitionDisplay(
     entryDecorators: List<NavEntryDecorator<NavKey>>,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
+    // Selection updates the real stack immediately. Finish sliding the existing preview
+    // before NavDisplay measures a new destination. Discard the snapshot on close or resize.
+    val pages = if (LocalDrawerVisible.current) {
+        remember(backStack) { backStack.toList() }
+    } else backStack
     SharedTransitionLayout(modifier) {
       CompositionLocalProvider(
           LocalModelSharedTransitionScope provides if (motionPolicy.spatialTransitionsEnabled) this else null,
-          LocalModelIdentityNavigation provides ((backStack.lastOrNull() as? AppScreen.Details)?.preview?.transitionKey != null),
+          LocalModelIdentityNavigation provides ((pages.lastOrNull() as? AppScreen.Details)?.preview?.transitionKey != null),
       ) {
     NavDisplay(
         modifier = Modifier,
-        backStack = backStack,
+        backStack = pages,
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
         entryDecorators = entryDecorators,
         entryProvider = entryProvider,
         transitionSpec = {
             navigationContentTransform(
                 navigationTransitionDescriptor(
-                    family = navigationTransitionFamily(backStack.lastOrNull()),
+                    family = navigationTransitionFamily(pages.lastOrNull()),
                     direction = NavigationTransitionDirection.Forward,
                     motionPolicy = motionPolicy,
                     detailOffsetPx = detailOffsetPx,

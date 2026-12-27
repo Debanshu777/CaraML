@@ -26,10 +26,19 @@ class AuroraMotionPolicyTest {
         val motion = AppMotion(auroraMotionPolicy(0f))
 
         assertIs<SnapSpec<Float>>(motion.drawerRevealSpec<Float>())
+        assertIs<SnapSpec<Float>>(motion.drawerRevealSpec<Float>(opening = false))
         assertIs<SnapSpec<Float>>(motion.pressSpec<Float>())
         assertIs<SnapSpec<Float>>(motion.pressInSpec<Float>())
         assertIs<SnapSpec<Float>>(motion.statusSpec<Float>())
         assertEquals(90, assertIs<TweenSpec<Float>>(motion.opacitySpec<Float>()).durationMillis)
+    }
+
+    @Test
+    fun compactDismissalIsShorterThanTheOpeningReveal() {
+        val motion = AppMotion(auroraMotionPolicy(1f))
+        val open = assertIs<TweenSpec<Float>>(motion.drawerRevealSpec<Float>(opening = true))
+        val close = assertIs<TweenSpec<Float>>(motion.drawerRevealSpec<Float>(opening = false))
+        assertTrue(close.durationMillis in 1 until open.durationMillis)
     }
 
     @Test

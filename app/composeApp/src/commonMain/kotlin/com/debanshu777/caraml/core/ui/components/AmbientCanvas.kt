@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import com.debanshu777.caraml.core.drawer.LocalDrawerVisible
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import kotlin.math.PI
@@ -80,10 +81,11 @@ internal fun AmbientCanvas(
     val phase = when {
         !motion.pulseEnabled -> null
         reading != null -> {
-            // Cancelling the clock keeps the current pigment positions while typing.
+            // Freeze the pigment in place while editing or previewing the page in the drawer.
+            val paused = editing || LocalDrawerVisible.current
             val drift = remember { Animatable(0f) }
-            LaunchedEffect(editing) {
-                if (!editing) {
+            LaunchedEffect(drift, paused) {
+                if (!paused) {
                     val cycle = (2 * PI).toFloat()
                     drift.snapTo(drift.value % cycle)
                     drift.animateTo(drift.value + cycle, infiniteRepeatable(tween(32_000, easing = LinearEasing)))
