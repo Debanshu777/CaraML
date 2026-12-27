@@ -138,6 +138,7 @@ val testCpuRepackEquivalence by tasks.registering(Exec::class) {
     val script = layout.projectDirectory.file("src/nativeTest/scripts/cpu_repack_equivalence_test.py")
     inputs.file(script)
     inputs.file(layout.projectDirectory.file("src/nativeTest/cpp/cpu_repack_equivalence_test.cpp"))
+    inputs.file(layout.projectDirectory.file("src/nativeTest/cpp/CMakeLists.txt"))
     inputs.file(rootProject.layout.projectDirectory.file("libraries/patches/llama.cpp/0007-cpu-repack-constant-interleave.patch"))
     inputs.dir(pinnedLlamaSourceDir.resolve("ggml"))
     // Standalone host compilation: no full engine build, model or network access.

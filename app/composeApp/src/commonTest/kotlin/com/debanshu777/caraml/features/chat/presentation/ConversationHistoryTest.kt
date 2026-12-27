@@ -75,6 +75,23 @@ class ConversationHistoryTest {
     }
 
     @Test
+    fun retryWritesTheFailedTurnOnlyOnce() = runTest {
+        val dao = RecordingHistory()
+        val library = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { dao }) {}
+        dao.fail = true
+        library.record(turn("keep me"))
+        runCurrent()
+        val retry = assertNotNull(library.error.value?.retry)
+        dao.fail = false
+        retry()
+        retry()
+        runCurrent()
+        assertNull(library.error.value)
+        assertEquals(listOf(2), dao.batchSizes)
+        assertEquals("keep me", dao.messages(library.active.value.id).first().text)
+    }
+
+    @Test
     fun failedWriteRetriesMissingRowsAndDeleteWaitsForPendingSave() = runTest {
         val dao = RecordingHistory()
         val library = ConversationHistory(backgroundScope, StandardTestDispatcher(testScheduler), { dao }) {}

@@ -63,7 +63,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
-- Models explains device fit and offers browsing priorities. Device refreshes memory estimates, and Settings can clear model views or local performance measurements separately.
+- Chat history supports keyboard editing and retrying a failed save. Context restoration retries a shorter excerpt when a model rejects the original. Queued model visits respect a successful history clear.
 
 - Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
 - Closing the menu by touch leaves the search keyboard dismissed. Keyboard navigation restores focus on the same destination.

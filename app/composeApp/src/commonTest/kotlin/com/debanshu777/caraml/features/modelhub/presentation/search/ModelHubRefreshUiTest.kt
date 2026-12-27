@@ -42,6 +42,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ModelHubRefreshUiTest {
+    @Test
+    fun discoveryShowsLoadingUntilAQueryOrErrorExists() {
+        val first = ModelHubResultsState()
+        assertTrue(first.waitingForFirstQuery)
+        assertTrue(!first.copy(initialError = "Offline").waitingForFirstQuery)
+        assertTrue(!first.copy(inputError = "Unsupported").waitingForFirstQuery)
+    }
 
     @Test
     fun initialAndReplacementRowsAreFullyOpaqueOnTheirFirstRenderedFrame() = runComposeUiTest {

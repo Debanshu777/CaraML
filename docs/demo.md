@@ -161,7 +161,7 @@ Retained-details regression checks simulate removal between visits to the same m
 
 Open the history control in **Chat**. Search by title, message or tag, open a result, or start a **Temporary chat**. The library saves regular text turns on this device once the reply finishes or stops. A temporary chat disappears when you replace it. You can read saved text without an installed model.
 
-Use a chat’s menu to pin it, edit its title and tags, or delete it. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
+Use a chat’s menu to pin it, edit its title and tags, or delete it. In the editor, the keyboard’s **Next** moves to tags and **Done** saves. On short screens, scroll past the search field to reach results. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
 
 For captures use public sample prompts and a dedicated test profile. Older screenshots below predate the history control.
 

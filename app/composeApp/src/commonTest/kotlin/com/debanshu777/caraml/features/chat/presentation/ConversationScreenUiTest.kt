@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -93,6 +96,7 @@ class ConversationScreenUiTest {
         }
         onNodeWithContentDescription("Chat history").assertIsNotEnabled()
         onNodeWithContentDescription("Edit in a new chat").assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, prompt.text))
         runOnIdle { generating = false }
         onNodeWithContentDescription("Edit in a new chat").performClick()
         runOnIdle { assertEquals(prompt.id, branchId) }
