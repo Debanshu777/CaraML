@@ -15,12 +15,8 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +35,7 @@ import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.icons.AppIcons
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.newConversationLabel
 
 private const val RecentChatLimit = 8
 
@@ -50,41 +47,49 @@ internal fun SidebarHistory(
     enabled: Boolean,
     onOpen: (ChatThread) -> Unit,
     onNewChat: () -> Unit,
-    onShowAll: () -> Unit,
+    mode: GenerationMode,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onGraph: (() -> Unit)? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(true) }
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = AppTheme.buttons.minimumTarget)
-                    .clip(AppTheme.shapes.small)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = if (expanded) "Collapse chats" else "Expand chats",
-                        onClick = { expanded = !expanded },
-                    )
-                    .semantics {
-                        heading()
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
-                    }
-                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    if (expanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = AppTheme.colors.onSurfaceVariant,
+        val actionColor = if (enabled) AppTheme.actionColor else AppTheme.colors.onSurfaceVariant
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = AppTheme.buttons.minimumTarget)
+                .clip(AppTheme.shapes.small)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onNewChat)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(AppIcons.Create, null, Modifier.size(18.dp), tint = actionColor)
+            Text(mode.newConversationLabel, style = AppTheme.typography.sidebarLabel16, color = actionColor)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppTheme.buttons.minimumTarget)
+                .clip(AppTheme.shapes.small)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse chats" else "Expand chats",
+                    onClick = { onExpandedChange(!expanded) },
                 )
-                Text("Chats", style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurfaceVariant)
-            }
-            if (onGraph != null) SidebarIconAction("Knowledge graph", AppIcons.Graph, onGraph)
-            SidebarIconAction("New chat", AppIcons.Create, onNewChat, enabled = enabled)
+                .semantics {
+                    heading()
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                }
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                if (expanded) AppIcons.ChevronDown else AppIcons.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = AppTheme.colors.onSurfaceVariant,
+            )
+            Text("Recent chats", style = AppTheme.typography.labelLarge, color = AppTheme.colors.onSurfaceVariant)
         }
         if (!expanded) return@Column
         if (threads.isEmpty()) {
@@ -113,19 +118,6 @@ internal fun SidebarHistory(
                     onClick = { onOpen(thread) },
                 )
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = AppTheme.buttons.minimumTarget)
-                .clip(AppTheme.shapes.small)
-                .clickable(role = Role.Button, onClick = onShowAll)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(AppIcons.Forward, contentDescription = null, modifier = Modifier.size(18.dp), tint = AppTheme.actionColor)
-            Text("All chats", style = AppTheme.typography.labelLarge, color = AppTheme.actionColor)
         }
     }
 }

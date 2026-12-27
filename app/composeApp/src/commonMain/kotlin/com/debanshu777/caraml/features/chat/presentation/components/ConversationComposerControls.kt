@@ -2,7 +2,7 @@ package com.debanshu777.caraml.features.chat.presentation.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -36,8 +36,8 @@ internal fun ConversationComposerControls(
     onCancelDictation: (() -> Unit)?,
     dictationLabel: String?,
     liveStats: () -> LiveGenerationStats?,
-    contextIndicator: @Composable RowScope.() -> Unit,
     inline: Boolean = false,
+    showNavigation: Boolean = inline,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -52,7 +52,7 @@ internal fun ConversationComposerControls(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val modelDescription = modelName?.let { "Select model. Current model $it" } ?: "Select model"
-        if (inline) {
+        if (showNavigation) {
             LocalNavigationMenuAction.current?.let { menu ->
                 ChatIconAction("Open navigation", AppIcons.Menu, {
                     // End the editor session before the drawer changes the short
@@ -64,49 +64,56 @@ internal fun ConversationComposerControls(
                     Modifier.testTag("chat-compact-navigation"))
             }
         }
-        if (inline || LocalDensity.current.fontScale >= 1.5f || dictationLabel == "Stop") {
-            ChatIconAction(modelDescription, AppIcons.Layers, onModelClick,
-                Modifier.testTag("chat-model-picker"), enabled = !isGenerating)
-            if (!inline) Spacer(Modifier.weight(1f))
-        } else {
-            Box(Modifier.weight(1f)) {
-                TextButton(
-                    onClick = onModelClick,
-                    enabled = !isGenerating,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("chat-model-picker")
-                        .semantics { contentDescription = modelDescription },
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = AppTheme.colors.onSurface,
-                        disabledContentColor = AppTheme.colors.onSurfaceVariant,
-                    ),
-                ) {
-                    Icon(AppIcons.Layers, null, Modifier.size(ChatIconSize))
-                    Spacer(Modifier.width(7.dp))
-                    Text(modelLabel ?: "Model", Modifier.weight(1f, fill = false), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = AppTheme.typography.labelBase)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(AppIcons.ChevronDown, null, Modifier.size(ChatCaretSize))
-                }
-            }
-        }
-        if (generationMode == GenerationMode.Text) {
-            LiveStatsAction(liveStats, contextIndicator)
-        }
-        if (generationMode == GenerationMode.Text && onDictate != null) {
-            when (dictationLabel) {
-                "Stop" -> {
-                    ChatIconAction("Stop recording", AppIcons.Stop, onDictate,
-                        Modifier.testTag("chat-dictation-stop"), enabled = !isGenerating)
-                    if (onCancelDictation != null) {
-                        ChatIconAction("Discard recording", AppIcons.Close, onCancelDictation,
-                            Modifier.testTag("chat-dictation-discard"))
+        val largeText = LocalDensity.current.fontScale >= 1.5f
+        ChatActionSlot(
+            writing = isGenerating && generationMode == GenerationMode.Text,
+            modifier = Modifier.weight(1f, fill = !inline),
+            status = {
+                val slot = if (inline) Modifier.width(if (largeText) 224.dp else 152.dp) else Modifier.fillMaxWidth()
+                Box(slot.height(48.dp), propagateMinConstraints = true) { LiveContext(liveStats) }
+            },
+        ) {
+            if (inline || largeText || dictationLabel == "Stop") {
+                ChatIconAction(modelDescription, AppIcons.Layers, onModelClick,
+                    Modifier.testTag("chat-model-picker"), enabled = !isGenerating)
+                if (!inline) Spacer(Modifier.weight(1f))
+            } else {
+                Box(Modifier.weight(1f)) {
+                    TextButton(
+                        onClick = onModelClick,
+                        enabled = !isGenerating,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("chat-model-picker")
+                            .semantics { contentDescription = modelDescription },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = AppTheme.colors.onSurface,
+                            disabledContentColor = AppTheme.colors.onSurfaceVariant,
+                        ),
+                    ) {
+                        Icon(AppIcons.Layers, null, Modifier.size(ChatIconSize))
+                        Spacer(Modifier.width(7.dp))
+                        Text(modelLabel ?: "Model", Modifier.weight(1f, fill = false), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = AppTheme.typography.labelBase)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(AppIcons.ChevronDown, null, Modifier.size(ChatCaretSize))
                     }
                 }
-                "Cancel" -> ChatIconAction("Cancel transcription", AppIcons.Close, onDictate,
-                    Modifier.testTag("chat-dictate"), enabled = !isGenerating)
-                else -> ChatIconAction("Dictate", AppIcons.Mic, onDictate,
-                    Modifier.testTag("chat-dictate"), enabled = !isGenerating)
+            }
+            if (generationMode == GenerationMode.Text && onDictate != null) {
+                when (dictationLabel) {
+                    "Stop" -> {
+                        ChatIconAction("Stop recording", AppIcons.Stop, onDictate,
+                            Modifier.testTag("chat-dictation-stop"), enabled = !isGenerating)
+                        if (onCancelDictation != null) {
+                            ChatIconAction("Discard recording", AppIcons.Close, onCancelDictation,
+                                Modifier.testTag("chat-dictation-discard"), enabled = !isGenerating)
+                        }
+                    }
+                    "Cancel" -> ChatIconAction("Cancel transcription", AppIcons.Close, onDictate,
+                        Modifier.testTag("chat-dictate"), enabled = !isGenerating)
+                    else -> ChatIconAction("Dictate", AppIcons.Mic, onDictate,
+                        Modifier.testTag("chat-dictate"), enabled = !isGenerating)
+                }
             }
         }
         ChatIconAction(
@@ -121,24 +128,7 @@ internal fun ConversationComposerControls(
 }
 
 @Composable
-private fun LiveStatsAction(
-    stats: () -> LiveGenerationStats?,
-    contextIndicator: @Composable RowScope.() -> Unit,
-) {
-    val available by remember(stats) { derivedStateOf { stats() != null } }
-    if (!available) return
-    var detailsOpen by remember { mutableStateOf(false) }
-    ChatIconAction("Generation details", AppIcons.Chart, { detailsOpen = true },
-        Modifier.testTag("chat-generation-details"))
-    if (detailsOpen) {
-        val liveStats = stats() ?: return
-        GenerationDetailsDialog(onDismiss = { detailsOpen = false }) {
-            GenerationStatsBar(liveStats)
-            if (liveStats.contextLimit > 0) {
-                Text("Context: ${liveStats.contextUsed} / ${liveStats.contextLimit} tokens",
-                    style = AppTheme.typography.bodySmall)
-                Row { contextIndicator() }
-            }
-        }
-    }
+private fun LiveContext(stats: () -> LiveGenerationStats?) {
+    val live = stats() ?: return
+    ContextProgressIndicator(live.contextUsed, live.contextLimit)
 }

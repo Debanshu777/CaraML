@@ -27,7 +27,7 @@ val AppMotionScheme: MotionScheme = MotionScheme.expressive()
 
 /** Shared timings keep reveal, touch feedback and character state changes in one language. */
 object AppMotionTokens {
-    const val sidebarRevealMillis = 540
+    const val sidebarRevealMillis = 300
     const val sidebarDismissMillis = 180
     val sidebarRevealEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     const val reducedOpacityMillis = 90

@@ -40,6 +40,32 @@ import kotlin.test.assertTrue
 
 class ConversationLibraryScreenTest {
     @Test
+    fun libraryShowsTheAnswerWithoutChangingSearchOrEditText() = runComposeUiTest {
+        val title = "How many lavender plants are in the Willow garden?"
+        val answer = "The Willow garden has twelve lavender plants."
+        val row = ChatThread("willow", title, 1, summary = "$title · $answer", summaryManual = false,
+            tags = "many, lavender, plants, willow", tagsManual = false)
+        assertEquals("", row.copy(summary = title).libraryPreview())
+        assertEquals(answer, row.copy(title = "The Willow garden", summary = answer).libraryPreview())
+        setContent {
+            CaraMLTheme(ThemePreferences(reduceMotion = true)) {
+                ConversationLibraryScreen(
+                    threads = listOf(row), activeId = null, temporary = false, query = "", onQuery = {},
+                    onNew = {}, onOpen = {}, onRename = { _, _ -> }, onTags = { _, _ -> },
+                    onPin = { _, _ -> }, onDelete = {}, onBack = {},
+                )
+            }
+        }
+        onNodeWithText(title).assertIsDisplayed()
+        onNodeWithText(answer).assertIsDisplayed()
+        onNodeWithText(row.tags).assertDoesNotExist()
+        onNodeWithContentDescription("Manage $title").performClick()
+        onNodeWithText("Edit chat").performClick()
+        onNodeWithText(row.summary).assertExists()
+        onNodeWithText(row.tags).assertExists()
+    }
+
+    @Test
     fun compactHistoryKeepsSearchAndBackVisibleAndRestoresTheSelectedRowAfterGraph() = runComposeUiTest {
         val rows = List(32) { ChatThread("chat-$it", "Conversation $it", it.toLong(), summary = "Notes from session $it") }
         var graph by mutableStateOf(false)
@@ -63,7 +89,7 @@ class ConversationLibraryScreenTest {
                 }
             }
         }
-        onNodeWithText("Chat history").assertIsDisplayed()
+        onNodeWithText("All chats").assertIsDisplayed()
         onNodeWithText("Knowledge graph").performScrollTo().assertIsDisplayed()
         onNodeWithTag("chat-history-list").performScrollToKey("chat-16")
         onNodeWithTag("chat-history-search").assertIsDisplayed()

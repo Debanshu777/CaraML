@@ -48,7 +48,7 @@ class SidebarHistoryUiTest {
         DrawerItem("models", "Models", AppIcons.Models),
     )
     private val footer = listOf(
-        DrawerItem("history", "Search chats", AppIcons.Search),
+        DrawerItem("history", "All chats", AppIcons.Notes),
         DrawerItem("settings", "Settings", AppIcons.Settings),
     )
 
@@ -60,7 +60,8 @@ class SidebarHistoryUiTest {
         var enabled by mutableStateOf(true)
         var opened: ChatThread? = null
         var created = 0
-        var allChats = 0
+        var expanded by mutableStateOf(true)
+        var mode by mutableStateOf(GenerationMode.Text)
         setContent {
             MaterialTheme {
                 SidebarHistory(
@@ -69,7 +70,9 @@ class SidebarHistoryUiTest {
                     enabled = enabled,
                     onOpen = { opened = it },
                     onNewChat = { created++ },
-                    onShowAll = { allChats++ },
+                    mode = mode,
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
                     modifier = Modifier.width(228.dp),
                 )
             }
@@ -82,35 +85,39 @@ class SidebarHistoryUiTest {
         assertTrue(imageRow.fetchSemanticsNode().boundsInRoot.bottom <= videoRow.fetchSemanticsNode().boundsInRoot.top)
         imageRow.performClick()
         assertEquals(pinned, opened)
-        onNodeWithText("Chats").assertHeightIsAtLeast(48.dp).performClick()
+        onNodeWithText("Recent chats").assertHeightIsAtLeast(48.dp).performClick()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
         onNodeWithText("Trail notes").assertDoesNotExist()
         onNodeWithText("All chats").assertDoesNotExist()
-        onNodeWithContentDescription("New chat").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+        onNodeWithText("New chat").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         assertEquals(1, created)
-
+        runOnIdle { mode = GenerationMode.Image }
+        onNodeWithText("New image").performClick()
+        runOnIdle { mode = GenerationMode.Video }
+        onNodeWithText("New video").performClick()
+        assertEquals(3, created)
         runOnIdle { enabled = false }
-        onNodeWithText("Chats").performClick()
-        onNodeWithContentDescription("New chat").assertIsNotEnabled()
+        onNodeWithText("Recent chats").performClick()
+        onNodeWithText("New video").assertIsNotEnabled()
         onNodeWithText("Trail notes").assertIsNotEnabled()
         videoRow.assertIsSelected().assertIsNotEnabled()
-        onNodeWithText("All chats").performClick()
-        assertEquals(1, allChats)
+        onNodeWithContentDescription("Knowledge graph").assertDoesNotExist()
     }
 
     @Test
     fun emptyHistoryUpdatesWithoutResettingDisclosure() = runComposeUiTest {
         var threads by mutableStateOf(emptyList<ChatThread>())
+        var expanded by mutableStateOf(true)
         setContent {
             MaterialTheme {
-                SidebarHistory(threads, null, true, {}, {}, {})
+                SidebarHistory(threads, null, true, {}, {}, GenerationMode.Text, expanded, { expanded = it })
             }
         }
         onNodeWithText("No saved chats yet.").assertIsDisplayed()
-        onNodeWithText("Chats").performClick()
+        onNodeWithText("Recent chats").performClick()
         runOnIdle { threads = listOf(ChatThread("first", "  ", 1)) }
         onNodeWithText("Untitled chat").assertDoesNotExist()
-        onNodeWithText("Chats").performClick()
+        onNodeWithText("Recent chats").performClick()
         onNodeWithText("Untitled chat").assertIsDisplayed().assertIsNotSelected()
         onNodeWithText("No saved chats yet.").assertDoesNotExist()
     }
@@ -118,6 +125,7 @@ class SidebarHistoryUiTest {
     @Test
     fun compactHistoryScrollsWithinPreviewBoundsAndKeepsFooterFixedAtDoubleTextSize() = runComposeUiTest {
         val controller = DrawerController(initiallyOpen = true)
+        var expanded by mutableStateOf(true)
         val threads = List(2_000) { index ->
             ChatThread(
                 id = index.toString(),
@@ -137,7 +145,9 @@ class SidebarHistoryUiTest {
                         onItemClick = {},
                         footerItems = footer,
                         onFooterItemClick = { action = it.id },
-                        historyContent = { SidebarHistory(threads, threads.last().id, true, {}, {}, {}) },
+                        historyContent = {
+                            SidebarHistory(threads, threads.last().id, true, {}, {}, GenerationMode.Text, expanded, { expanded = it })
+                        },
                         drawerController = controller,
                         navigationInsets = WindowInsets(top = 32.dp, bottom = 24.dp),
                         modifier = Modifier.requiredSize(320.dp, 560.dp),
@@ -149,12 +159,12 @@ class SidebarHistoryUiTest {
         val preview = onNodeWithTag("sidebar-page-surface").fetchSemanticsNode().boundsInRoot
         val route = onNodeWithContentDescription("Chat, selected").assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
-        val search = onNodeWithContentDescription("Search chats").assertHeightIsAtLeast(48.dp)
+        val all = onNodeWithText("All chats").assertHeightIsAtLeast(48.dp)
             .assertWidthIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
         val settings = onNodeWithContentDescription("Settings").assertHeightIsAtLeast(48.dp)
             .assertWidthIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
-        assertTrue(search.right <= settings.left && settings.right <= preview.left)
-        assertEquals(search.top, settings.top)
+        assertTrue(all.right <= settings.left && settings.right <= preview.left)
+        assertEquals(all.center.y, settings.center.y, absoluteTolerance = 1f)
         assertTrue(settings.bottom <= 560f - 24f)
         onNodeWithText("Search chats").assertDoesNotExist()
         onNodeWithText("Settings").assertDoesNotExist()
@@ -165,21 +175,20 @@ class SidebarHistoryUiTest {
         assertTrue(first.height > 48f && first.right <= preview.left)
         onNodeWithText("Trip 8").assertDoesNotExist()
         onNodeWithText(threads.last().title).performScrollTo().assertIsDisplayed().assertIsSelected()
-        val last = onNodeWithText("All chats").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue(last.bottom <= search.top && last.right <= preview.left)
-        assertEquals(search, onNodeWithContentDescription("Search chats").fetchSemanticsNode().boundsInRoot)
+        assertEquals(all, onNodeWithText("All chats").assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+        onNodeWithContentDescription("Search chats").assertDoesNotExist()
         assertEquals(settings, onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot)
         onNodeWithContentDescription("Close navigation menu").assertIsDisplayed()
 
-        onNodeWithText("Chats").performScrollTo().performClick()
-        onNodeWithContentDescription("Search chats").performClick()
+        onNodeWithText("Recent chats").performScrollTo().performClick()
+        onNodeWithText("All chats").performClick()
         runOnIdle {
             assertEquals("history", action)
             assertFalse(controller.isOpen)
         }
         onNodeWithTag("modal-sidebar-panel").assertDoesNotExist()
         runOnIdle { controller.open() }
-        onNodeWithText("Chats").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Recent chats").performScrollTo().assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
         onNodeWithText(threads.first().title).assertDoesNotExist()
     }
@@ -199,7 +208,7 @@ class SidebarHistoryUiTest {
                         onItemClick = {},
                         footerItems = footer,
                         onFooterItemClick = { action = it.id },
-                        historyContent = { SidebarHistory(threads, null, true, {}, {}, {}) },
+                        historyContent = { SidebarHistory(threads, null, true, {}, {}, GenerationMode.Text, true, {}) },
                         modifier = Modifier.requiredSize(840.dp, 420.dp),
                     ) {}
                 }
@@ -209,9 +218,9 @@ class SidebarHistoryUiTest {
         onNodeWithContentDescription("Settings").assertIsSelected().performClick()
         assertEquals("settings", action)
         runOnIdle { layout = AppNavigationLayout.Rail }
-        onNodeWithText("Chats").assertDoesNotExist()
+        onNodeWithText("Recent chats").assertDoesNotExist()
         onNodeWithText("Night market").assertDoesNotExist()
-        val search = onNodeWithContentDescription("Search chats").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val search = onNodeWithContentDescription("All chats").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val settings = onNodeWithContentDescription("Settings").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue(search.bottom <= settings.top && settings.right <= 80f)
         assertEquals(search.left, settings.left)

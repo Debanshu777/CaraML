@@ -192,6 +192,42 @@ class ChatViewModelRetryTest {
     }
 
     @Test
+    fun prefillReportsPreparedContextBeforeAnyOutput() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.usedTokens = 414
+            inference.response = flow { awaitCancellation() }
+            vm.sendMessage("Which planet?")
+            runCurrent()
+            val stats = requireNotNull(vm.streamingState.value.liveStats)
+            assertEquals(414, stats.contextUsed)
+            assertEquals(4096, stats.contextLimit)
+            assertEquals(0, stats.outputTokenCount)
+            vm.cancelGeneration()
+            runCurrent()
+            assertNull(vm.streamingState.value.liveStats)
+        }
+    }
+
+    @Test
+    fun rejectedFollowUpCompactsPriorTurnsAndRetriesOnlyOnce() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            vm.sendAndFinish("Tell me about Mars")
+            inference.response = flow {
+                if (inference.prompts.size == 2) throw PromptContextFullException()
+                emit(InferenceChunk(reasoningDelta = "", contentDelta = "It has two moons"))
+            }
+            val answer = vm.sendAndFinish("How many moons?")
+            assertEquals("It has two moons", answer.text)
+            assertEquals(listOf("Tell me about Mars", "How many moons?", "How many moons?"), inference.prompts)
+            assertEquals("User: Tell me about Mars\nAssistant: A complete answer", inference.restoredExchanges.last())
+            assertEquals(4, vm.transcript.value.size)
+            inference.response = flow { throw PromptContextFullException() }
+            assertEquals(MessageDelivery.Error, vm.sendAndFinish("Still too big").delivery)
+            assertEquals(2, inference.prompts.count { it == "Still too big" })
+        }
+    }
+
+    @Test
     fun cancellingDuringRecallDoesNotStartInferenceOrLeaveTheTurnReserved() = runTest {
         val started = CompletableDeferred<Unit>()
         val history = object : ChatHistoryDao by RecordingHistory() {
@@ -622,6 +658,74 @@ class ChatViewModelRetryTest {
     }
 
     @Test
+    fun compactedReplyKeepsOneMessageAcrossParserResyncAndCountsAllSegments() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.response = flow {
+                if (inference.prompts.size == 1) {
+                    inference.responseStopReason = StopReason.CONTEXT_FULL
+                    emit(InferenceChunk("thinking", "The planet is"))
+                } else {
+                    inference.responseStopReason = StopReason.EOG
+                    emit(InferenceChunk("", "Pluto"))
+                    emit(InferenceChunk("", "Mars.", contentResync = true, isTokenEvent = false))
+                }
+            }
+            val message = vm.sendAndFinish("Where are we?")
+            assertEquals(MessageDelivery.Complete, message.delivery)
+            assertEquals("The planet is Mars.", message.text)
+            assertEquals("thinking", message.thinking)
+            assertEquals(2, message.inferenceMetrics?.tokenCount)
+            assertEquals(listOf("Where are we?", "The planet is Mars."), vm.transcript.value.map { it.text })
+            assertEquals("User: Where are we?\nAssistant: The planet is", inference.restoredExchanges.last())
+            assertEquals(2, inference.prompts.size)
+        }
+    }
+
+    @Test
+    fun stoppingDuringCompactionPreservesThePartialReplyAndNeverResumes() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.aboveThreshold = false
+            inference.responseStopReason = StopReason.CONTEXT_FULL
+            inference.resetGate = CompletableDeferred()
+            vm.sendMessage("Tell a story")
+            inference.resetStarted.await()
+            assertTrue(vm.streamingState.value.isCompacting)
+            assertEquals("A complete answer", vm.streamingState.value.streamingText)
+            val reserved = vm.transcript.value.last().id
+            vm.cancelGeneration()
+            inference.resetGate!!.complete(Unit)
+            vm.uiState.first { it is ChatUiState.Ready && !it.isGenerating && it.messages.size == 2 }
+            assertEquals(listOf("Tell a story"), inference.prompts)
+            val stopped = vm.transcript.value.last()
+            assertEquals(reserved, stopped.id)
+            assertEquals("A complete answer", stopped.text)
+            assertEquals(MessageDelivery.Stopped, stopped.delivery)
+        }
+    }
+
+    @Test
+    fun repeatedFullWindowsAreBoundedAndRejectedContinuationsNeverReplayThePrompt() = runTest {
+        withRecallModel({ RecordingHistory() }) { vm, inference ->
+            inference.responseStopReason = StopReason.CONTEXT_FULL
+            inference.response = flow { emit(InferenceChunk("", "part${inference.prompts.size}")) }
+            val limited = vm.sendAndFinish("Write a long story")
+            assertEquals(MessageDelivery.ContextLimit, limited.delivery)
+            assertEquals("part1 part2 part3", limited.text)
+            assertEquals(3, limited.inferenceMetrics?.tokenCount)
+            assertEquals(3, inference.prompts.size)
+            inference.response = flow {
+                if (inference.prompts.last() != "Next") throw PromptContextFullException()
+                emit(InferenceChunk("", "Saved text"))
+            }
+            val rejected = vm.sendAndFinish("Next")
+            assertEquals(MessageDelivery.ContextLimit, rejected.delivery)
+            assertEquals("Saved text", rejected.text)
+            assertEquals(1, inference.prompts.count { it == "Next" })
+            assertEquals(4, vm.transcript.value.size)
+        }
+    }
+
+    @Test
     fun tokenAndContextLimitsPreserveTextAndNeverReportAnEmptyAnswerAsComplete() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -700,6 +804,7 @@ class ChatViewModelRetryTest {
             advanceUntilIdle()
             val prompt = "explain ADMX in more details"
             viewModel.sendMessage(prompt)
+            inference.resetStarted.await()
             runCurrent()
             val busy = assertIs<ChatUiState.Ready>(viewModel.uiState.value)
             assertTrue(busy.isGenerating, "Compression must reserve the turn before it suspends")
@@ -727,9 +832,14 @@ class ChatViewModelRetryTest {
             assertTrue(assertIs<ChatUiState.Ready>(viewModel.uiState.value).isGenerating)
             assertTrue(viewModel.streamingState.value.isCompacting)
             viewModel.sendMessage("must not interleave")
+            inference.responseStopReason = StopReason.EOG
+            inference.response = flow { emit(InferenceChunk("", "continues")) }
             inference.resetGate!!.complete(Unit)
             viewModel.uiState.first { it is ChatUiState.Ready && !it.isGenerating }
-            assertEquals(listOf(prompt, "follow-up"), inference.prompts)
+            assertEquals(listOf(prompt, "follow-up"), inference.prompts.take(2))
+            assertEquals(3, inference.prompts.size)
+            assertEquals("A complete answer continues", viewModel.transcript.value.last().text)
+            assertEquals(4, viewModel.transcript.value.size)
             assertEquals(2, inference.resetCalls)
 
             viewModel.sendMessage("cancel before the coroutine starts")
@@ -740,7 +850,7 @@ class ChatViewModelRetryTest {
                 MessageDelivery.Stopped,
                 assertIs<ChatUiState.Ready>(viewModel.uiState.value).messages.last().delivery,
             )
-            assertEquals(listOf(prompt, "follow-up"), inference.prompts)
+            assertEquals(3, inference.prompts.size)
         } finally {
             Dispatchers.resetMain()
         }

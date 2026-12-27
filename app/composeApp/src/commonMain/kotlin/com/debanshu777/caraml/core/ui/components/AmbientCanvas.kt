@@ -69,7 +69,7 @@ internal expect fun Modifier.ambientShader(fallback: Brush, pigment: Color? = nu
 internal fun AmbientCanvas(
     modifier: Modifier = Modifier,
     reading: State<Float>? = null,
-    editing: Boolean = false,
+    pauseDrift: Boolean = false,
 ) {
     if (!AppTheme.softEffects) return
     val colors = AppTheme.colors
@@ -81,8 +81,8 @@ internal fun AmbientCanvas(
     val phase = when {
         !motion.pulseEnabled -> null
         reading != null -> {
-            // Freeze the pigment in place while editing or previewing the page in the drawer.
-            val paused = editing || LocalDrawerVisible.current
+            // Keep the current phase across editing, text generation and drawer previews.
+            val paused = pauseDrift || LocalDrawerVisible.current
             val drift = remember { Animatable(0f) }
             LaunchedEffect(drift, paused) {
                 if (!paused) {

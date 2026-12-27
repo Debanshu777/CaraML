@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -67,6 +68,7 @@ import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.layout.PageViewport
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.presentation.newConversationLabel
 
 @Composable
 internal fun ConversationLibraryScreen(
@@ -85,6 +87,7 @@ internal fun ConversationLibraryScreen(
     canSwitch: Boolean = true,
     onSummary: (String, String) -> Unit = { _, _ -> },
     onGraph: ((String?) -> Unit)? = null,
+    mode: GenerationMode = GenerationMode.Text,
 ) {
     var editing by remember { mutableStateOf<ChatThread?>(null) }
     var deleting by remember { mutableStateOf<ChatThread?>(null) }
@@ -93,7 +96,7 @@ internal fun ConversationLibraryScreen(
     val spacing = AppTheme.spacing
     val pageHeading: @Composable () -> Unit = {
         BrandPageHeader(
-            title = "Chat history",
+            title = "All chats",
             navigationAction = { focus.clearFocus(); onBack() },
             navigationIcon = AppIcons.Back,
             navigationContentDescription = "Back",
@@ -129,15 +132,19 @@ internal fun ConversationLibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacing.spacing8),
                         verticalArrangement = Arrangement.spacedBy(spacing.spacing8),
                     ) {
-                        BrandButton(onClick = { focus.clearFocus(); onNew(false) }, enabled = canSwitch) {
+                        val colors = ButtonDefaults.textButtonColors(contentColor = AppTheme.actionColor)
+                        TextButton(
+                            onClick = { focus.clearFocus(); onNew(false) },
+                            enabled = canSwitch, colors = colors,
+                        ) {
                             Icon(AppIcons.Create, null, Modifier.size(18.dp))
                             Spacer(Modifier.size(spacing.spacing8))
-                            Text("New chat")
+                            Text(mode.newConversationLabel, style = AppTheme.typography.labelLarge)
                         }
-                        BrandButton(
+                        TextButton(
                             onClick = { focus.clearFocus(); onNew(true) },
-                            enabled = canSwitch, style = BrandButtonStyle.Secondary,
-                        ) { Text("Incognito chat") }
+                            enabled = canSwitch, colors = colors,
+                        ) { Text("Incognito chat", style = AppTheme.typography.labelLarge) }
                     }
                 }
                 if (!canSwitch || temporary) item(key = "history-status") {
@@ -157,8 +164,8 @@ internal fun ConversationLibraryScreen(
                     ) {
                         Text(
                             if (query.isBlank()) "Saved chats" else "Search results",
-                            style = AppTheme.typography.brandTitle,
-                            color = AppTheme.colors.onSurface,
+                            style = AppTheme.typography.labelLarge,
+                            color = AppTheme.colors.onSurfaceVariant,
                             modifier = Modifier.semantics { heading() },
                         )
                         if (onGraph != null) TextButton(
@@ -272,6 +279,21 @@ private fun HistorySearch(query: String, onQuery: (String) -> Unit) {
     }
 }
 
+/** Only strip complete prompt segments. A title such as "Willow" can also start a real answer. */
+internal fun ChatThread.libraryPreview(): String {
+    val text = summary.trim()
+    val heading = title.trim()
+    if (heading.isEmpty()) return text
+    var remainder = text
+    while (remainder.startsWith(heading, ignoreCase = true)) {
+        val tail = remainder.drop(heading.length).trimStart()
+        if (tail.isEmpty()) return ""
+        if (!tail.startsWith('·')) break
+        remainder = tail.drop(1).trimStart()
+    }
+    return remainder
+}
+
 @Composable
 private fun ConversationRow(
     thread: ChatThread,
@@ -283,6 +305,7 @@ private fun ConversationRow(
     onGraph: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
+    val preview = remember(thread.title, thread.summary) { thread.libraryPreview() }
     val detail = buildList {
         when (thread.mode) {
             GenerationMode.Text -> Unit
@@ -292,7 +315,7 @@ private fun ConversationRow(
         if (active) add("Current")
         if (thread.pinned) add("Pinned")
         if (thread.parentId != null) add("Branch")
-        if (thread.tags.isNotBlank()) add(thread.tags)
+        if (thread.tagsManual && thread.tags.isNotBlank()) add(thread.tags)
     }.joinToString(" · ")
     Row(
         Modifier.fillMaxWidth().clip(AppTheme.shapes.medium)
@@ -316,10 +339,10 @@ private fun ConversationRow(
                 tint = if (active) AppTheme.actionColor else AppTheme.colors.onSurfaceVariant,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppTheme.spacing.spacing4)) {
-                Text(thread.title, style = AppTheme.typography.itemTitle, color = AppTheme.colors.onSurface,
+                Text(thread.title, style = AppTheme.typography.sidebarLabel16, color = AppTheme.colors.onSurface,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (thread.summary.isNotBlank() && thread.summary != thread.title) {
-                    Text(thread.summary, style = AppTheme.typography.bodySmall, maxLines = 2,
+                if (preview.isNotEmpty()) {
+                    Text(preview, style = AppTheme.typography.bodyBase, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, color = AppTheme.colors.onSurfaceVariant)
                 }
                 if (detail.isNotEmpty()) {

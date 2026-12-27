@@ -31,6 +31,13 @@ internal class ConversationNavigation(
 ) {
     private val history = chat.conversations
     private var pending by mutableStateOf<Destination?>(null)
+    // Only remember ownership. The editor keeps all text, including private drafts.
+    private val drafts = mutableMapOf<GenerationMode, String>()
+
+    fun noteDraft(mode: GenerationMode, id: String?, present: Boolean) {
+        if (id == null) return
+        if (present) drafts[mode] = id else if (drafts[mode] == id) drafts.remove(mode)
+    }
 
     private data class Destination(
         val mode: GenerationMode,
@@ -52,7 +59,8 @@ internal class ConversationNavigation(
 
     private fun select(destination: Destination) {
         drawer.close()
-        if (history.isTemporary(destination.mode)) {
+        val draft = drafts[destination.mode]
+        if (history.isTemporary(destination.mode) || (draft != null && draft != destination.id)) {
             pending = destination
         } else {
             navigate(destination)
@@ -62,6 +70,7 @@ internal class ConversationNavigation(
     private fun navigate(destination: Destination) {
         pending = null
         if (history.busy.value || (chat.uiState.value as? ChatUiState.Ready)?.isGenerating == true) return
+        drafts.remove(destination.mode)
         history.search("")
         if (destination.id == null) {
             chat.setGenerationMode(destination.mode)
@@ -77,19 +86,19 @@ internal class ConversationNavigation(
     }
 
     @Composable
-    fun Recents() {
-        val active by history.active.collectAsStateWithLifecycle()
+    fun Recents(selectedChat: String?, expanded: Boolean, onExpandedChange: (Boolean) -> Unit) {
         val busy by history.busy.collectAsStateWithLifecycle()
         val state by chat.uiState.collectAsStateWithLifecycle()
         val threads by history.recent.collectAsStateWithLifecycle()
         SidebarHistory(
             threads = threads,
-            activeId = active.id.takeUnless { active.temporary },
+            activeId = selectedChat,
             enabled = !busy && (state as? ChatUiState.Ready)?.isGenerating != true,
             onOpen = ::open,
             onNewChat = { select(Destination(modes.mode)) },
-            onShowAll = ::showLibrary,
-            onGraph = { showGraph(null) },
+            mode = modes.mode,
+            expanded = expanded,
+            onExpandedChange = onExpandedChange,
         )
     }
 
@@ -106,7 +115,8 @@ internal class ConversationNavigation(
             temporary = active.temporary,
             query = query,
             onQuery = history::search,
-            onNew = { select(Destination(GenerationMode.Text, temporary = it)) },
+            mode = modes.mode,
+            onNew = { select(Destination(modes.mode, temporary = it)) },
             onOpen = ::open,
             onRename = history::rename,
             onTags = history::setTags,
@@ -161,12 +171,14 @@ internal class ConversationNavigation(
             )
         }
         pending?.let { destination ->
+            val privateChat = history.isTemporary(destination.mode)
             AlertDialog(
                 onDismissRequest = { pending = null },
-                title = { Text("Leave Incognito?") },
+                title = { Text(if (privateChat) "Leave Incognito?" else "Discard draft?") },
                 text = {
                     val section = generationDestinationTitle(destination.mode)
-                    Text("This will discard the Incognito conversation and its draft in $section.")
+                    Text(if (privateChat) "This will discard the Incognito conversation and its draft in $section."
+                        else "This will discard your unsent draft in $section.")
                 },
                 confirmButton = {
                     TextButton(onClick = { navigate(destination) }) { Text("Discard and switch") }

@@ -11,9 +11,6 @@ import com.debanshu777.caraml.core.ui.components.LocalCompactImeLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,10 +46,9 @@ import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.storage.localmodel.LocalModelEntity
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
 import com.debanshu777.caraml.core.ui.modelDisplayName
 import com.debanshu777.caraml.core.ui.modelPickerLabel
-import com.debanshu777.caraml.features.chat.data.LiveGenerationStats
-import com.debanshu777.caraml.features.chat.presentation.components.providers.LiveGenerationStatsPreviewProvider
 import com.debanshu777.caraml.features.chat.presentation.components.providers.LocalModelPreviewProvider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -103,7 +99,6 @@ private fun ChatInputBarNoModelPreview() {
 @Composable
 private fun ChatInputBarGeneratingPreview() {
     val model = LocalModelPreviewProvider().values.first()
-    val stats = LiveGenerationStatsPreviewProvider().values.first()
     MaterialTheme {
         Surface {
             ChatInputBar(
@@ -115,14 +110,7 @@ private fun ChatInputBarGeneratingPreview() {
                 onDownloadModelClick = {},
                 onSendMessage = {},
                 onCancelGeneration = {},
-                contextIndicator = {
-                    ContextProgressIndicator(
-                        contextUsed = stats.contextUsed,
-                        contextLimit = stats.contextLimit,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
-                    Spacer(modifier = Modifier.width(AppTheme.spacing.spacing4))
-                },
+                liveStats = { LiveGenerationStats(96, 512, 24, 7.5) },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -182,7 +170,6 @@ fun ChatInputBar(
     onDownloadModelClick: () -> Unit,
     onSendMessage: (String) -> Unit,
     onCancelGeneration: () -> Unit,
-    contextIndicator: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
     draftText: String? = null,
     onDraftTextChange: ((String) -> Unit)? = null,
@@ -228,6 +215,11 @@ fun ChatInputBar(
         else if (!isFocused) singleLineSession = false
     }
     val sheetState = rememberModalBottomSheetState()
+    // Only change measurement. Never replace the field or change its IME session on focus.
+    val collapsed = !compactIme && !isFocused && inputText.isEmpty() &&
+        dictationLabel != "Stop" && dictationLabel != "Cancel" && pendingTranscript == null &&
+        androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f
+    val inline = compactIme || collapsed
 
     val placeholderText = when (generationMode) {
         GenerationMode.Text -> if (isConversation) "Message…" else "Ask anything or paste text…"
@@ -262,7 +254,8 @@ fun ChatInputBar(
                             min = AppTheme.spacing.spacing48,
                             max = if (compactIme) 72.dp else if (isConversation) AppTheme.dimensions.size96 else Dp.Infinity,
                         )
-                        .padding(horizontal = 16.dp, vertical = if (compactIme) 4.dp else 16.dp)
+                        .padding(start = 16.dp, end = if (inline) 0.dp else 16.dp,
+                            top = if (inline) 4.dp else 12.dp, bottom = if (inline) 4.dp else 12.dp)
                         .then(inputFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                         .onFocusChanged {
                             isFocused = it.isFocused
@@ -281,12 +274,17 @@ fun ChatInputBar(
                     },
                     textStyle = AppTheme.typography.conversationBody.copy(color = AppTheme.colors.onSurface),
                     decorationBox = { innerField ->
-                        Box {
+                        Box(contentAlignment = Alignment.CenterStart) {
                             if (inputText.isEmpty()) Text(
-                                if (compactIme) "Message…" else placeholderText,
+                                when {
+                                    compactIme -> "Message…"
+                                    collapsed && generationMode == GenerationMode.Text && !isConversation -> "Ask anything…"
+                                    else -> placeholderText
+                                },
                                 color = AppTheme.colors.onSurface.copy(alpha = .74f),
                                 style = AppTheme.typography.conversationBody,
-                                maxLines = if (compactIme) 1 else 4,
+                                maxLines = if (inline) 1 else 4,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                             innerField()
                         }
@@ -309,8 +307,8 @@ fun ChatInputBar(
                     onCancelDictation = onCancelDictation,
                     dictationLabel = dictationLabel,
                     liveStats = liveStats,
-                    contextIndicator = contextIndicator,
-                    inline = compactIme,
+                    inline = inline,
+                    showNavigation = compactIme,
                 )
                 Column {
                 if (dictationStatus != null) {
@@ -336,16 +334,19 @@ fun ChatInputBar(
                 }
             }) { measurables, constraints ->
                 val loose = constraints.copy(minWidth = 0, minHeight = 0)
-                val controls = measurables[1].measure(loose)
-                val inputWidth = if (compactIme) (constraints.maxWidth - controls.width).coerceAtLeast(0)
+                // Keep room to edit a draft when context usage expands beside Stop.
+                val controls = measurables[1].measure(if (inline && isGenerating) {
+                    loose.copy(maxWidth = (loose.maxWidth - 64.dp.roundToPx()).coerceAtLeast(0))
+                } else loose)
+                val inputWidth = if (inline) (constraints.maxWidth - controls.width).coerceAtLeast(0)
                     else constraints.maxWidth
                 val field = measurables[0].measure(loose.copy(minWidth = inputWidth, maxWidth = inputWidth))
-                val rowHeight = if (compactIme) maxOf(field.height, controls.height) else field.height + controls.height
+                val rowHeight = if (inline) maxOf(field.height, controls.height) else field.height + controls.height
                 val status = measurables[2].measure(loose.copy(maxHeight = if (constraints.hasBoundedHeight)
                     (constraints.maxHeight - rowHeight).coerceAtLeast(0) else Constraints.Infinity))
                 layout(constraints.maxWidth, constraints.constrainHeight(rowHeight + status.height)) {
-                    field.placeRelative(0, if (compactIme) (rowHeight - field.height) / 2 else 0)
-                    controls.placeRelative(if (compactIme) inputWidth else 0, if (compactIme) (rowHeight - controls.height) / 2 else field.height)
+                    field.placeRelative(0, if (inline) (rowHeight - field.height) / 2 else 0)
+                    controls.placeRelative(if (inline) inputWidth else 0, if (inline) (rowHeight - controls.height) / 2 else field.height)
                     status.placeRelative(0, rowHeight)
                 }
             }

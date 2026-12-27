@@ -88,7 +88,11 @@ internal class ConversationHistory(
         emit(emptyList())
     }
 
-    val recent = results("").stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), emptyList())
+    // Bridge the gap between dismissing the drawer and composing the next page.
+    // A quick reopen can use the same live rows without a second empty-list layout.
+    val recent = results("").stateIn(
+        scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 3_000, replayExpirationMillis = 0), emptyList(),
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val threads = searchText.flatMapLatest { text ->

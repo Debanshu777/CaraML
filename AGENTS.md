@@ -73,6 +73,8 @@ Update JNI symbols/descriptors, cinterop definitions and consumer keep rules tog
 
 Read [DESIGN.md](DESIGN.md) for UI work. Keep shared materials and illustrations in `core/ui/components`, type and motion tokens in `core/theme` and screen-specific behavior in the owning feature. Use the [screen review checks](docs/development.md#screen-review) for visual changes.
 
+For [reply controls](docs/development.md#composer-and-reply-control-regressions), check repeated turns with distinct message IDs, enlarged text and live updates. Disclosure state belongs to the reply. Keep measurements and presentation separate.
+
 For [navigation, scrolling and search](docs/benchmarks.md#navigation-scrolling-and-search) or the [starter and keyboard check](docs/benchmarks.md#starter-and-keyboard-traces), use `benchmarks/android/chat-interaction.pbtxt` with Android’s built-in Perfetto recorder. Keep system trace files local. The opt-in [Models and Downloads benchmark](benchmarks/android/README.md#models-and-downloads) exercises repeated route changes separately from startup.
 
 ### Feature Organization (composeApp)
@@ -85,7 +87,7 @@ Three features: **chat** (LLM/diffusion inference UI), **modelhub** (browse/sear
 
 ### Core Infrastructure (composeApp)
 - **DI**: Koin (`core/di/AppModule.kt` + platform-specific `AppModule.{platform}.kt`)
-- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`). Chat history and the knowledge graph use full-page destinations. Keep selection and Incognito confirmation shared with the drawer.
+- **Navigation**: androidx.navigation3 with sealed `AppScreen` routes (`core/navigation/`). All chats and the knowledge graph use full-page destinations. Topic focus stays within the graph so Back restores the overview. Keep selection, draft and Incognito confirmation shared with the drawer.
 - **Database**: Room with `LocalModelEntity` for downloaded model metadata (`core/storage/`). Chat, Images and Videos share a separate `ChatHistoryDatabase` under `features/chat/data/history/`. Preserve user data and stable IDs with non-destructive migrations. Saved media in `chat-media` belongs to its conversation and must survive temporary cache cleanup.
 - **Preferences**: DataStore (`core/settings/`)
 - **Inference**: `InferenceRepository` interface with `LlamaInferenceRepository`, `OnnxInferenceRepository`, and `DiffusionInferenceRepository` implementations (`core/data/inference/`)

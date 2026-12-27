@@ -25,7 +25,7 @@
 
 ## What you can do offline
 
-Expand **Chats** in the sidebar to reopen a text, image or video conversation. Use the **Knowledge graph** icon beside **Chats** to [explore related conversations](docs/demo.md#knowledge-graph). Use **Search chats** to open **Chat history** and [find, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats). Chat text is stored locally as plain text by default. Turn on **Incognito** in the Chat app bar for a temporary text conversation.
+Expand **Recent chats** to resume a conversation in its original mode. Open **All chats** beside Settings to [search, pin or edit saved conversations](docs/demo.md#saved-and-temporary-chats) or [explore topics in the knowledge graph](docs/demo.md#knowledge-graph). Chat text is stored locally as plain text by default. Turn on **Incognito** in the app bar for a temporary conversation.
 
 Stream chat replies and generate images on Android, iOS and desktop. On mobile, you can also dictate a message or listen to a reply. Browse Hugging Face while online, then use downloaded models without a connection.
 
@@ -169,7 +169,9 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- Chat history and the [knowledge graph](docs/demo.md#knowledge-graph) open as full pages. Back from the graph restores your search and place in history. A relevant follow-up in a saved text chat can use a fact from an earlier chat. Select **Source chat** to check the original. Incognito skips this lookup. The [Room graph module](room-graph/README.md) can also be used separately.
+- When a reply fills the context, CaraML [continues in the same message](docs/demo.md#composer-and-reply-controls) automatically, up to twice. Stop stays available throughout. See the [Pixel measurements](docs/benchmarks.md#automatic-reply-continuation).
+
+- Chat, Images and Videos each have one sidebar destination. Start a new conversation in the current mode or reopen a recent one. **All chats** keeps search and the [knowledge graph](docs/demo.md#knowledge-graph) together. Select a topic to read full chat titles on a scrollable branch. The [composer](docs/demo.md#composer-and-reply-controls) expands on focus and replies stream in place.
 
 - The sidebar brings text, image and video history together. Existing chats keep their IDs, tags and pins. Find device and speech controls in Settings. Chat shares the frosted Models header, offers an Incognito switch and can try safer settings automatically.
 
@@ -179,7 +181,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 - Model Hub applies filters in one step and reports download errors once on the details page. Leaving the page stops its progress updates while transfers continue. See [state ownership](docs/architecture.md#state-and-ownership) and the [Pixel 9 lifecycle checks](docs/benchmarks.md#check-after-the-lifecycle-changes).
 - Models can hide results that exceed the estimated memory budget. Copy a model ID from details, open Downloads from Device, or jump to a Settings section. Closing the menu by touch keeps a dismissed keyboard closed. See the [walkthrough](docs/demo.md#current-app-screens) and [Pixel 9 interaction measurements](docs/benchmarks.md#navigation-scrolling-and-search).
 
-- [Illustrated starters](docs/demo.md#current-chat-screens) let you try a prompt, shuffle ideas and edit before sending. The light behind the editor pauses while you write. [Pixel 9 interaction traces](docs/benchmarks.md#starter-and-keyboard-traces) cover this flow.
+- [Illustrated starters](docs/demo.md#current-chat-screens) let you try a prompt, shuffle ideas and edit before sending. Background light pauses while you type and while the model prepares and writes a text reply. See the [Pixel 9 starter and keyboard traces](docs/benchmarks.md#starter-and-keyboard-traces).
 - [CaraML’s design principles](DESIGN.md) now guide every workspace. Setup, Models, Downloads, Device and Settings share chat’s background, type and controls. [Review the screens](docs/demo.md#current-app-screens) and [Pixel 9 frame measurements](docs/benchmarks.md#app-screen-rendering).
 - [Pixel 9 Vulkan chat](docs/benchmarks.md#vulkan-graph-replay-and-shader-reuse) used 151 MiB less peak process memory in a 96-token reply. With compiled shaders cached, median time from engine initialization to the first token fell from 3.50 to 2.18 seconds across four pairs. First use still compiles shaders.
 - Updated [llama.cpp b13719](https://github.com/ggml-org/llama.cpp/tree/b13719) and [stable-diffusion.cpp master-1307](https://github.com/leejet/stable-diffusion.cpp/tree/master-1307-0a45f1e). Chat templates treat control markers in user text literally. Both engines share GGML and use [on-demand Vulkan shader compilation](docs/getting-started.md) on supported Android devices. See the [Pixel 9 tradeoffs](docs/benchmarks.md#native-engine-upgrade).

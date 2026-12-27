@@ -954,7 +954,7 @@ class ChatViewModel(
                 val prepared = when {
                     restoreTextContext -> manageContext.restore(currentMessages)
                     manageContext.needsReset() -> handleContextReset(currentMessages)
-                    else -> ContextResetResult.Success
+                    else -> null
                 }
                 currentCoroutineContext().ensureActive()
                 if (prepared == ContextResetResult.Failure) {
@@ -962,12 +962,28 @@ class ChatViewModel(
                     return@launch
                 }
                 restoreTextContext = false
+                // Mount the ring from the prepared context while the model processes the prompt.
+                val initial = LiveGenerationStats(
+                    contextUsed = inferenceRepository.getContextUsed(),
+                    contextLimit = inferenceRepository.getContextLimit(),
+                    outputTokenCount = 0,
+                    tokensPerSecond = 0.0,
+                )
+                updateStreamingState(assistantMessage.id, "", "", initial)
                 val recalled = recallPrompt(content)
                 currentCoroutineContext().ensureActive()
                 var source = recalled?.source
                 var numbers = source?.takeIf { it.isNumberLookup(content) }
                 var pendingAnswer = ""
-                suspend fun generate(prompt: String) = generateResponse(prompt) { thinking, output, stats ->
+                suspend fun compact(partial: String): Boolean {
+                    // Never put an unchecked lookup result into the next context.
+                    if (numbers != null) return false
+                    val visible = currentMessages.add(userMessage).add(assistantMessage.copy(text = partial))
+                    val ready = handleContextReset(visible, continuing = true) == ContextResetResult.Success
+                    if (ready) restoreTextContext = false
+                    return ready
+                }
+                suspend fun generate(prompt: String) = generateResponse(prompt, ::compact) { thinking, output, stats ->
                     if (numbers == null) {
                         updateStreamingState(assistantMessage.id, thinking, output, stats)
                     } else {
@@ -984,7 +1000,13 @@ class ChatViewModel(
                 } catch (full: PromptContextFullException) {
                     // Native chat templates have the final say on space. Retry plain text only
                     // after a prefill rejection, never after a partially generated answer.
-                    if (recalled == null || manageContext.restore(currentMessages) != ContextResetResult.Success) throw full
+                    val retry = when {
+                        recalled != null -> manageContext.restore(currentMessages)
+                        prepared == null && currentMessages.isNotEmpty() && isPromptLengthSupported(content) ->
+                            handleContextReset(currentMessages)
+                        else -> throw full
+                    }
+                    if (retry != ContextResetResult.Success) throw full
                     currentCoroutineContext().ensureActive()
                     restoreTextContext = false
                     source = null
@@ -995,9 +1017,6 @@ class ChatViewModel(
                     result.stopReason != StopReason.CANCELLED
                 ) numbers?.checkNumbers(pendingAnswer) else null
                 finalizeMessage(assistantMessage.id, result, source?.id, checked)
-                if (result.stopReason == StopReason.CONTEXT_FULL) {
-                    if (handleContextReset(_messages.value) == ContextResetResult.Success) restoreTextContext = false
-                }
             } catch (_: CancellationException) {
             } catch (error: PromptContextFullException) {
                 finalizeWithError(assistantMessage.id, error.message.orEmpty())
@@ -1169,10 +1188,10 @@ class ChatViewModel(
         _streamingState.compareAndSet(stream, StreamingState())
     }
 
-    private suspend fun handleContextReset(messages: List<ChatMessage>): ContextResetResult {
+    private suspend fun handleContextReset(messages: List<ChatMessage>, continuing: Boolean = false): ContextResetResult {
         _streamingState.update { it.copy(isCompacting = true) }
         return try {
-            manageContext.resetContext(messages)
+            manageContext.resetContext(messages, continuing)
         } finally {
             _streamingState.update { it.copy(isCompacting = false) }
         }

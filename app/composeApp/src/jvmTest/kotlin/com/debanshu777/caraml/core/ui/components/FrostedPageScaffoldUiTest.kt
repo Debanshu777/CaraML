@@ -19,12 +19,48 @@ import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.CaraMLTheme
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.math.abs
 
 class FrostedPageScaffoldUiTest {
+    @Test
+    fun chatBarsSampleTheArtworkIndependentlyOfTheTranscript() = runComposeUiTest {
+        var artwork by mutableStateOf(Color.Red)
+        var transcript by mutableStateOf(Color.Green)
+        setContent {
+            CaraMLTheme(ThemePreferences(reduceMotion = true)) {
+                val source = rememberHazeState()
+                FrostedPageScaffold(
+                    kind = AppContentKind.Chat,
+                    modifier = Modifier.requiredSize(320.dp, 480.dp).testTag("chat"),
+                    header = null,
+                    safeInsets = WindowInsets(top = 32.dp, bottom = 32.dp),
+                    backdropHaze = source,
+                    backdrop = { Box(Modifier.matchParentSize().hazeSource(source).background(artwork)) },
+                ) { Box(Modifier.fillMaxSize().background(transcript)) }
+            }
+        }
+        fun sample(): List<Color> {
+            val pixels = onNodeWithTag("chat").captureToImage().toPixelMap()
+            return listOf(1, pixels.height / 2, pixels.height - 2).map { pixels[pixels.width / 2, it] }
+        }
+        val initial = sample()
+        runOnIdle { transcript = Color.Yellow }
+        val updated = sample()
+        assertTrue(initial[1] != updated[1])
+        runOnIdle { artwork = Color.Blue }
+        val recolored = sample()
+        for (bar in listOf(0, 2)) {
+            assertEquals(initial[bar], updated[bar])
+            assertTrue(updated[bar].red > recolored[bar].red + .15f)
+            assertTrue(recolored[bar].blue > updated[bar].blue + .15f)
+        }
+    }
+
     @Test
     fun managementCanvasSettlesWhileMotionRemainsEnabled() = runComposeUiTest {
         mainClock.autoAdvance = false

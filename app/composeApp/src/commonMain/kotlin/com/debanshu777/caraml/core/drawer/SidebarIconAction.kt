@@ -25,23 +25,19 @@ internal fun SidebarIconAction(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    selected: Boolean? = null,
+    selected: Boolean,
 ) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
-        modifier = modifier,
     ) {
         BrandIconButton(
             onClick = onClick,
-            enabled = enabled,
-            style = if (selected == true) BrandButtonStyle.Primary else BrandButtonStyle.Secondary,
+            style = if (selected) BrandButtonStyle.Primary else BrandButtonStyle.Secondary,
             modifier = Modifier.size(AppTheme.buttons.minimumTarget).semantics {
                 contentDescription = label
-                if (selected != null) this.selected = selected
+                this.selected = selected
             },
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))

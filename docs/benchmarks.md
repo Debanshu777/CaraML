@@ -6,6 +6,340 @@ description: Reproducible on-device AI benchmarks for CaraML, including Pixel 9 
 
 ## Navigation, scrolling and search
 
+### Pixel 9 development app, 27 December 2026
+
+We used the regular debug package on Android 17, updated in place with its existing catalog and saved conversations. We followed the [four interactions](#reproduce-the-four-interactions) below with the same eight-second Perfetto configuration. For the query, substitute `com.debanshu777.caraml` for the benchmark package. FrameTimeline and the system view and window events cover this package. The configuration targets the separate benchmark app for custom tracing, so these recordings cannot isolate individual Compose functions.
+
+The comparison below covers the running app before the change, the first visit on the updated app and a warm repeat. The first update already included the revised preview text and topic fan. The numbers count matched positive-duration UI callbacks. Reading across each cell shows **before → first visit → warm repeat**.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 220 → 172 → 193 | 1 → 3 → 2 | 4 → 15 → 4 | 7.34 → 15.84 → 8.94 | 91.94 → 71.79 → 68.60 |
+| Models ↔ Downloads | 431 → 421 → 432 | 0 → 0 → 0 | 11 → 14 → 10 | 6.28 → 6.06 → 6.36 | 59.70 → 95.57 → 81.99 |
+| Scroll and reverse | 446 → 435 → 433 | 0 → 0 → 0 | 5 → 8 → 8 | 5.95 → 7.30 → 6.52 | 20.66 → 37.59 → 28.48 |
+| Search keyboard | 163 → 161 → 162 | 0 → 0 → 0 | 1 → 3 → 2 | 9.31 → 10.65 → 9.46 | 18.41 → 16.00 → 15.42 |
+
+The warm repeat still had more misses on scrolling and search than the running baseline. The drawer's longest callback shortened but lost frames remained. The first catalog visit and later visits have different cache and compilation states. These are single-device observations with a live catalog. Compare them separately from the optimized builds below.
+
+After retaining the measured overview and keeping the history subscription alive across brief page changes, another run recorded the following results. Android reported thermal status 1 before the four catalog scenarios, up from 0 at the end of the earlier series. The trace configuration does not record CPU frequency. The results do not establish how much of the difference came from the code, device load or heat.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 181 | 5 | 21 | 17.36 | 97.75 |
+| Models ↔ Downloads | 415 | 0 | 13 | 6.68 | 170.07 |
+| Scroll and reverse | 422 | 0 | 13 | 7.41 | 34.01 |
+| Search keyboard | 152 | 0 | 8 | 11.64 | 20.28 |
+| Chat keyboard | 275 | 0 | 18 | 13.85 | 39.82 |
+| All chats ↔ graph | 390 | 3 | 15 | 8.13 | 127.64 |
+| Topic focus and Back | 126 | 5 | 7 | 12.26 | 68.01 |
+| Topic focus and Back, repeat | 128 | 4 | 5 | 9.31 | 68.30 |
+
+The last three paths and the Chat keyboard have no pre-change recording. Each graph recording included two round trips. The topic test used system Back once and the header arrow once. On the preceding build, the same topic test recorded 2 and 3 drops across 122 and 124 frames, with 4 and 1 app misses. A library recording had 6 drops and 9 misses in 425 frames. The composer had no drops and 10 misses in 300 frames. Keeping the overview did not eliminate the stalls. On the next pass we removed per-row subcomposition when opening a short branch.
+
+#### Installed build
+
+The debug APK's SHA-256 is `6003c814ee80e9e18ebe41f533de505bf2e1eac0a27fc6c8b8d274cf37d211c2`. The library contained 54 saved chats in 12 topics with 11 follow-ups. The selected branch contained six chats and two follow-ups. Each short branch now measures its rows together. Longer branches still load rows on demand. Android reported thermal status 1 before and after the catalog series.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chat drawer → Models | 206 | 5 | 14 | 15.67 | 110.42 |
+| Chat drawer → loaded Models | 191 | 6 | 5 | 9.43 | 95.04 |
+| Models ↔ Downloads | 416 | 0 | 13 | 6.73 | 162.16 |
+| Models scroll and reverse | 433 | 0 | 13 | 8.23 | 34.68 |
+| Models search keyboard | 152 | 0 | 8 | 13.52 | 22.56 |
+| Chat keyboard | 274 | 0 | 23 | 13.11 | 54.01 |
+| All chats scroll and reverse | 438 | 0 | 3 | 6.14 | 15.90 |
+| All chats search keyboard | 156 | 0 | 5 | 12.26 | 15.92 |
+| All chats ↔ graph | 414 | 4 | 15 | 7.46 | 80.19 |
+| Topic focus and Back | 129 | 2 | 1 | 6.09 | 40.97 |
+| Topic focus and Back, repeat | 128 | 1 | 0 | 6.42 | 34.86 |
+
+The short branch improved in both recordings. The capture of the overview after Back matched the original overview byte for byte. The catalog paths still missed more deadlines than the running baseline. Page transitions had long outliers, including a 162 ms UI callback on the Downloads route. A zero in the dropped column does not imply smooth animation.
+
+The 11 recordings on the installed build covered 2,937 matched frames. Each keyboard recording showed four inset animation starts and four ends. All chats used the same swipe distances and keyboard gestures as Models. It had no pre-change measurement. Across 35 local traces in the comparison, the trace processor reported no buffer loss, overwrites, errors or low-memory kills. Screen captures were taken outside the timed intervals. The dense 40-chat branch used a Compose test fixture. No inference, speech or media generation was timed.
+
+#### Reply statistics and context usage
+
+On 27 December 2026 the Pixel 9 ran the same eight-second FrameTimeline configuration with two open/close cycles per recording. The original dialog used an existing in-memory reply in the regular development app. After installation the saved thread still had both prompts and failure notices. Reasoning and metrics are [session-only](architecture.md#local-conversation-history), so the new strip and ring checks used the [debug fixtures](development.md#composer-and-reply-control-regressions) with motion enabled. The writing fixture held the output and measurements constant.
+
+| Interaction | Frames | Dropped | App misses | p95 (ms) | Longest (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original popup, Back to dismiss | 920 | 1 | 4 | 7.07 | 53.70 |
+| No-answer strip | 907 | 11 | 2 | 7.14 | 34.89 |
+| No-answer strip, repeat | 913 | 4 | 4 | 7.08 | 28.98 |
+| Writing, no interaction | 927 | 0 | 0 | 7.54 | 17.01 |
+| Context ring with width animation | 904 | 15 | 5 | 7.90 | 38.60 |
+| Width animation, repeat | 916 | 21 | 5 | 6.98 | 35.27 |
+| Context ring with fade | 913 | 20 | 4 | 3.90 | 36.03 |
+
+The strip and width-animation captures used debug APK `a9c51d7f0c406d51f075c422723aabd7a8bb0a4e13684b63a6212954ae316ac0` at Android thermal status 2. Times are UI callback durations across each recording, including idle frames. The app and fixture have different surrounding controls. The measurements do not establish an improvement over the original popup or measure inference.
+
+The fade build (`739decb2c9facf22de29efefd8e6e1db565b98e0f7f06c08bf43c0fb7a5f2dfc`) gave the numbers their final width once and faded them in. The recheck at thermal status 3 recorded a lower p95 but still dropped 20 frames. The different thermal states and small samples preclude attributing the difference to the fade. All seven traces had zero reported errors, buffer loss, overwrites and low-memory kills. Screenshots were taken outside timed intervals. These seven traces did not include the native keyboard or token generation.
+
+#### Context ring during on-device generation
+
+Use the [eight-second Perfetto configuration](#how-to-capture-the-interaction) with the regular debug package `com.debanshu777.caraml`. Check Android thermal status and the **current** skin reading in `adb shell dumpsys thermalservice` before and after each recording. Keep motion and glass enabled. For the fixed writing fixture, start with the numbers hidden and tap the ring four times about a second apart, starting a second into the trace. Capture screenshots outside the recording.
+
+Use the [writing fixture](development.md#composer-and-reply-control-regressions) to isolate the toggle with fixed text. For live measurements use a new incognito chat in the regular app and select the installed SmolLM2 135M Instruct Q4_K_M. Send “list 80 trees with one fact each.” Wait for **Writing** and a visible ring before starting a steady stream measurement. Check the output token count before and after to confirm that the model was decoding throughout. A recording that includes startup or crosses the end of generation is a separate case.
+
+During real generation, target the control by its accessible name. The microphone can return to the same coordinates as soon as the reply finishes. The Android CLI tap command can time out waiting for an idle screen while text changes. In that case, use the live layout immediately before each interaction. Check that the description still says **Context usage** and the center matches the ring. Stop if the selector disappears. Keep any screenshots outside the timed interval.
+
+```bash
+android layout --flat --no-idle
+```
+
+The [frame query](#reproduce-the-four-interactions) counts positive-duration UI callbacks with matching FrameTimeline records. To separate activity near a tap from background work, group those same rows by the following expression. It checks the 300 ms following each input delivery in a recording with only ring taps. A frame in that window can also include text layout, scrolling and system work.
+
+```sql
+EXISTS (
+  SELECT 1 FROM slice i
+  WHERE i.name = 'deliverInputEvent'
+    AND a.ts BETWEEN i.ts AND i.ts + 300000000
+)
+```
+
+On the same Pixel 9 at thermal status 1 (light), the original fade build missed a deadline on each tap. Reserving the toolbar space stabilized the editor but left four misses. Keeping the label measured and changing its opacity isolated the ring from its surroundings. The moving background still produced frames between taps.
+
+| Writing fixture, eight seconds | Frames | Dropped | App misses | Drops near taps | Misses near taps | Longest UI callback (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original fade | 915 | 9 | 4 | 6 | 4 | 37.33 |
+| Fixed space | 931 | 23 | 4 | 14 | 4 | 20.58 |
+| Fixed space, repeat | 926 | 11 | 4 | 8 | 4 | 22.12 |
+| Retained label | 928 | 18 | 2 | 7 | 0 | 11.54 |
+| Retained label, repeat | 936 | 10 | 3 | 3 | 1 | 22.91 |
+| Background held during generation | 88 | 1 | 4 | 0 | 4 | 7.91 |
+| Background held, repeat | 85 | 4 | 1 | 3 | 1 | 6.92 |
+| Immediate press feedback, run 1 | 42 | 0 | 0 | 0 | 0 | 9.28 |
+| Immediate press feedback, run 2 | 42 | 0 | 0 | 0 | 0 | 2.85 |
+| Immediate press feedback, run 3 | 42 | 0 | 0 | 0 | 0 | 3.08 |
+
+Each row covers the same duration. Pausing the decorative drift during text generation removed continuous background work, so the number of matched callbacks fell. These counts describe the same four taps. Dividing the drop count by the smaller number of callbacks would compare different workloads. The two background-hold traces still had 406 and 408 total app surface records, including frames without a matching UI callback.
+
+The installed APK matched SHA-256 `89f90200f684ebc6c7889cd8b5ed16acb597205d2032d3274a493d4dea47321e`. It replaced the context button ripple with immediate press feedback and a keyboard focus outline. The number fade remained enabled. The three final fixture traces each contained four presses and releases, 42 app surface records and 42 matched callbacks. There were two late presentations across those runs, neither flagged as an app deadline miss. The original and final recordings were both at thermal status 1, with current skin readings around 41.1 °C and 39.5 °C respectively.
+
+**Live SmolLM2 results** used the same APK and real local inference. The tree reply finished during the first recording. The next prompt in that incognito conversation was “write 2000 words about a trip to mars.” The model continued writing throughout the next three recordings. The output counts below come from screenshots bracketing each trace, so they include time just outside the eight-second window.
+
+| Live interval | Output tokens | Matched frames | Dropped | App misses | UI p95 (ms) | Thermal status |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Trees, includes completion and other input | 189 → 686 | 756 | 38 | 112 | 14.23 | 1 |
+| Mars, collapse and reopen | 128 → 756 | 770 | 0 | 181 | 13.53 | 1 |
+| Mars, no input, numbers visible | 1,499 → 1,996 | 755 | 1 | 154 | 15.12 | 1 |
+| Mars, collapse and reopen near capacity | 2,744 → 3,284 | 711 | 0 | 164 | 14.09 | 1 → 2 |
+
+The two steady interaction recordings showed live context moving from 866 to 1,494 and from 3,482 to 4,023 of 4,096 tokens. No drops appeared in either the matched callbacks or the full surface timelines. Of 345 matched app deadline misses, 12 fell within the tap windows and 333 outside them. The no-input recording also missed deadlines. The tree recording included additional input events and a transition to the completed reply, so the 38 drops cannot be attributed to a single control. Different reply lengths and ongoing inference make these intervals unsuitable for estimating a causal change in streaming performance. All seven final traces had zero reported errors, data loss, overwrites and low-memory kills.
+
+#### Streaming and finishing a text reply
+
+Use the same Pixel, model and [Perfetto configuration](#how-to-capture-the-interaction) as the live context check. Start a new incognito conversation and dismiss the keyboard after typing each prompt. Start recording about a second before tapping Send. Leave the conversation untouched until the recording ends. Test “name five planets.” and then “describe each planet in a sentence.” in that conversation. For more line wraps, follow with “write 2000 words about a trip to mars.” For this longer reply, start recording during **Writing** to capture the end. Repeat the planet follow-up, then send “list 80 trees with one fact each.” Actual reply lengths vary. Keep screenshots outside the traces.
+
+Read the model's completion event and verify the token count, elapsed time and stop reason. Match the process and the prompt order. A previous result can still be the last log line while the next reply is in progress.
+
+```bash
+adb shell logcat -d -b main -v epoch -s Inference:I | grep -F 'complete: tokens=' | tail -2
+```
+
+Align the event with Perfetto using a `REALTIME` row from `clock_snapshot`. The completion time in trace nanoseconds is `ts + epoch_seconds * 1e9 - clock_value`. In the [frame query](#reproduce-the-four-interactions), use the start of the UI callback to assign each frame to a window.
+
+- **Streaming** covers the logged generation duration preceding completion. This approximates first to last token. Send, prompt processing and model startup are separate.
+- **Completion** covers the first 500 ms from the log event, including the return of reply actions. Include only recordings that cover the full interval.
+- Count dropped presentations and app deadline misses separately. Also check the app surface in `actual_frame_timeline_slice` for drops without a matching UI callback. The timestamp is a proxy for the UI handoff. It cannot measure the exact time a label was visible.
+
+**Pixel 9 results, 27 December 2026.** The original context-ring build above dropped four frames during the 29-token planet follow-up and one in the completion window. Keeping the Markdown renderer and [Writing row](demo.md#composer-and-reply-controls) mounted prevented the footer from moving as the reply settled. The context ring now applies increments below one percentage point directly. Earlier Edit buttons no longer replay their entrance at completion.
+
+The intermediate build still dropped five frames in the first 550 ms of the planet follow-up. In that window Perfetto showed 53 `dispatchFrameCallbacks` events on the app's RenderThread and 54 surface frames, of which 24 matched UI callbacks. With the Send ripple removed and the entering prompt kept mounted, the equivalent window showed zero such events, 21 surface frames and 21 matched callbacks. The repeat showed zero events and 30 frames, all matched. Send and Stop still respond to pressure and keyboard focus.
+
+The installed regular debug APK matched SHA-256 `f97f7b85b2ed53ba4b85b69a9d9f1bbcf2e0241346dece4c48a56d278c56b69e`. SmolLM2 135M Instruct Q4_K_M reached end of generation on all five prompts. Android thermal status stayed at 1 (light) with current skin readings of 40.4–40.8 °C. The table counts matching UI callbacks in each window. The Mars recording covers the last 2.9 seconds of a 5.9-second generation.
+
+| Final build | Tokens | Streaming misses / frames | UI p95 (ms) | Completion misses / frames | Completion max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First reply | 43 | 9 / 19 | 24.89 | 1 / 52 | 55.18 |
+| Planet follow-up | 31 | 7 / 18 | 24.01 | 1 / 4 | 39.90 |
+| Mars, final portion | 430 | 19 / 121 | 11.72 | 1 / 4 | 37.86 |
+| Planet follow-up, repeat | 31 | 6 / 27 | 13.24 | 1 / 4 | 30.29 |
+| Tree list | 354 | 58 / 217 | 11.59 | 1 / 3 | 33.49 |
+
+Across the five full recordings, Android flagged **zero drops in 1,204 app surface frames**. There were 125 app deadline misses on that surface. Of the 1,195 matched callbacks, 99 missed deadlines while streaming, five at completion and 20 before streaming. One additional surface miss had no matching callback. The first Send reached 211.9 ms before decoding started. Late frames can still cause a visible pause. These debug measurements cover a single phone and model, with different generated text on each run. All five traces had zero reported errors, data loss, buffer overwrites or low-memory kills.
+
+#### Token delivery and reply controls
+
+The follow-up uses the first two planet prompts and then the tree list in a fresh incognito conversation. The model is SmolLM2 135M Instruct Q4_K_M with Vulkan and a 4,096-token context. For these three short captures, use the eight-second configuration above with `atrace_apps` set to `com.debanshu777.caraml` for the regular package. Use only test prompts. The checked-in configuration restricts app markers to the isolated benchmark package by default.
+
+Token counting and text accumulation run upstream of the dispatcher change. Only due snapshots and their matching live statistics cross to the caller, followed by any final text. Copy, Read aloud and composer controls stay composed during generation. Hidden actions take no layout space and are excluded from hit testing and accessibility. The Markdown document updates from its parser state.
+
+Compare matched callbacks within each build type. A release APK signed locally with the development key uses the same package and model files, with debugging and minification off. The debug and release measurements have different runtime overhead. Reply lengths, first-use compilation and GPU load also vary across runs.
+
+**Pixel 9, 27 December 2026.** Each cell counts app deadline misses over matched frames. Completion covers 500 ms from the logged stop. The three prompts in each row are in send order.
+
+| Regular package (SHA-256 prefix) | Tokens per reply | First reply, streaming | Follow-up, streaming | Trees, streaming | Completion across replies |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Debug before, `f97f7b85` | 50, 50, 157 | 20 / 33 | 10 / 32 | 30 / 96 | 2 / 63 |
+| Debug after batching, `41e940ac` | 24, 38, 97 | 7 / 13 | 7 / 24 | 19 / 61 | 2 / 63 |
+| Release after batching, `13db63ed` | 28, 180, 722 | 3 / 13 | 0 / 116 | 17 / 251¹ | 0 / 60¹ |
+
+¹ The 722-token reply ran for 10.1 s. Its recording covers the first 5.7 s of streaming and excludes completion. The other eight recordings include the complete streaming and completion windows. The nine recordings had zero dropped presentations, trace errors, data loss, buffer overwrites or low-memory kills. The debug completion result was unchanged. Neither different reply lengths nor comparisons across build types establish the impact of batching in isolation.
+
+On the release build, all 20 streaming misses had over 5 ms between the end of the matched RenderThread draw and the end of the actual app frame. Add `LEFT JOIN slice r ON r.id = f.draw_frame_id` to the frame query and calculate this interval as `(a.ts + a.dur - r.ts - r.dur) / 1e6`. Time after submission can include GPU and scheduling delays. The trace does not isolate a particular GPU operation. A separate CPU-only diagnostic on an intermediate build had zero streaming misses in 100 frames at about 45 tokens/s. The app retains Vulkan acceleration, which produced 71–75 tokens/s across these three release replies.
+
+**Final release check.** The installed APK has SHA-256 `6b9c677dad45f3fd3e3005f60c12c8d0b1ce1e0963cfb59d0e67dfce5c1cc6da`. The “Making room” wave stays still during context cleanup. The status and Stop action remain visible. For this repeat, extend the tree recording to 16 seconds to include completion.
+
+| Prompt | Tokens | Tokens/s | Streaming misses / frames | UI p95 (ms) | Completion misses / frames | Completion max (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First reply | 59 | 78.0 | 9 / 27 | 9.48 | 1 / 58 | 22.21 |
+| Planet follow-up | 161 | 74.4 | 14 / 98 | 8.38 | 1 / 3 | 17.17 |
+| Tree list | 682 | 71.1 | 25 / 416 | 9.92 | 1 / 3 | 20.31 |
+
+All three replies stopped normally. Of 48 streaming misses across 541 matched frames, 45 had a post-draw interval over 5 ms. All three completion misses were on the first callback after the log event. Recomposition took 12.75–14.96 ms in those callbacks. The difference from the preceding release run shows that a clean completion in one sample is not a guarantee.
+
+**Context limit.** After the tree list, send the Mars prompt. To cover generation and cleanup, use an 85-second recording with a 192 MiB buffer, the same process and frame sources and the same graphics, view and window markers. Omit the scheduler events. The model produced 3,103 tokens in 52.6 s, stopping at 4,092 of 4,096 context tokens. Streaming recorded 258 misses in 2,330 matched frames (UI p95 8.43 ms). Completion recorded zero misses in three frames. From 0.5 to 10 seconds after the stop, context cleanup produced 19 callbacks and zero misses. One more deadline was missed later in the recording. An earlier capture of the moving wave reported packet loss and overlapping events, so it is excluded from the totals.
+
+**Warm repeat.** Start another incognito conversation without restarting the app. The three ordinary prompts produced 47, 39 and 156 tokens. There were 6/34, 6/30 and 11/91 misses during streaming, and zero misses across 66 completion frames.
+
+Across all seven final recordings, Android reported **zero dropped presentations in 5,229 app surface frames**. Of the matched frames, 329/3,026 missed deadlines while streaming and 3/133 missed during completion. The other phases, including Send and prompt processing, are outside those two windows. A post-draw interval above 5 ms occurred on 325 of the 329 streaming misses. All seven traces passed the error, loss, overwrite and low-memory checks. Android thermal status was 1 (light) at the start and end of each recording.
+
+#### Chat rendering with Android baseline profiles
+
+On 27 December 2026 we compared two non-debuggable releases on the same Pixel 9. Use the normal application ID and install the APK together with its matching dex metadata. The APK and metadata must share a filename stem. Select the correct API range from `app/androidApp/build/outputs/apk/release/output-metadata.json`. The Pixel uses the API 31+ file. For a development-signed local release named `caraml.apk`, copy its own metadata beside it as `caraml.dm`, then run:
+
+```bash
+adb install-multiple --no-incremental -r caraml.apk caraml.dm
+adb shell dumpsys package dexopt | grep -A4 'com.debanshu777.caraml]'
+```
+
+Check for `speed-profile` and `install-dm`. An APK-only install can initially run without profile compilation. The earlier APK-only result and these profiled installs differ in compilation state and thermal conditions. Compare the two profiled releases directly. The rules in `app/androidApp/src/main/baselineProfiles/chat-reply.txt` cover the list, Markdown, reply and composer controls. The updated Chat screen gives both bars and the editor one Haze source containing the artwork. It excludes changing text from the input to those blurs.
+
+Use the three prompts and then the Mars prompt from the preceding check, with recordings of 8, 8, 16 and 85 seconds respectively. Record the first send after launching each install. Check `ctx=4096`, GPU offload and the process ID in the inference logs. Leave the model, sampling settings and UI update interval unchanged. No other input occurs during recording.
+
+In addition to the frame query, inspect Android's GPU completion thread. Bind the streaming window to the logged duration and completion time as above. Count slices whose start falls inside the window and report their 95th percentile duration. These are fence waits observed by the app, which include queue delays. They do not measure kernel execution time or attribute the entire wait to inference.
+
+```sql
+INCLUDE PERFETTO MODULE slices.with_context;
+SELECT count(*) AS waits, round(percentile(dur / 1e6, 95), 2) AS p95_ms
+FROM thread_slice
+WHERE process_name = 'com.debanshu777.caraml'
+  AND name GLOB '*waiting for GPU completion*'
+  AND ts BETWEEN $first_streaming_callback AND $last_streaming_callback_end;
+```
+
+Both installs used SmolLM2 135M Instruct Q4_K_M with Vulkan. The original APK has SHA-256 prefix `6b9c677d`. The updated APK has prefix `9947f32f`. Android reported thermal status 0 at the start and end of the eight recordings. The four rows compare the same prompts in the same order. Each pair shows original → updated.
+
+| Prompt | Tokens generated | Tokens/s | Paired window (ms) | GPU wait p95 (ms) | Streaming misses / matched frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First reply | 31 → 28 | 76.3 → 79.2 | 341 | 38.39 → 21.24 | 2/12 → 3/12 |
+| Planet follow-up | 44 → 51 | 69.1 → 76.0 | 622 | 18.67 → 11.09 | 4/29 → 1/28 |
+| Tree list | 72 → 664 | 76.3 → 74.9 | 931 | 24.21 → 13.94 | 6/46 → 4/42 |
+| Mars | 3,858 → 415 | 61.7 → 70.7 | 5,854 | 21.64 → 2.13 | 28/270 → 2/268 |
+
+The model produced different text on each run. Tokens/s is the whole-reply figure. For the last two columns, start at each reply’s estimated first token and use the shorter of the two generation durations. Substitute the first UI callback start and last UI callback end in that window for the two SQL parameters, in trace nanoseconds. This compares equal amounts of streaming time. It does not control for differences in context length, line wraps or GPU scheduling.
+
+The paired windows had 40 misses in 357 frames before and 10 in 350 after. The first reply had one additional streaming miss. Across full replies the counts were 441/2,914 and 13/724 respectively. The original Mars reply reached the context limit and accounts for most of the original frames. Both profiled installs finished all four replies with zero app misses in the 500 ms completion windows (68 and 70 frames). The original profile alone was sufficient for this run. The result does not isolate the contribution of the new rules.
+
+**Sustained load and cold repeat.** Relaunch the app, start an incognito chat with the Mars prompt, then ask “continue the story for 2500 words with one paragraph for every day on mars from day 1 through day 100.” Use a 75-second capture with a 256 MiB buffer and the same event sources as the 85-second recording. The initial 318-token reply's separate trace overwrote its early events during idle time and is excluded. For a clean first-reply repeat, relaunch and capture the five-planet prompt for eight seconds.
+
+| Context-limit run | Tokens | Tokens/s | GPU wait p95 (ms) | Streaming misses / frames | Completion misses / frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original Mars reply | 3,858 | 61.7 | 18.94 | 429 / 2,825 | 0 / 2 |
+| Updated continuation | 3,701 | 61.7 | 1.89 | 37 / 2,716 | 1 / 3 |
+
+Both long generations stopped at 4,092 of 4,096 tokens. These are different prompts and similar sustained loads. Throughput matched to one decimal place. Thermal status changed from 0 to 1 on the continuation. Its first completion callback began 8.0 ms after the expected start and took 9.71 ms. A later cold launch at thermal status 1 generated 29 tokens at 76.7 tokens/s with zero misses during streaming (14 frames) or completion (60 frames).
+
+The six usable updated recordings had **zero dropped presentations across 5,444 app surface frames**. Of matched frames, 50/3,454 missed deadlines during streaming and 1/133 at completion. All five ordinary completions met their deadlines. Send and prefill are separate from these windows. All included traces passed the loss, overwrite, error and low-memory checks. The measurements cover one Pixel, model and acceleration configuration.
+
+#### Streaming batches and context reset
+
+The previous profiled build (`9947f32f`) missed 37 app deadlines in 60.0 seconds of sustained decoding. On 36 of those frames, layout ran less than 13 ms after the preceding UI callback started. All 37 misses had more than 5 ms between the end of the RenderThread draw and the end of the app frame. The first callback at the context limit began 8.0 ms late and spent 9.71 ms on the UI thread.
+
+The next build feeds text batches straight into the live Markdown document and anchors new replies at the end of the list. Prompt entry runs once. New lines do not restart a placement animation. The context reset collects its summary on a worker and uses the existing reply footer for status. Decoding, GPU offload, the 50 ms publication interval and the last text flush are unchanged.
+
+Repeat the [profiled release setup](#chat-rendering-with-android-baseline-profiles) on the same Pixel with the same SmolLM2 model and settings. Use the app’s completion log to separate prompt processing, streaming and the first 500 ms after the last token. For a context-limit recording, confirm `stop=CONTEXT_FULL` and check the rest of the recording for work after that half-second window. Compare misses per second alongside raw counts because the number of UI callbacks depends on how often the list needs layout.
+
+**Pixel 9 results, 27 December 2026.** The installed APK (`e690dceb`) matched the signed release and used `speed-profile` with its own dex metadata. SmolLM2 135M Instruct Q4_K_M used Vulkan with 31 GPU layers and a 4,096-token context. The test conversation was incognito. Thermal status was 1 during these four prompts. The earlier four recordings started at status 0.
+
+| Prompt | Tokens, previous → current | Tokens/s, previous → current | Matched time | Streaming misses / frames, previous → current | Current completion misses / frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First reply | 28 → 40 | 79.2 → 77.5 | 341 ms | 3/12 → 1/12 | 0/59 |
+| Planet follow-up | 51 → 28 | 76.0 → 80.8 | 334 ms | 1/14 → 0/10 | 0/3 |
+| Tree list | 664 → 59 | 74.9 → 83.0 | 699 ms | 4/31 → 0/22 | 0/3 |
+| Mars | 415 → 387 | 70.7 → 76.8 | 5,023 ms | 1/234 → 0/104 | 0/3 |
+
+These equal-duration windows start at the estimated first token of each reply. They include 9 missed deadlines in 291 matched callbacks previously and 1 in 148 now. Across all four full replies, streaming misses fell from 13/724 to 1/152. Completion had no misses in either build (70 and 68 frames). The one late streaming callback took 0.85 ms on the UI thread with another 23.8 ms after the RenderThread draw. The short answers vary in length and speed. A single pair cannot establish equivalent throughput.
+
+An intermediate build (`61d50997`) produced a 62-item ordered list with the Mars prompt. Its final ten seconds averaged 9.70 ms in recomposition and 5.19 ms in drawing per callback. It missed 47 of 1,119 streaming deadlines and the second callback after the context filled. The installed version reuses the styled text and drawing of unchanged list paragraphs. The standard renderer still handles links and inline images.
+
+**Continuing the same conversation.** Send the Mars continuation from the previous check. Then ask “list 250 different stars with an interesting scientific fact about each one. number them from 1 to 250. do not stop early.” Follow with “continue the numbered list with 100 more stars and give three scientific facts for every star.”
+
+| Turn | Context used | Tokens | Tokens/s | Elapsed (ms) | Streaming misses / frames | Completion misses / frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mars continuation | 1,197 | 554 | 70.2 | 7,881 | 0/153 | 0/3 |
+| Numbered list | 2,880 | 1,640 | 64.2 | 25,543 | 2/692 | 0/3 |
+| Continue list | 4,092 | 1,183 | 55.9 | 21,143 | 1/597 | 0/3 |
+
+The last three replies together decoded at 61.8 tokens/s. Sum the token intervals (tokens minus one per response) and divide by the sum of the three logged durations. This excludes prefill and the pauses between prompts. The previous sustained reply ran at 61.7 tokens/s in a single turn. These workloads span similar context sizes but differ in prompt count, output and thermal history.
+
+Across seven captures, 4/1,594 streaming frames and 0/77 completion frames missed deadlines. Three misses had 16.3–29.1 ms after drawing. The fourth began 35.27 ms behind schedule at the first streaming callback of the last turn. At `CONTEXT_FULL`, the first callback took 9.53 ms and the next took 2.87 ms. None of the 45 subsequent callbacks missed during the remaining 22 seconds. Continue was fully visible above the editor. Across the entire recordings, Android reported zero dropped presentations in 3,188 app surface frames. Another 45 app deadlines were missed before streaming, including Send and prompt processing. All seven traces passed the error, loss, overwrite and low-memory checks.
+
+**Fresh sustained run.** Relaunch the app, start Incognito and send the Mars prompt first. Capture 105 seconds with a 320 MiB buffer, the same frame and process sources and no scheduler events. This time a single reply reached `CONTEXT_FULL` at 4,092/4,096. Thermal status was 1 at both ends. The 105-second trace passed all four health checks.
+
+| Sustained run | Decoded tokens | Seconds | Tokens/s | Streaming misses / frames | Misses/s | Context handoff misses / frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous continuation | 3,701 | 60.009 | 61.7 | 37/2,716 | 0.617 | 1/3 |
+| Fresh Mars reply | 4,059 | 62.502 | 64.9 | 5/1,109 | 0.080 | 0/57 |
+
+The number of UI callbacks per second fell from 45.3 to 17.7. Matched UI callback time fell from 182 to 149 ms per second of decoding, and RenderThread draw time fell from 98 to 45 ms per second. Individual UI callbacks were heavier at the 95th percentile (8.87 → 11.21 ms). GPU completion waits at the 95th percentile were 1.89 → 1.79 ms. All five remaining misses had 17.49–33.64 ms after drawing. That interval can include GPU queueing and scheduling. The trace cannot isolate the specific workload responsible. There was no observed sustained throughput loss on this phone. The replies differed in text and starting context.
+
+Across all eight recordings on the installed build, Android reported zero dropped presentations in 9,203 app surface frames. There were 9/2,703 missed app deadlines during streaming and 0/134 during the 500 ms handoffs. Both context-limit events met all 60 handoff deadlines. Separately, 54 app deadlines were missed before streaming and three were missed 18–29 seconds after the last reply. The results apply to the tested Pixel, model and acceleration settings.
+
+#### Full-window generation and recovery
+
+The previous 4,059-token reply stopped at 4,092/4,096. Both reset attempts tokenized the same oversized exchange and neither reached `CaraML.native.systemPrefill`. In the multi-turn capture, a summary did run. When reading these traces, check the reset result and remaining usage as well as the stop reason. A stop records why decoding ended, before any compaction runs.
+
+On the Pixel 9, eight of the nine prior streaming misses had long waits after drawing. The new Android build requests LOW global priority for the Mali-G715 compute queue when the driver advertises it. The application still runs the same SmolLM2 135M Q4_K_M workload with 31 GPU layers, a 4,096-token window and the same text update interval. No pauses were added to decoding.
+
+An intermediate build (`8b2b173c`) produced 4,059 tokens in 62.011 seconds (65.4 tokens/s). The maximum GPU completion wait during streaming fell from 34.46 to 3.38 ms. Its only streaming miss in 1,104 frames came on the first token. That UI callback took 13.62 ms and RenderThread took 5.82 ms. The subsequent reset took 9.78 seconds and left 414 tokens in use. The next build prepares the ring before the first token, leaving the output counter hidden until a token arrives.
+
+With the ring ready (`99394112`), the same 4,059-token test ran at 64.6 tokens/s. The maximum GPU wait was 2.80 ms. Both misses in 1,119 streaming callbacks fell in the first 30 ms, including an 11.30 ms recomposition. The reset left 381 tokens in use after 10.13 seconds. Asked which planet the trip was to without repeating its name, the model mentioned Mars but ignored the one-word instruction. A separate two-turn chat went from 4,092 to 576 tokens and also retained Mars. Exclude that two-turn recording from the frame comparison because Perfetto reported four overlapping slices. Another capture ran past a short reply and overwrote the start of the trace.
+
+Preparing the empty Markdown document during prompt processing (`6030a192`) produced 4,059 tokens at 65.1 tokens/s and one missed deadline in 1,116 streaming callbacks. The first callback began 7.68 ms late and spent 8.39 ms in text measurement. There were no further misses through the reset to 554 tokens and no dropped presentations. The next build resolves the regular reading font during prefill. Its baseline profile includes the ring, counter, streaming document and paragraph rendering.
+
+**Final Pixel 9 verification.** Installed the development-signed, non-debuggable release (APK SHA-256 prefix `dbcc0ab5`) with its matching profile. Both sessions used Incognito, SmolLM2 135M Instruct Q4_K_M, GPU offload and thermal status 1. First ask for the 2,000-word Mars trip in a fresh chat, then ask “which planet was the trip to. answer in one word.” Relaunch for the shorter prompts above, moving from the Mars story directly to the numbered star list and its continuation. The earlier run used a separate Mars continuation. The sampled replies and individual turn lengths vary.
+
+| Turn | Tokens | Elapsed (ms) | Tokens/s | Streaming misses / frames | First 500 ms misses / frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fresh Mars story | 4,059 | 61,816 | 65.6 | 0/1,101 | 0/1 |
+| Question after reset | 10 | 124 | 72.6 | 0/1 | 0/3 |
+| Name planets | 70 | 854 | 80.8 | 0/22 | 0/60 |
+| Describe planets | 62 | 790 | 77.2 | 0/22 | 0/3 |
+| Trees | 378 | 4,929 | 76.5 | 0/146 | 0/3 |
+| Mars in the same chat | 775 | 10,988 | 70.4 | 0/216 | 0/3 |
+| Numbered stars | 1,455 | 23,031 | 63.1 | 0/629 | 0/2 |
+| Continue list | 1,191 | 21,100 | 56.4 | 0/608 | 0/3 |
+
+All eight final traces passed the error, loss, overwrite and low-memory checks. Perfetto reported 0/2,745 missed app deadlines during streaming and 0/78 during handoff, compared with 9/2,703 and 0/134 previously. The 6,471 app surface frames across the complete recordings included no dropped presentations or app deadline misses. Android marked 16 presentations late outside streaming, including one during handoff. These are separate FrameTimeline signals. The longest GPU completion wait in the fresh story was 3.14 ms. Across both sessions, 8,000 tokens took 123.632 seconds of decoding, or 64.6 tokens/s using token intervals, versus 64.2 previously. This is a single-device comparison, with no fixed seed.
+
+Both context stops occurred at 4,092/4,096. The single long answer compacted to 340 tokens in 8.15 seconds and the multi-turn list to 597 in 13.31 seconds. The traces include both summary and replacement prompt prefill. The follow-up named Mars but answered in a sentence. Compaction time is additional waiting time after the last token and is excluded from decode speed. On that build the transcript retained the original reply and **Continue** started a new request.
+
+#### Automatic reply continuation
+
+On 27 December 2026 the Pixel 9 ran the development-signed release (`2b02a3a4`, matching speed profile) in Incognito with SmolLM2 135M Instruct Q4_K_M and a 4,096-token window. A mid-reply reset uses short excerpts and the exact end of the answer. It skips the extra generation for a summary. Between-turn summaries are unchanged.
+
+Measure reset time from the two `contextReset` log entries. Measure the pause from the segment's `CONTEXT_FULL` completion to the next `first_token` event, including the internal continuation request. Check these against `CaraML.native.systemPrefill`, `userPrefill` and `firstToken` in Perfetto using its realtime clock snapshot. The first resumed token can precede the next screen update. There is no tap between segments.
+
+| Reply and boundary | Output tokens before reset (cumulative) | Window before → after | Reset (ms) | Pause to first token (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Mars diary | 3,518 | 4,092 → 364 | 943 | 1,243 |
+| New worlds, first | 2,513 | 4,092 → 462 | 1,305 | 1,422 |
+| New worlds, second | 6,111 | 4,092 → 464 | 1,285 | 1,392 |
+| Fresh Mars story | 4,059 | 4,092 → 291 | 1,272 | 1,560 |
+
+In a fresh chat ask for a 2,000-word Mars trip, followed by a 2,500-word diary from day 1 to day 100. The diary continued for 496 tokens and ended naturally, with 4,014 tokens on one reply. Its trace had two overlapping slice import errors, so use its log timings only. Ask for a numbered star list, a continuation with three facts per star, then a 5,000-word story about an astronaut exploring new worlds. The story ran through two resets. Stop after the second restart preserved the partial answer and left it paused. The small model repeated prose even before the first reset. Continuation cannot guarantee new content.
+
+The new-worlds trace had no import errors, data loss, buffer overwrites or low-memory kills. Thermal status rose from 0 to 1. All 10 app frames between the two context stops and their respective resumed tokens met their deadlines. FrameTimeline showed 5 missed app deadlines in 2,253 surface frames and no dropped presentations. One miss occurred at the original first token and four during drawing after the second restart. The first two segments decoded at 58.3 and 65.1 tokens/s. Cancellation ended the third segment without a complete decode measurement.
+
+For the closest comparison, start another fresh chat and repeat “write 2000 words about a trip to mars.” The first window produced 4,059 tokens at 65.6 tokens/s, matching the earlier workload and rate. Reset took 1.27 seconds, down from 8.15 seconds. The model resumed after 1.56 seconds and generated 17 more tokens before finishing. The single answer showed 4,076 tokens. The model repeated the last sentence. On the follow-up “which planet was the trip to. answer in one word.” it correctly named Mars in a sentence.
+
+The fresh story trace passed the same health checks at thermal status 1. One of 2,791 app surface frames missed its deadline, 8 ms after the original first token. No deadlines were missed during reset (2 frames), resumed output (4) or the first 500 ms after completion (58). There were 11 late presentations overall, including one during completion, and no dropped frames. The follow-up had no misses or drops in 55 frames. These are single-device observations with variable sampling. The earlier 8.15–13.31 seconds measured reset alone, before any manual wait or continuation request.
+
+### Earlier optimized build
+
 On 26 December 2026 we measured the separate R8 benchmark package on a Pixel 9 in portrait. Soft glass and motion were enabled. No inference or downloads ran during the gestures. The model catalog was live, so server responses, image caches and device scheduling can vary. The list started with 30 loaded models and one recent entry.
 
 ### Pixel 9 results

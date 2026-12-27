@@ -12,12 +12,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -93,14 +92,41 @@ class KnowledgeGraphUiTest {
         onNodeWithContentDescription("Zoom in").performClick()
         onNodeWithText("Fit").performClick()
         onNodeWithContentDescription("Zoom out").assertIsNotEnabled()
-        onNodeWithTag("knowledge-graph-canvas").performTouchInput {
-            click(center + Offset(52f, -30f))
-        }
-        mainClock.advanceTimeBy(400) // Single tap is committed after the double-tap window.
+        onNodeWithText("herbs").performClick()
+        onNodeWithText("Herb garden").performClick()
         onNodeWithText("Grow mint in shade.").assertIsDisplayed()
         onNodeWithText("Open chat").assertIsNotEnabled()
         onNodeWithContentDescription("Clear selection").performClick()
         onNodeWithText("Open chat").assertDoesNotExist()
+    }
+
+    @Test
+    fun denseBranchScrollsAndReturnsToOverview() = runComposeUiTest {
+        val title = "Which herbs keep growing under the biggest trees in the northern garden after winter?"
+        val chats = List(40) { garden.copy(id = "garden-$it", title = "$title $it", tags = "garden") }
+        setContent { Graph(chats, width = 320, height = 600, dark = true) }
+        onNodeWithText("garden").assertIsDisplayed().performClick()
+        onNodeWithText("$title 0").assertIsDisplayed()
+        onNodeWithTag("topic-branch").performScrollToKey("garden-39")
+        onNodeWithText("$title 39").assertIsDisplayed()
+        saveModelHubEvidence("graph-dense-branch.png", "graph-root")
+        onNodeWithContentDescription("Back").performClick()
+        onNodeWithTag("knowledge-graph-canvas").assertIsDisplayed()
+        onNodeWithTag("topic-branch").assertDoesNotExist()
+    }
+
+    @Test
+    fun backDuringFocusRestoresTheSameTopicBounds() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        setContent { Graph(sample, width = 360, height = 740, reduceMotion = false) }
+        mainClock.advanceTimeBy(350)
+        val before = onNodeWithText("botany").fetchSemanticsNode().boundsInRoot
+        onNodeWithText("botany").performClick()
+        mainClock.advanceTimeBy(96)
+        onNodeWithContentDescription("Back").performClick()
+        mainClock.advanceTimeBy(400)
+        onNodeWithTag("topic-branch").assertDoesNotExist()
+        assertEquals(before, onNodeWithText("botany").assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
     }
 
     @Test
@@ -130,9 +156,9 @@ class KnowledgeGraphUiTest {
         setContent { Graph(sample.take(16), dark = true) }
         onNodeWithText("Knowledge graph").assertIsDisplayed()
         saveModelHubEvidence("graph-phone.png", "graph-root")
-        onNodeWithContentDescription("Show list").performClick()
+        onNodeWithText("botany").performClick()
+        saveModelHubEvidence("graph-branch.png", "graph-root")
         onNodeWithText("Wildflowers").performClick()
-        onNodeWithContentDescription("Show graph").performClick()
         onNodeWithText("Open chat").assertIsDisplayed()
         saveModelHubEvidence("graph-selected.png", "graph-root")
     }
@@ -143,12 +169,13 @@ class KnowledgeGraphUiTest {
         width: Int = 390,
         height: Int = 760,
         dark: Boolean = false,
+        reduceMotion: Boolean = true,
         canSwitch: Boolean = true,
         onOpen: (ChatThread) -> Unit = {},
     ) {
         CompositionLocalProvider(LocalDensity provides Density(1f)) {
             Box(Modifier.requiredSize(width.dp, height.dp).testTag("graph-root")) {
-                CaraMLTheme(ThemePreferences(reduceMotion = true, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT)) {
+                CaraMLTheme(ThemePreferences(reduceMotion = reduceMotion, themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT)) {
                     KnowledgeGraphScreen(
                         chats, initialFocusId = null, connections = { id ->
                             assertEquals(garden.id, id)

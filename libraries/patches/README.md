@@ -5,6 +5,7 @@ Patches stay in the main repo so the pinned upstream submodule remains immutable
 
 ## Recent Changes
 
+- Patch 0016 requests a lower compute queue priority on Android Mali-G715 devices that report support. See the [Pixel measurements](../../docs/benchmarks.md#streaming-batches-and-context-reset).
 - Android Vulkan can reuse verified shader binaries. Mali-G715 skips recording prompt graphs with multi-token KV writes and keeps decode replay.
 - Patch 0013 keeps Q6_K weights in their original quantization on Android. Other supported KleidiAI formats remain enabled.
 - Rebased the Android loader, CPU cache, Vulkan admission and probe patches on llama.cpp b13719. Upstream now handles Xe shader capabilities, small submissions and FP16 zero literals. See the [previous Pixel measurements](../../benchmarks/android/cpp-study/inference.md).
@@ -114,6 +115,10 @@ This extends the whole-page calculation in patch 0008. It checks the device regi
 - `0015-android-vulkan-shader-cache.patch` wraps Android's statically linked Shaderc path. CaraML sets `CARAML_VK_SPIRV_CACHE` to the private `caraml-vulkan` child of Android's code cache at application startup. Without that directory the backend compiles normally. The key includes the shared library's ELF build ID, shader recipe, optimization flag, fusion epilogue and slot count. It stores the SPIR-V payload with a digest covering the key and bytes. A missing build ID, unsuitable permissions, malformed entry, interrupted write or lock conflict results in a miss.
 - Each recipe checks up to four slots among 256 files capped at 128 KiB each. File locks are nonblocking. Reads and writes use the descriptor verified under the private directory. The cache stores compiled programs only. It contains no token IDs, prompts or model weights. Android may evict files or clear the directory during an update.
 - `verifyProject` exercises the actual predicate on synthetic GGML graphs and the actual file cache on macOS and Linux. See the [Pixel study](../../benchmarks/android/cpp-study/vulkan.md) for the separate device checks.
+
+### Android Vulkan queue priority
+
+Patch 0016 checks the Arm vendor, Mali-G715 device ID, `VK_KHR_global_priority` and the priorities advertised by the chosen compute queue family. If LOW is available it requests [that global priority](https://docs.vulkan.org/refpages/latest/refpages/source/VkDeviceQueueGlobalPriorityCreateInfo.html) when creating the queue. A transfer queue in the same family shares the setting. Other devices and separate transfer families keep the upstream default. This affects queue scheduling, with no delay in the token loop or change to GPU layers.
 
 ### Superseded Vulkan patches
 

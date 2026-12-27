@@ -546,10 +546,10 @@ class SidebarNavigationUiTest {
                     .fetchSemanticsNode().boundsInRoot.left >= 0f,
             )
 
-            val motion = sidebarMotionSpec(auroraMotionPolicy(durationScale = 0f))
-            assertEquals(90, motion.panelDurationMillis)
-            assertEquals(90, motion.scrimDurationMillis)
-            assertFalse(motion.spatialMovementEnabled)
+            onNodeWithContentDescription("Close navigation menu").performClick()
+            mainClock.advanceTimeByFrame()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("modal-sidebar-panel").assertDoesNotExist()
         }
 }
 

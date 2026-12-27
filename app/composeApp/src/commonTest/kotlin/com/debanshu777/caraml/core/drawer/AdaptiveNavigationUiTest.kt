@@ -396,7 +396,7 @@ class AdaptiveNavigationUiTest {
         }
 
     @Test
-    fun contextualSidebarRemainsScrollableInsideSafeInsetsAtTwoHundredPercentFontScale() =
+    fun sidebarDestinationsRemainScrollableInsideSafeInsetsAtTwoHundredPercentFontScale() =
         runComposeUiTest {
             val height = 360.dp
 
@@ -407,13 +407,10 @@ class AdaptiveNavigationUiTest {
                     MaterialTheme {
                         AdaptiveNavigation(
                             navigation = AppNavigationLayout.Sidebar,
-                            items = primaryNavigationItems(),
-                            selectedItemId = "create",
+                            items = drawerDestinations,
+                            selectedItemId = "chat",
                             onItemClick = {},
                             navigationInsets = WindowInsets(top = 48.dp, bottom = 56.dp),
-                            contextualItems = modeNavigationItems(),
-                            selectedContextualItemId = "mode-text",
-                            onContextualItemClick = {},
                             modifier = Modifier.requiredSize(width = 520.dp, height = height),
                             content = { Box(Modifier.fillMaxSize()) },
                         )
@@ -423,11 +420,11 @@ class AdaptiveNavigationUiTest {
 
             val header = onNodeWithText("CaraML").fetchSemanticsNode().boundsInRoot
             assertTrue(header.top >= 48f)
-            onNodeWithContentDescription("Video")
+            onNodeWithContentDescription("Models")
                 .performScrollTo()
                 .assertIsDisplayed()
-            val lastMode = onNodeWithContentDescription("Video").fetchSemanticsNode().boundsInRoot
-            assertTrue(lastMode.bottom <= height.value - 56f)
+            val lastDestination = onNodeWithContentDescription("Models").fetchSemanticsNode().boundsInRoot
+            assertTrue(lastDestination.bottom <= height.value - 56f)
         }
 
     @Test
@@ -474,12 +471,6 @@ private fun primaryNavigationItems() = listOf(
     DrawerItem("create", "Chat", Icons.Default.ChatBubbleOutline),
     DrawerItem("models", "Models", Icons.Default.Storage),
     DrawerItem("settings", "Settings", Icons.Default.Settings),
-)
-
-private fun modeNavigationItems() = listOf(
-    DrawerItem("mode-text", "Text", Icons.Default.ChatBubbleOutline),
-    DrawerItem("mode-image", "Image", Icons.Default.ChatBubbleOutline),
-    DrawerItem("mode-video", "Video", Icons.Default.ChatBubbleOutline),
 )
 
 private fun NavKey.routeLabel(): String = when (this) {

@@ -17,9 +17,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.debanshu777.caraml.features.chat.presentation.components.ChatInputBar
-import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.features.chat.data.ChatMessage
@@ -82,19 +81,24 @@ class ChatReplyRegressionUiTest {
         onNodeWithText("128/∞").assertDoesNotExist()
         onNodeWithText("Imagine").assertDoesNotExist()
         onNodeWithText("Private reasoning").assertDoesNotExist()
-        onNodeWithTag("chat-model-picker").assertIsDisplayed()
+        onNodeWithTag("chat-model-picker").assertDoesNotExist()
+        onNodeWithContentDescription("Context usage, 128 of 512 tokens").assertIsDisplayed()
     }
     @Test
     fun detailsRemainAccessibleDuringGenerationWithoutResizingTheComposerAtLargeText() = runComposeUiTest {
         var stats by mutableStateOf<LiveGenerationStats?>(LiveGenerationStats(7, 512, 7, 7.5))
         setContent {
-            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f),
+                LocalCreateSafeDrawingInsetsOverride provides WindowInsets(0)) {
                 MaterialTheme {
-                    ChatInputBar(
-                        generationMode = GenerationMode.Text, isConversation = true, isGenerating = true,
-                        selectedModel = null, topModels = persistentListOf(), onSelectModel = {},
-                        onDownloadModelClick = {}, onSendMessage = {}, onCancelGeneration = {},
-                        liveStats = { stats }, modifier = Modifier.requiredSize(320.dp, 200.dp),
+                    ChatScreenContent(
+                        uiState = ChatUiState.Ready(messages = persistentListOf(
+                            ChatMessage("answer", MessageRole.Assistant, ""),
+                        ), isGenerating = true),
+                        streamingState = { StreamingState(streamingMessageId = "answer",
+                            streamingText = "Hello", liveStats = stats) },
+                        onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                        modifier = Modifier.requiredSize(320.dp, 760.dp),
                     )
                 }
             }
@@ -102,17 +106,30 @@ class ChatReplyRegressionUiTest {
         val before = onNodeWithContentDescription("Stop generation").fetchSemanticsNode().boundsInRoot
         runOnIdle { stats = LiveGenerationStats(127, 512, 127, 7.5) }
         assertEquals(before, onNodeWithContentDescription("Stop generation").fetchSemanticsNode().boundsInRoot)
-        onNodeWithContentDescription("Generation details").performClick()
+        onNodeWithTag("chat-reply-metrics").performClick()
         onNodeWithText("127 tokens").assertIsDisplayed()
-        onNodeWithText("Context: 127 / 512 tokens").assertIsDisplayed()
+        onNodeWithContentDescription("Context usage, 127 of 512 tokens")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        onNodeWithText("7.5 tok/s").assertIsDisplayed()
+        val ribbon = onNodeWithTag("chat-stats-ribbon").fetchSemanticsNode().boundsInRoot
+        val reply = onNodeWithTag("chat-assistant-reply-answer").fetchSemanticsNode().boundsInRoot
+        assertTrue(ribbon.top >= reply.bottom && ribbon.bottom <= before.top)
+        assertEquals(reply.left, ribbon.left)
+        assertEquals(reply.right, ribbon.right)
+        onNodeWithContentDescription("Context usage, 127 of 512 tokens").performClick()
+        onNodeWithText("127 / 512").assertIsDisplayed()
         runOnIdle { stats = LiveGenerationStats(128, 512, 128, 7.5) }
         onNodeWithText("128 tokens").assertIsDisplayed()
-        onNodeWithText("Close").performClick()
-        onNodeWithContentDescription("Generation details").performClick()
+        onNodeWithText("128 / 512").assertIsDisplayed()
+        onNodeWithTag("chat-reply-metrics").performClick()
+        onNodeWithTag("chat-stats-ribbon").assertDoesNotExist()
+        onNodeWithTag("chat-reply-metrics").performClick()
         runOnIdle { stats = null }
-        onNodeWithText("Live output").assertDoesNotExist()
+        onNodeWithTag("chat-stats-ribbon").assertDoesNotExist()
         runOnIdle { stats = LiveGenerationStats(1, 512, 1, 0.0) }
-        onNodeWithText("Live output").assertDoesNotExist()
+        onNodeWithTag("chat-stats-ribbon").assertDoesNotExist()
+        onNodeWithContentDescription("Context usage, 1 of 512 tokens")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
         assertEquals(before, onNodeWithContentDescription("Stop generation").fetchSemanticsNode().boundsInRoot)
     }
 

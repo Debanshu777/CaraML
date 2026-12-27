@@ -20,7 +20,7 @@ See [Find and manage models](models.md#find-and-manage-models) for the current f
 
 Mobile setup starts with **LFM2.5 350M QAD Q4_0**. Tap **Dictation** or **Read aloud** to include either optional model. Both start unchecked. Check the total under **Install models** before downloading. Each row shows its own transfer, verification and recovery status.
 
-**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Open **Settings → Voice & dictation → Manage** to check installed speech models or add one later. Once both speech models are ready, the setup shortcut disappears from the empty Chat screen. The composer shows **LFM2.5 350M** while the picker and accessibility label retain the full name. The published video predates this setup flow.
+**Start chatting** appears when chat is ready, even if speech is still downloading. Each speech control appears after its model verifies. **Maybe later** skips setup and **Continue later** leaves requested downloads running. Open **Settings → Voice & dictation → Manage** to check installed speech models or add one later. Once both speech models are ready, the setup shortcut disappears from the empty Chat screen. The expanded composer shows **LFM2.5 350M** when space permits. The picker and accessibility label retain the full name. The published video predates this setup flow.
 
 ## Transcript
 
@@ -159,19 +159,21 @@ Retained-details regression checks simulate removal between visits to the same m
 
 ## Saved and temporary chats
 
-Expand **Chats** in the sidebar to see pinned and recent conversations. Select a title to reopen it in Chat, Images or Videos. Select **Search chats** (the magnifying glass in the footer) to open the **Chat history** page. Search titles, messages, summaries and tags or clear the field to see every saved conversation. The gear opens **Settings**.
+Expand **Recent chats** to see pinned and recent conversations. Select a title to reopen it in Chat, Images or Videos. Switching modes parks the current draft. **New chat**, **New image** or **New video** starts a fresh draft in the current mode. The action stays available with the list collapsed. Tap the CaraML wordmark or the exposed page to dismiss the drawer. Back and Escape also work.
+
+Open **All chats** next to Settings to search titles, messages, summaries and tags. A preview skips a repeated opening question and shows the answer when available. Rows show tags you set yourself. Automatic tags and the complete summary remain searchable and available in **Edit chat**. Clear the field to see all saved conversations. Creation here uses the last active workspace, including when you arrive from Models or Settings.
 
 New text chats save locally when a reply finishes or stops. You can reopen saved text without an installed model. Completed image and video conversations retain their local media files. Earlier versions only recorded text history, so the update cannot reconstruct past media sessions that were never saved.
 
-Turn on **Incognito** in the app bar to start a fresh temporary conversation in the current mode. The **Incognito chat** shortcut on the history page starts a temporary text chat. Incognito turns stay out of the library. Switching the toggle starts a blank conversation and leaves previously saved messages in history. If you have a draft or messages, the toggle asks before switching. Leaving Incognito discards that temporary conversation.
+Turn on **Incognito** in the app bar or choose **Incognito chat** in All chats to start a temporary conversation in the current mode. Incognito turns stay out of the library. Switching the toggle starts a blank conversation and leaves previously saved messages in history. If you have a draft or messages, the toggle asks before switching. Leaving Incognito discards that temporary conversation.
 
 Use a chat’s menu to pin it, edit its title, tags and summary, or delete it. In the editor, the keyboard’s **Next** moves to tags and **Done** saves. On short screens, scroll the results while the search field stays in place. Use the branch action beside a prompt to edit it in a new chat. Earlier turns are copied when the edited turn finishes. Each branch keeps its own copy even if you remove the original. Branches from temporary chats remain temporary. Reopening a chat restores its visible text. Only a bounded recent exchange is supplied to the model on your next turn.
 
 ### Knowledge graph
 
-Open **Knowledge graph** beside **Chats** in the sidebar or from **Chat history**. It opens on its own page. Use the back arrow or system Back to return to the previous page. If you came from history, your search and scroll position are preserved. The overview includes up to 96 saved chats, pinned first and then newest first. Each chat appears once under its most widely shared tag in this view. Tag order breaks ties. Chats without tags use their media type. Topics use the theme accent. Mint marks text chats, amber marks images and lilac marks videos.
+Open **All chats → Knowledge graph**. The overview shows topic names and counts for up to 96 saved chats, pinned first and then newest first. Each source chat appears under its most widely shared tag. Tag order breaks ties. Chats without tags use their media type. Follow-ups appear beneath their source when both are in the overview. Mint marks text chats, amber marks images and lilac marks videos.
 
-- Tap a topic to isolate it. Pinch or double-tap to zoom, drag to pan and use **Fit** to reset. **Show list** in the top bar provides the same chats with horizontal labels and accessible controls.
+- Tap a topic to focus its branch. Full titles wrap and longer branches scroll vertically. Use the back arrow or system Back to restore the overview. Back from the overview restores your search and place in All chats. Pinch or double-tap the overview background to zoom, drag to pan and use **Fit** to reset. **Show list** provides the same chats with accessible controls.
 - Tap a title to see its summary and tags. **Open chat** returns to the original mode. **Connections** focuses on that chat. You can also choose **View connections** from any search result, even an older chat outside the overview.
 - A focused graph shows up to 16 direct relationships through branches and shared tags and up to five more chats under **Similar**. Suggestions require at least two meaningful words in common across titles, summaries and tags. A match can be approximate. Follow-ups that used saved information connect to their source chats on an outer branch.
 
@@ -187,41 +189,58 @@ The lookup uses previous user messages, edited titles and edited summaries. Inco
 
 CaraML creates short local excerpts and keyword tags as chats progress. Choose **Edit chat** to change them. Edits survive later turns. The graph stays on the device and excludes Incognito chats.
 
-These [Compose captures](development.md#knowledge-graph-checks) use sample conversations. The wide view shows 54 chats. The phone views show the same graph controls before and after selecting a chat.
+These [Compose captures](development.md#knowledge-graph-checks) use sample conversations. The wide overview groups 54 chats by topic. The phone views follow the path from a topic to a connected branch and a selected chat.
 
-![Light graph with curved branches from 11 topics to 54 sample conversations](assets/screenshots/graph-wide.png){ width="820" }
+![Light overview with 11 topics and their chat counts](assets/screenshots/graph-wide.png){ width="820" }
 
-![Dark phone view with text, image and video chats](assets/screenshots/graph-phone.png){ width="320" }
-![Selected Wildflowers chat showing its summary, topic and actions](assets/screenshots/graph-selected.png){ width="320" }
+![Dark phone overview with four topics](assets/screenshots/graph-phone.png){ width="220" }
+![Botany branch with a follow-up beneath its source](assets/screenshots/graph-branch.png){ width="220" }
+![Selected Wildflowers chat showing its summary, topic and actions](assets/screenshots/graph-selected.png){ width="220" }
 
 For captures use public sample prompts and a dedicated test profile. Older screenshots below predate the history control.
 
 ## Composer and reply controls
 
-Chat uses a compact model/microphone/Send toolbar. At normal text size the model is a quiet text action, while enlarged text and recording use a model icon with the full name in its accessibility label and picker. Every icon has a 48dp target, tooltip and visible keyboard focus. Recording keeps Stop and Discard; transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Copy reply copies the full answer. You can write the next draft while Stop is visible. Sending waits for the current generation to finish.
+At normal text size the empty, unfocused composer places the field, model picker, microphone and Send on one line. Focus the field to get more writing room and the model name. Send and Stop share one target. Pressing it briefly shrinks the icon without leaving a ripple. Keyboard focus retains its outline. Large type, dictation and short landscape windows use adapted layouts with named actions and 48dp targets. Recording keeps Stop and Discard. Transcription keeps Cancel. Speaker playback changes to Pause/Resume with a separate Stop action. Copy reply copies the full answer. You can draft the next message while Stop is visible. Sending waits for generation to finish.
 
-When the model reports statistics, a small count appears beside **Writing** where space permits. Tap the chart in the editor for live output, speed and available context usage. After completion, tap the count or chart beside the reply for total tokens, speed and elapsed time when available. The count includes reasoning tokens. At larger text sizes the chart can appear alone.
+Tap the small token count during or after a reply. A strip spans the chat column, with the count including reasoning on the left and measured tokens per second on the right when available. Tap **Hide stats** to close it. If reasoning ends without an answer, **Thoughts** and the count share a row where space permits. Each opens independently. [Saved history](architecture.md#local-conversation-history) retains answers and delivery status. Thoughts and runtime readings are available only in the original session.
 
-Each workspace has six starter ideas. **Shuffle** switches between two sets of three. Tap a row to fill an empty draft. **Change idea** takes you back to the same set until you edit the text. Only **Send** starts generation. If chat is ready and setup is unfinished, **Resume setup** stays in the header while the draft is empty. On first send, the editor moves to the bottom of the page. The mascot follows a ribbon while the model prepares. If the model sends a thinking block, an orbit appears beside **Thinking**. Tap it to expand or collapse that section. Once the answer begins, new words briefly take on the accent color. The writing indicator gives way to the reply actions in the same row. Recovery actions let you return to an unsent draft or edit the previous prompt.
+While the model writes, the model picker and microphone give their space to context usage. Both controls return when the reply ends. Tap the ring beside Stop to reveal the latest used / total tokens on the same line. Tap the ring again to hide them. The button tints while pressed and shows an outer outline for keyboard focus. Screen readers get both values from the ring in either state. The draft stays the same width as the count grows. A full ring means the reported limit has been reached. The ring stays hidden when the limit is unknown.
+
+Each workspace has six starter ideas. **Shuffle** switches between two sets of three. Tap a row to fill an empty draft. **Change idea** takes you back to the same set until you edit the text. Only **Send** starts generation. If chat is ready and setup is unfinished, **Resume setup** stays in the header while the draft is empty. On first send, the editor moves to the bottom. **Getting ready** shimmers until thinking or answer text arrives. **Keep things still** disables the shimmer. Tap **Thinking** to expand or collapse it.
+
+New text appears directly in the formatted reply. Scroll up to read at your own pace and return to the bottom to follow new lines. Copy and available read-aloud controls replace **Writing** beside the same count. Edit buttons on earlier prompts regain their usual color without moving. Recovery actions let you return to an unsent draft or edit the previous prompt. A saved conversation opens at the start of its latest reply when that reply fills the screen.
+
+When the context fills, **Making room…** replaces **Writing** beside the token count. The existing answer stays visible and writing resumes in the same message. Tap **Stop** at any time to keep the partial answer. The ring tracks the current window while the count spans the whole reply. If the model fills two more windows, cannot make room or returns no more text, **Continue** remains available for a partial answer. A separate output limit can also pause a reply.
 
 For a new image, the moving sky is a placeholder. When the model reports a denoised projection, the preview sharpens with the reported steps. Only a saved image appears as the final result. Turn off Soft glass to skip preview blur. On Android, blur requires Android 12 or newer. Reduced motion keeps the illustration still and removes the animated reveal. Neither setting disables progress labels.
 
-The frosted app bar stays in place while messages scroll behind it, just as results do in Models. The Chat header shows whether Incognito is on. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The light pauses during editing and the ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background, opaque app bars and an opaque editor. **Keep things still** keeps the texture and colors still and removes editor travel, orbital movement and word animation. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
+The app bar stays in place as messages scroll. Its frosted color comes from the background artwork, so new lines of text don’t change the blur. The Chat header shows whether Incognito is on. Message placement distinguishes user and assistant content without repeated You/CaraML/Done rows. Errors, incomplete replies and real waiting/generation phases remain explicit. The background uses three colors from your theme. The strongest color moves down with the editor on first send, leaving space to read the reply. Fine grain stays still as the colors drift behind the frosted editor. The drift pauses while you edit and while the model prepares and writes a text reply. It resumes from the same position once the reply ends, the editor loses focus and the drawer is closed. The ribbon shrinks while the keyboard is open. Turn off **Soft glass** for a plain background, opaque app bars and an opaque editor. **Keep things still** holds the texture and colors steady and removes editor travel and orbital movement. Primary pages use a short vertical transition and Back reverses it. Model details move horizontally.
 
 ### Current chat screens
 
-These captures use the shared Compose screen with sample chat state. The image pair shows the first preview and final image from a four-step desktop SD-Turbo run at 384 × 384. The screens replay those frames with sample timings. [Reproduce the captures](development.md#composer-and-reply-control-regressions).
+These captures use the shared Compose screen with sample chat state. Compare the writing and completed states below. The text stays in place as the actions appear. [Reproduce the captures](development.md#composer-and-reply-control-regressions).
+
+![Reply streaming above the compact composer and Stop control](assets/screenshots/chat-writing.png){ width="220" }
+![Completed dark conversation with the token count next to the chart](assets/screenshots/chat-complete.png){ width="220" }
+![Light conversation showing Source Serif 4, a code block, separate Copy controls and a token count](assets/screenshots/chat-markdown.png){ width="220" }
+
+The same live reply with both controls closed and then open. The strip shows output count and speed. The inner ring beside Stop tracks context usage. The outer outline in the second capture shows keyboard focus.
+
+![Writing with a token count and a context ring beside Stop](assets/screenshots/context-376-collapsed.png){ width="220" }
+![The same reply with a full-width token strip and context numbers beside the ring](assets/screenshots/context-376-expanded.png){ width="220" }
+
+The empty editor uses one line at normal text size. The waiting label is visible until the model produces output.
 
 ![Light chat welcome with a frosted editor, the CaraML mascot and three starters](assets/screenshots/chat-ribbon-welcome.png){ width="240" }
-![Dark conversation with an active reply indicator and Stop control](assets/screenshots/chat-ribbon-generating.png){ width="240" }
+![Dark conversation with the Getting ready label and Stop control](assets/screenshots/chat-ribbon-generating.png){ width="240" }
 
 ![Images workspace with a paper landscape, neon rain and a lunar noodle shop](assets/screenshots/starter-images.png){ width="240" }
 ![Videos workspace with a cloud study, a night train and a lunar noodle shop](assets/screenshots/starter-videos.png){ width="240" }
 
 The image and video screens show sample editors. Actual generation depends on a compatible local model and runtime. For the keyboard and focus check, see [the Pixel 9 trace](benchmarks.md#starter-and-keyboard-traces).
 
-![Light conversation showing Source Serif 4, a code block, separate Copy controls and a token count](assets/screenshots/chat-markdown.png){ width="240" }
-![Completed dark conversation with the token count next to the chart](assets/screenshots/chat-complete.png){ width="240" }
+The earlier image pair below shows the first preview and final image from a four-step desktop SD-Turbo run at 384 × 384. The screens replay those frames with sample timings and predate the compact idle editor.
 
 ![First SD-Turbo sampling step with a blurred preview of the lighthouse](assets/screenshots/chat-image-projection.png){ width="240" }
 ![Completed lighthouse poster in the same conversation](assets/screenshots/chat-image-result.png){ width="240" }

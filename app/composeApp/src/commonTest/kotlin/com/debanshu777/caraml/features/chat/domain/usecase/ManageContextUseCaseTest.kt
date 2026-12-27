@@ -9,10 +9,12 @@ import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import com.debanshu777.caraml.sdk.plugin.llama.bridge.InferenceChunk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,6 +22,88 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ManageContextUseCaseTest {
+    @Test
+    fun inFlightCompactionKeepsTheTailAndOlderExcerptsWithoutRunningAnotherDecode() = runTest {
+        val repository = FakeInferenceRepository()
+        val result = ManageContextUseCase(repository, ChatConfig()).resetContext(listOf(
+            ChatMessage(role = MessageRole.System, text = "private system"),
+            ChatMessage(role = MessageRole.User, text = "Visit Mars"),
+            ChatMessage(role = MessageRole.Assistant, text = "OK", thinking = "private reasoning"),
+            ChatMessage(role = MessageRole.User, text = "Write a story"),
+            ChatMessage(role = MessageRole.Assistant, text = "x".repeat(15000) + "the red planet"),
+        ), continuing = true)
+        assertEquals(ContextResetResult.Success, result)
+        assertEquals(null, repository.transcript)
+        assertEquals("Previous messages:\nUser: Visit Mars\nAssistant: OK", repository.restoredSummary)
+        assertEquals("User: Write a story\nAssistant: " + "x".repeat(1266) + "the red planet", repository.exchange)
+    }
+
+    @Test
+    fun oneWindowLongReplyIsSummarizedAndKeepsItsEndingForContinue() = runTest {
+        val answer = "Opening " + "x".repeat(14000) + "🌿" + "y".repeat(1274) + " Mars"
+        val repository = FakeInferenceRepository(summary = flow { emit("They landed on Mars.") })
+        val useCase = ManageContextUseCase(repository, ChatConfig())
+        val messages = listOf(
+            ChatMessage(role = MessageRole.User, text = "Tell a story"),
+            ChatMessage(role = MessageRole.Assistant, text = answer, thinking = "private", delivery = MessageDelivery.ContextLimit),
+        )
+        assertEquals(ContextResetResult.Success, useCase.resetContext(messages))
+        assertEquals("User: Tell a story\nAssistant: $answer", repository.transcript)
+        assertEquals("They landed on Mars.", repository.restoredSummary)
+        assertEquals("User: Tell a story\nAssistant: " + "y".repeat(1274) + " Mars", repository.exchange)
+        assertFalse(useCase.needsReset())
+    }
+
+    @Test
+    fun successfulButStillFullResetRetriesWithTheRequestAndAnswerTail() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, true)), fullResets = 1)
+        val useCase = ManageContextUseCase(repository, ChatConfig(fallbackSummaryCharLimit = 4))
+        val result = useCase.resetContext(listOf(
+            ChatMessage(role = MessageRole.User, text = "Tell a story"),
+            ChatMessage(role = MessageRole.Assistant, text = "Here is a story about Mars"),
+        ))
+        assertEquals(ContextResetResult.Success, result)
+        assertEquals(2, repository.resetCalls)
+        assertEquals("User: Tell\nAssistant: Mars", repository.exchange)
+        assertFalse(useCase.needsReset())
+    }
+
+    @Test
+    fun emptySummaryUsesVisibleExcerptsAndFailedResetsStayPending() = runTest {
+        val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, false, false)))
+        val useCase = ManageContextUseCase(repository, ChatConfig())
+        val messages = listOf(
+            ChatMessage(role = MessageRole.User, text = "Remember Juniper"),
+            ChatMessage(role = MessageRole.Assistant, text = "OK", thinking = "private"),
+            ChatMessage(role = MessageRole.User, text = "Which rover?"),
+            ChatMessage(role = MessageRole.Assistant, text = "Juniper"),
+        )
+        assertEquals(ContextResetResult.Success, useCase.resetContext(messages))
+        assertEquals("Previous messages:\nUser: Remember Juniper\nAssistant: OK", repository.restoredSummary)
+        assertEquals(ContextResetResult.Failure, useCase.resetContext(messages))
+        assertTrue(useCase.needsReset())
+        assertEquals("User: Which rover?\nAssistant: Juniper", repository.exchange)
+    }
+
+    @Test
+    fun rebuildCollectsSummaryOnWorkerAndReturnsCompleteExchange() = runTest {
+        val caller = currentCoroutineContext()[ContinuationInterceptor]
+        val repository = FakeInferenceRepository(summary = flow {
+            assertTrue(currentCoroutineContext()[ContinuationInterceptor] !== caller)
+            emit("First ")
+            emit("topic")
+        })
+        val useCase = ManageContextUseCase(repository, ChatConfig(lastExchangeCount = 1))
+        val result = useCase.resetContext(listOf(
+            ChatMessage(role = MessageRole.User, text = "older"),
+            ChatMessage(role = MessageRole.Assistant, text = "latest"),
+        ))
+        assertEquals(ContextResetResult.Success, result)
+        assertEquals("First topic", repository.restoredSummary)
+        assertEquals("Assistant: latest", repository.exchange)
+        assertFalse(useCase.needsReset())
+    }
+
     @Test
     fun restoringSkipsErrorsAndOrphanedPromptsAndClearsEmptySessions() = runTest {
         val repository = FakeInferenceRepository(resetResults = ArrayDeque(listOf(true, true)))
@@ -118,8 +202,11 @@ class ManageContextUseCaseTest {
 private class FakeInferenceRepository(
     private val resetResults: ArrayDeque<Boolean> = ArrayDeque(listOf(true)),
     private val summary: Flow<String> = emptyFlow(),
+    private val fullResets: Int = 0,
 ) : InferenceRepository {
     var resetCalls: Int = 0
+    var transcript: String? = null
+    var restoredSummary: String? = null
     var exchange: String? = null
 
     override suspend fun loadModel(request: LoadRequest): ModelLoadResult =
@@ -131,11 +218,15 @@ private class FakeInferenceRepository(
     override fun getContextUsed(): Int = 0
     override fun getContextLimit(): Int = 1
     override fun getStopReason(): Int = 0
-    override fun isContextAboveThreshold(): Boolean = false
-    override fun summarizeConversation(transcript: String): Flow<String> = summary
+    override fun isContextAboveThreshold(): Boolean = resetCalls in 1..fullResets
+    override fun summarizeConversation(transcript: String): Flow<String> {
+        this.transcript = transcript
+        return summary
+    }
 
     override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
         resetCalls++
+        restoredSummary = summary
         exchange = lastExchange
         return resetResults.removeFirstOrNull() ?: false
     }

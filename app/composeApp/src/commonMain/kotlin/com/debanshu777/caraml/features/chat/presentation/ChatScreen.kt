@@ -11,7 +11,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,6 +69,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.debanshu777.caraml.core.drawer.LocalFocusModeController
 import com.debanshu777.caraml.core.drawer.LocalGenerationModeController
+import com.debanshu777.caraml.core.drawer.LocalConversationNavigation
 import com.debanshu777.caraml.core.speech.SpeechService
 import com.debanshu777.caraml.core.speech.SpeechState
 import com.debanshu777.caraml.core.speech.rememberMicrophonePermissionRequester
@@ -93,7 +92,6 @@ import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
 import com.debanshu777.caraml.features.chat.presentation.components.ChatInputBar
 import com.debanshu777.caraml.features.chat.presentation.components.ChatMessageList
-import com.debanshu777.caraml.features.chat.presentation.components.ContextStatsIndicator
 import com.debanshu777.caraml.features.chat.presentation.components.CreateModelPrompt
 import com.debanshu777.caraml.features.chat.presentation.components.CreateWelcome
 import com.debanshu777.caraml.features.chat.presentation.components.IncognitoToggle
@@ -101,7 +99,6 @@ import com.debanshu777.caraml.features.chat.presentation.components.LoadActionRe
 import com.debanshu777.caraml.features.chat.presentation.components.MissingComponentsScreen
 import com.debanshu777.caraml.features.chat.presentation.components.ModelErrorScreen
 import com.debanshu777.caraml.features.chat.presentation.components.ModelLoadingScreen
-import com.debanshu777.caraml.features.chat.presentation.components.ReplyWave
 import com.debanshu777.caraml.features.chat.presentation.components.SuggestedPrompts
 import com.debanshu777.caraml.features.chat.presentation.components.WelcomeAction
 import com.debanshu777.caraml.features.modelhub.presentation.search.ModelHubBrowseMode
@@ -122,6 +119,13 @@ data class ChatEmptyStateCopy(
     val title: String,
     val supportingText: String,
 )
+
+internal val GenerationMode.newConversationLabel: String
+    get() = when (this) {
+        GenerationMode.Text -> "New chat"
+        GenerationMode.Image -> "New image"
+        GenerationMode.Video -> "New video"
+    }
 
 internal fun generationDestinationTitle(mode: GenerationMode): String = when (mode) {
     GenerationMode.Text -> "Chat"
@@ -186,9 +190,6 @@ fun ChatScreen(
         onNavigateToOnboardingSetup = onNavigateToOnboardingSetup,
         showOnboardingSetupResume = showOnboardingSetupResume,
         onNavigateToModelDetail = onNavigateToModelDetail,
-        contextIndicator = {
-            ContextStatsIndicator(liveStats = streamingState.liveStats)
-        },
         modifier = modifier,
         // The drawer can change before the ViewModel has switched the transcript and draft.
         controlledGenerationMode = active.mode,
@@ -258,7 +259,6 @@ fun ChatScreenContent(
     dictationReady: Boolean = true,
     readAloudReady: Boolean = true,
     onNavigateToModelDetail: (modelId: String, mode: ModelHubBrowseMode) -> Unit = { _, _ -> },
-    contextIndicator: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
     controlledGenerationMode: GenerationMode? = null,
     speechService: SpeechService? = null,
@@ -280,8 +280,6 @@ fun ChatScreenContent(
         is ChatUiState.NoModelsForMode -> uiState.mode
         else -> activeConversation?.mode ?: GenerationMode.Text
     }
-    // Only compaction changes the page layout during a stream.
-    val isCompacting by remember(streamingState) { derivedStateOf { streamingState().isCompacting } }
     val isText = generationMode == GenerationMode.Text
     val messages = when {
         ready?.generationMode == generationMode -> ready.messages
@@ -315,6 +313,10 @@ fun ChatScreenContent(
     var selectionStart by editor.selectionStart
     var selectionEnd by editor.selectionEnd
     var pendingTranscript by editor.pendingTranscript
+    val navigation = LocalConversationNavigation.current
+    SideEffect {
+        navigation?.noteDraft(generationMode, activeConversation?.id, draft.isNotEmpty() || pendingTranscript != null)
+    }
     val focusManager = LocalFocusManager.current
     val resumeSetup = showOnboardingSetupResume && isText && !(dictationReady && readAloudReady)
     var microphonePermissionDenied by remember(conversationKey) { mutableStateOf(false) }
@@ -464,7 +466,7 @@ fun ChatScreenContent(
             translationY = (dockY - landingY) * page.value
         }
     }
-    // Only the artwork feeds the editor blur, never the scrolling text or the field itself.
+    // The header, bottom bar and editor share one source outside the streaming transcript.
     val glass = rememberHazeState()
     val composer: @Composable (Modifier) -> Unit = { placement ->
         if (ready != null) key(conversationKey) {
@@ -479,7 +481,6 @@ fun ChatScreenContent(
                 onSendMessage = onSendMessage,
                 sendEnabled = !historyBusy,
                 onCancelGeneration = onCancelGeneration,
-                contextIndicator = contextIndicator,
                 draftText = draft,
                 onDraftTextChange = update@{
                     if (activeConversationKey != conversationKey) return@update
@@ -542,11 +543,12 @@ fun ChatScreenContent(
     val showPrivacySwitch = activeConversation != null && onNewChat != null
     FrostedPageScaffold(
         kind = AppContentKind.Chat,
+        backdropHaze = glass,
         backdrop = {
             AmbientCanvas(
                 modifier = Modifier.matchParentSize().hazeSource(glass).testTag("chat-paper"),
                 reading = page,
-                editing = inputFocused,
+                pauseDrift = inputFocused || (isText && ready?.isGenerating == true),
             )
         },
         modifier = modifier.fillMaxSize().testTag("create-route-canvas"),
@@ -639,63 +641,46 @@ fun ChatScreenContent(
                 ) { Text("Choose a model to continue") }
             }
             if (ready != null && hasConversation) {
-                Box(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = if (LocalCompactImeLayout.current) 0.dp else 12.dp)) {
-                        if (isCompacting) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("chat-context-maintenance"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ReplyWave(Modifier.size(38.dp, 24.dp))
-                                Text("Making room for your next reply…", style = AppTheme.typography.labelBase, color = AppTheme.colors.onSurfaceVariant)
-                            }
-                        }
-                        composer(dockedEditor)
-                    }
+                Box(Modifier.fillMaxWidth().padding(bottom = if (LocalCompactImeLayout.current) 0.dp else 12.dp)) {
+                    composer(dockedEditor)
                 }
             }
         },
     ) { paddingValues ->
-        val streamActive by rememberUpdatedState(ready?.isGenerating == true)
         val listGap = AppTheme.spacing.spacing8
-        // A message already has 12 dp of vertical padding. On short windows the
-        // list gap and that padding can scroll behind the glass before any ink does.
-        val replyLeadingSpace = with(density) { (listGap + AppTheme.spacing.spacing12).roundToPx() }
-        // Anchor a new turn at its first line. Follow growing output only if its previous
-        // bottom was visible. A reader paging back or resizing the editor keeps their place.
-        LaunchedEffect(conversationKey, messageCount, replyLeadingSpace) {
-            if (messageCount == 0) return@LaunchedEffect
-            val lastIndex = messageCount - 1
-            if (motion.spatialTransitionsEnabled) listState.animateScrollToItem(lastIndex)
-            else listState.scrollToItem(lastIndex)
-            var previousHeight = 0
-            snapshotFlow {
-                listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == lastIndex }?.size
-            }.collect { height ->
-                val growth = (height ?: 0) - previousHeight
-                previousHeight = height ?: 0
-                if (height == null || growth <= 0 || listState.isScrollInProgress) return@collect
-                val layout = listState.layoutInfo
-                val last = layout.visibleItemsInfo.firstOrNull { it.index == lastIndex } ?: return@collect
-                val overflow = last.offset + height + layout.afterContentPadding - layout.viewportEndOffset
-                if (overflow in 1..growth) {
-                    // Lazy item offsets are relative to the end of the leading content padding.
-                    val spaceAbove = (last.offset + replyLeadingSpace).coerceAtLeast(0)
-                    val advance = if (height == growth || !streamActive) minOf(spaceAbove, overflow) else overflow
-                    if (advance > 0) listState.scrollBy(advance.toFloat())
-                }
-            }
-        }
         Box(Modifier.fillMaxSize()) {
             val outgoingLift = with(LocalDensity.current) { 36.dp.roundToPx() }
             if (hasConversation) key(conversationKey) {
                 val lastMessage = messages.lastOrNull()
+                val lastIndex = messages.lastIndex
+                // Keep each live turn anchored at the bottom through its final layout.
+                // Restored transcripts open at the first line of the latest reply.
+                val followTurn = remember(lastMessage?.id, lastIndex) { isText && ready?.isGenerating == true }
+                LaunchedEffect(listState, lastMessage?.id, lastIndex) {
+                    val anchor = if (followTurn) 0 else lastIndex
+                    listState.scrollToItem(anchor)
+                    var previousHeight = 0
+                    snapshotFlow { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchor }?.size }
+                        .collect { height ->
+                            val growth = if (height == null || previousHeight < 0) 0 else height - previousHeight
+                            previousHeight = height ?: -1
+                            if (growth <= 0 || listState.isScrollInProgress) return@collect
+                            if (!followTurn) {
+                                // Markdown can finish measuring after the initial scroll.
+                                val item = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+                                if (item?.index == anchor && item.offset > 0) listState.scrollToItem(anchor)
+                            } else if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset > 0) {
+                                // Only readers who scrolled back need a correction for new lines.
+                                listState.scrollBy(growth.toFloat())
+                            }
+                        }
+                }
                 val recoverable = ready != null && !ready.isGenerating && lastMessage?.role == MessageRole.Assistant &&
                     lastMessage.delivery != null && lastMessage.delivery != MessageDelivery.Complete
                 ChatMessageList(
                     messages = messages,
                     listState = listState,
+                    anchorToEnd = followTurn,
                     onBranch = onBranch.takeIf { ready != null },
                     onOpenSource = openSource,
                     canSwitchChats = historyEnabled,
@@ -708,13 +693,10 @@ fun ChatScreenContent(
                     activeReadAloudMessageId = activeReadAloudMessageId,
                     readAloudPaused = speechState is SpeechState.Paused,
                     readAloudPreparing = speechState is SpeechState.Preparing,
-                    modifier = Modifier.fillMaxSize()
-                        .graphicsLayer {
-                            if (motion.spatialTransitionsEnabled) {
-                                alpha = page.value
-                                translationY = (1f - page.value) * 32.dp.toPx()
-                            }
-                        },
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        alpha = if (motion.spatialTransitionsEnabled) page.value else 1f
+                        translationY = (1f - alpha) * 32.dp.toPx()
+                    },
                     contentPadding = PaddingValues(
                         top = paddingValues.calculateTopPadding() + listGap,
                         bottom = paddingValues.calculateBottomPadding() + listGap,

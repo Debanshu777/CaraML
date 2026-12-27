@@ -1,5 +1,8 @@
 package com.debanshu777.caraml.features.chat.presentation.components.graph
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -29,16 +33,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.debanshu777.caraml.core.performance.exposeTestTagsForUiAutomation
 import com.debanshu777.caraml.core.theme.AppTheme
 import com.debanshu777.caraml.core.ui.components.BrandButton
@@ -48,6 +59,7 @@ import com.debanshu777.caraml.core.ui.components.BrandPageHeader
 import com.debanshu777.caraml.core.ui.components.FrostedPageScaffold
 import com.debanshu777.caraml.core.ui.layout.AppContentKind
 import com.debanshu777.caraml.core.ui.icons.AppIcons
+import com.debanshu777.caraml.core.ui.motion.LocalAuroraMotionPolicy
 import com.debanshu777.caraml.features.chat.data.history.ChatConnections
 import com.debanshu777.caraml.features.chat.data.history.ChatReference
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
@@ -90,7 +102,25 @@ internal fun KnowledgeGraphScreen(
         video = if (dark) brand.lilac else lerp(brand.lilac, brand.ink, .4f),
         edge = AppTheme.colors.onSurfaceVariant.copy(alpha = .5f),
     )
-    val family = AppTheme.typography.bodyBase.fontFamily ?: FontFamily.SansSerif
+    val overviewScroll = key(focusId) { rememberScrollState() }
+    val viewport = remember(focusId) { mutableStateOf(GraphViewport()) }
+    var origin by remember { mutableStateOf(TransformOrigin.Center) }
+    val motion = LocalAuroraMotionPolicy.current
+    val back: () -> Unit = {
+        when {
+            topic != null -> { filter = null; selectedId = null }
+            selected != null -> selectedId = null
+            focusId != null && focusId != initialFocusId -> focusId = null
+            else -> onBack()
+        }
+    }
+    if (LocalNavigationEventDispatcherOwner.current != null) {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = topic != null || selected != null || (focusId != null && focusId != initialFocusId),
+            onBackCompleted = back,
+        )
+    }
     val count = shown.sumOf { it.chats.size }
     val countLabel = if (count == 1) "1 chat" else "$count chats"
     val links = shown.sumOf { it.sources.size }
@@ -102,7 +132,7 @@ internal fun KnowledgeGraphScreen(
 
     val status = when {
         topics == null -> "Finding connections…"
-        topic != null -> "${topic.label} · $countLabel"
+        topic != null -> "$countLabel$linked"
         focus != null -> shown.singleOrNull()?.let { "${it.label} · $countLabel" } ?: "$count linked chats"
         threads.size > count -> "$count of ${threads.size} chats · Pinned and recent"
         shown.size == 1 -> "${shown.first().label} · $countLabel"
@@ -118,7 +148,7 @@ internal fun KnowledgeGraphScreen(
             BrandPageHeader(
                 title = "Knowledge graph",
                 subtitle = status,
-                navigationAction = onBack,
+                navigationAction = back,
                 navigationIcon = AppIcons.Back,
                 navigationContentDescription = "Back",
             ) {
@@ -128,18 +158,18 @@ internal fun KnowledgeGraphScreen(
                     contentDescription = if (list) "Show graph" else "Show list",
                 )
             }
-            if (topic != null || focus != null) {
+            if (focus != null && topic == null) {
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     BrandButton(
-                        onClick = { if (topic != null) filter = null else focusId = null },
+                        onClick = { focusId = null },
                         style = BrandButtonStyle.Secondary,
-                    ) { Text(if (topic != null) "All topics" else "Overview") }
+                    ) { Text("Overview") }
                     Text(
-                        topic?.label ?: focus?.title.orEmpty(), Modifier.weight(1f),
+                        focus.title, Modifier.weight(1f),
                         style = AppTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -174,27 +204,63 @@ internal fun KnowledgeGraphScreen(
                     )
                 }
                 list -> TopicList(shown, ink, onSelect = { selectedId = it.id }, modifier = content)
-                else -> {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                else -> Box(content) {
+                    // Keep measured topic labels across Back. The hidden overview isn't placed,
+                    // so its controls cannot receive touches behind a focused branch.
+                    val transition = updateTransition(topic, label = "Focus graph topic")
+                    val progress = transition.animateFloat(
+                        transitionSpec = { tween(if (motion.spatialTransitionsEnabled) motion.detailEnterMillis else 0) },
+                        label = "Branch reveal",
+                    ) { if (it == null) 0f else 1f }
+                    val hidden by remember(progress) { derivedStateOf { progress.value >= 1f } }
+                    Box(
+                        Modifier.fillMaxSize()
+                            .then(if (topic == null) Modifier else Modifier.clearAndSetSemantics {})
+                            .layout { measurable, constraints ->
+                                val pane = measurable.measure(constraints)
+                                layout(pane.width, pane.height) {
+                                    if (!hidden) pane.place(0, 0)
+                                }
+                            }.graphicsLayer {
+                                transformOrigin = origin
+                                scaleX = 1f + progress.value * .08f
+                                scaleY = scaleX
+                                alpha = (1f - progress.value * 1.6f).coerceAtLeast(0f)
+                            },
                     ) {
-                        LegendKey(if (focus == null) "Topic" else "Connection", ink.topic)
-                        LegendKey("Text", ink.text)
-                        LegendKey("Image", ink.image)
-                        LegendKey("Video", ink.video)
+                        TopicOverview(topics.orEmpty(), ink, overviewScroll, viewport) { group, pivot ->
+                            origin = pivot
+                            filter = group.label
+                        }
                     }
-                    RadialCanvas(shown, selectedId, family, ink, onSelect = { spoke ->
-                        if (spoke != null && spoke.chat == null) filter = spoke.topic.label
-                        selectedId = spoke?.chat?.id
-                    }, modifier = content)
+                    val branch = topic ?: transition.currentState
+                    if (branch != null) key(branch.label) {
+                        Column(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                transformOrigin = origin
+                                scaleX = .92f + progress.value * .08f
+                                scaleY = scaleX
+                                alpha = progress.value
+                            },
+                        ) {
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                LegendKey("Text", ink.text)
+                                LegendKey("Image", ink.image)
+                                LegendKey("Video", ink.video)
+                            }
+                            TopicBranch(branch, ink, selectedId) { selectedId = it.id }
+                        }
+                    }
                 }
             }
             if (preview == null && count > 0) {
                 Text(
-                    if (list) "Choose a chat to see its details."
-                    else "Tap a name to explore. Pinch or double-tap to zoom.",
+                    if (list || topic != null) "Choose a chat to see its details."
+                    else "Choose a topic to explore its chats.",
                     Modifier.padding(vertical = 14.dp), textAlign = TextAlign.Center,
                     color = AppTheme.colors.onSurfaceVariant, style = AppTheme.typography.bodySmall,
                 )
@@ -247,8 +313,7 @@ private fun ChatPreview(
     Column(Modifier.fillMaxWidth().heightIn(max = 196.dp)
         .verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(chat.title, Modifier.weight(1f), style = AppTheme.typography.itemTitle,
-                maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(chat.title, Modifier.weight(1f), style = AppTheme.typography.itemTitle)
             if (onClear != null) ChatIconAction("Clear selection", AppIcons.Close, onClear)
         }
         if (source != null) Text("Follow-up to ${source.title}", style = AppTheme.typography.bodySmall,

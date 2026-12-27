@@ -278,6 +278,30 @@ class ConversationScreenUiTest {
     }
 
     @Test
+    fun delayedHistoryOpensAtTheFirstLineOfTheLatestLongReply() = runComposeUiTest {
+        var loaded by mutableStateOf(false)
+        val messages = (List(20) { ChatMessage("q-$it", MessageRole.User, "Early prompt $it") } +
+            ChatMessage("latest", MessageRole.Assistant, "## Latest answer\n\n" + "Long response. ".repeat(250)))
+            .toPersistentList()
+        setContent {
+            Screen {
+                ChatScreenContent(
+                    uiState = ChatUiState.Ready(messages = if (loaded) messages else persistentListOf()),
+                    activeConversation = ActiveConversation("delayed"),
+                    onSelectModel = {}, onSendMessage = {}, onCancelGeneration = {}, onNavigateToSearch = {},
+                )
+            }
+        }
+        runOnIdle { loaded = true }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Latest answer").fetchSemanticsNodes().isNotEmpty() }
+        val firstLine = onNodeWithText("Latest answer").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val header = onNodeWithTag("page-sticky-chrome").fetchSemanticsNode().boundsInRoot
+        assertTrue(firstLine.top >= header.bottom && firstLine.top <= header.bottom + 48f, "$header, $firstLine")
+        // Prompt 0 is also the fixed conversation title.
+        onNodeWithText("Early prompt 1").assertDoesNotExist()
+    }
+
+    @Test
     fun openingAnotherMediaChatWithTheSameLengthStartsAtItsLatestMessage() = runComposeUiTest {
         var id by mutableStateOf("lake")
         setContent {

@@ -59,9 +59,11 @@ fun FrostedPageScaffold(
     stickyHeader: (@Composable () -> Unit)? = null,
     // A stationary page illustration, underneath scrolling content and its touch targets.
     backdrop: (@Composable BoxScope.() -> Unit)? = null,
+    // Supply the illustration's own source when the bars should sample only the artwork.
+    backdropHaze: HazeState? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val haze = rememberHazeState()
+    val haze = backdropHaze ?: rememberHazeState()
     val surface = AppTheme.colors.background
     val effects = AppTheme.effects
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -153,8 +155,8 @@ fun FrostedPageScaffold(
                     }
                 }
             }
-            // One field per page. Chat supplies its own reading transition and haze source.
-            Box(Modifier.fillMaxSize().background(surface).then(if (glass) Modifier.hazeSource(haze) else Modifier)) {
+            val source = if (glass && backdropHaze == null) Modifier.hazeSource(haze) else Modifier
+            Box(Modifier.fillMaxSize().background(surface).then(source)) {
                 if (backdrop == null) AmbientCanvas(Modifier.matchParentSize()) else backdrop()
                 paneContent()
             }

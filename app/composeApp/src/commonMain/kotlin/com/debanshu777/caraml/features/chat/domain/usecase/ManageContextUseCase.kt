@@ -7,6 +7,9 @@ import com.debanshu777.caraml.features.chat.data.MessageDelivery
 import com.debanshu777.caraml.features.chat.data.MessageRole
 import com.debanshu777.caraml.features.chat.domain.ChatConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 sealed interface ContextResetResult {
     data object Success : ContextResetResult
@@ -19,6 +22,8 @@ class ManageContextUseCase(
 ) {
     companion object {
         private const val TAG = "Inference"
+        private const val REQUEST_CHARS = 768
+        private const val ANSWER_CHARS = 1280
     }
 
     // A cancelled summary leaves a temporary native context even below the threshold.
@@ -38,7 +43,7 @@ class ManageContextUseCase(
             .take(config.fallbackSummaryMessageCount / 2)
             .toList().asReversed()
         val recent = exchanges.joinToString("\n") { (answer, question) ->
-            "User: ${question.text.excerpt(768)}\nAssistant: ${answer.text.excerpt(1280)}"
+            "User: ${question.text.excerpt(REQUEST_CHARS)}\nAssistant: ${answer.text.excerpt(ANSWER_CHARS)}"
         }
         var restored = inferenceRepository.resetContextWithSummary("", recent)
         // A smaller model may reject the previous model's context. Keep both sides of the
@@ -59,50 +64,68 @@ class ManageContextUseCase(
 
     private fun String.excerpt(limit: Int): String = take(limit).dropLastWhile { it.isHighSurrogate() }
 
-    suspend fun resetContext(messages: List<ChatMessage>): ContextResetResult {
+    // A continuation needs the request and where the answer left off.
+    private fun ChatMessage.recentText(limit: Int): String =
+        if (role == MessageRole.Assistant) text.takeLast(limit).dropWhile { it.isLowSurrogate() }
+        else text.excerpt(limit)
+
+    suspend fun resetContext(messages: List<ChatMessage>, continuing: Boolean = false): ContextResetResult {
+        // Keep ownership of the reset flag on the caller. Build the transcript and
+        // collect the entire summary on the worker, including token-only updates.
+        resetPending = true
+        val result = withContext(Dispatchers.IO) {
+            val rebuilt = rebuildContext(messages, continuing)
+            AppLogger.i(TAG) {
+                "contextReset: result=$rebuilt, used=${inferenceRepository.getContextUsed()}/${inferenceRepository.getContextLimit()}"
+            }
+            rebuilt
+        }
+        resetPending = result != ContextResetResult.Success
+        return result
+    }
+
+    private suspend fun rebuildContext(messages: List<ChatMessage>, continuing: Boolean): ContextResetResult {
         AppLogger.i(TAG) {
             "contextReset: used=${inferenceRepository.getContextUsed()}/${inferenceRepository.getContextLimit()}"
         }
-        resetPending = true
-        val result = try {
+        return try {
             val nonSystemMessages = messages.filter { it.role != MessageRole.System }
             if (nonSystemMessages.isEmpty()) {
                 return if (inferenceRepository.resetContextWithSummary("", "")) {
-                    resetPending = false
                     ContextResetResult.Success
                 } else {
                     ContextResetResult.Failure
                 }
             }
 
-            val lastExchange = nonSystemMessages
-                .takeLast(config.lastExchangeCount)
-                .joinToString("\n") { "${it.role}: ${it.text}" }
-
-            val olderMessages = nonSystemMessages.dropLast(config.lastExchangeCount)
-            val summary = buildSummary(olderMessages)
-
-            val resetOk = inferenceRepository.resetContextWithSummary(summary, lastExchange)
-            when {
-                resetOk -> ContextResetResult.Success
-                inferenceRepository.resetContextWithSummary("", lastExchange) -> ContextResetResult.Success
-                else -> ContextResetResult.Failure
+            val latest = nonSystemMessages.takeLast(config.lastExchangeCount)
+            // Even the very first answer can fill the window. Summarize it too if clipped.
+            var clipped = false
+            val exchange = latest.joinToString("\n") {
+                val text = it.recentText(if (it.role == MessageRole.User) REQUEST_CHARS else ANSWER_CHARS)
+                if (text.length < it.text.length) clipped = true
+                "${it.role}: $text"
             }
+            val older = nonSystemMessages.dropLast(latest.size)
+            // Keep a live reply moving without running another generation to summarize it.
+            // The exchange already contains the request and exact end of the answer.
+            val summary = if (continuing) excerptSummary(older)
+                else buildSummary(if (clipped) nonSystemMessages else older)
+            if (install(summary, exchange)) return ContextResetResult.Success
+
+            // The runner measures the actual template and tokens, including the system prompt.
+            val shorter = latest.joinToString("\n") { "${it.role}: ${it.recentText(config.fallbackSummaryCharLimit)}" }
+            if (summary.isBlank() && shorter == exchange) return ContextResetResult.Failure
+            if (install("", shorter)) ContextResetResult.Success else ContextResetResult.Failure
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            val cleared = try {
-                inferenceRepository.resetContextWithSummary("", "")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-            if (cleared) ContextResetResult.Success else ContextResetResult.Failure
+            ContextResetResult.Failure
         }
-        resetPending = result != ContextResetResult.Success
-        return result
     }
+
+    private suspend fun install(summary: String, exchange: String): Boolean =
+        inferenceRepository.resetContextWithSummary(summary, exchange) && !inferenceRepository.isContextAboveThreshold()
 
     private suspend fun buildSummary(messages: List<ChatMessage>): String {
         if (messages.isEmpty()) return ""
@@ -110,14 +133,19 @@ class ManageContextUseCase(
         val sb = StringBuilder()
         try {
             inferenceRepository.summarizeConversation(transcript).collect { sb.append(it) }
+            if (sb.isNotBlank()) return sb.toString().trim()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            val fallback = messages
-                .takeLast(config.fallbackSummaryMessageCount)
-                .joinToString("\n") { "${it.role}: ${it.text.take(config.fallbackSummaryCharLimit)}" }
-            return "Previous messages:\n$fallback"
+            // A failed or empty model summary can still use bounded visible text.
         }
-        return sb.toString().trim()
+        return excerptSummary(messages)
+    }
+
+    private fun excerptSummary(messages: List<ChatMessage>): String {
+        if (messages.isEmpty()) return ""
+        val fallback = messages.takeLast(config.fallbackSummaryMessageCount)
+            .joinToString("\n") { "${it.role}: ${it.text.excerpt(config.fallbackSummaryCharLimit)}" }
+        return "Previous messages:\n$fallback"
     }
 }
