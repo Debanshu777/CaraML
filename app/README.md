@@ -3,6 +3,14 @@
 All CaraML application code lives here. Reusable SDK modules and the native build
 producer remain at the repository root.
 
+## Explore the app
+
+[Set up local inference](../docs/getting-started.md#android-and-ios-onboarding-setup) · [Tour the current screens](../docs/demo.md) · [Recreate the screenshots](../docs/maintaining-docs.md#refresh-the-app-tour)
+
+Choose Chat, Images or Videos from the sidebar. **Recent chats** reopens saved conversations in their original mode. **All chats** beside Settings opens search, editing, deletion and the [knowledge graph](../docs/demo.md#knowledge-graph). Regular conversations save locally. An Incognito chat stays out of history and cross-chat recall.
+
+Open **Settings → Your device** to check storage, **Voice & dictation** for speech models and **Privacy & inference** for recent model views and performance data.
+
 ## Mobile setup and performance
 
 The two app modules compile against Android SDK 37.2. Install both Android platforms listed in the [setup guide](../docs/getting-started.md) for the app and its libraries. Device support and the target SDK are unchanged.
@@ -63,59 +71,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 
 ## Recent Changes
 
-- Chat keeps the partial answer visible and automatically resumes after making room for more text. The context ring shows the current window and the token count spans the whole reply. See the [Pixel measurements](../docs/benchmarks.md#automatic-reply-continuation).
-
-- The sidebar lists Chat, Images, Videos and Models once. **All chats** stays beside Settings even when **Recent chats** is collapsed. Search there or open the [knowledge graph](../docs/demo.md#knowledge-graph), choose a topic and scroll the connected titles. Back restores the overview. The [composer](../docs/demo.md#composer-and-reply-controls) expands for editing and keeps reply actions in the writing row.
-
-- Sidebar history reopens saved conversations in Chat, Images or Videos. The creation action follows the current mode. Settings includes **Your device** and **Voice & dictation**. The frosted Chat bar includes Incognito and hides the setup shortcut once both speech models are ready. A model can load with safer settings automatically.
-
-- Chat history supports keyboard editing and retrying a failed save. Context restoration retries a shorter excerpt when a model rejects the original. Queued model visits respect a successful history clear.
-
-- Chat records model selection once. Image and video requests read defaults for the selected model when generation starts. Model Hub shares one filter action and one download error handler. See [state and ownership](../docs/architecture.md#state-and-ownership).
-- The compact menu holds the page preview steady as it closes. Touch keeps a dismissed keyboard closed. Keyboard navigation restores focus on the same destination. See the [Android profile comparison](../docs/benchmarks.md#compact-drawer-handoff).
-
-- Setup explains each download. Models can hide oversized results and copy a repository ID from details. Device links to Downloads, which now offers **Select** alongside long press. The Settings header jumps to available sections.
-
-- Chat, Images and Videos have distinct greetings and illustrated starters. Shuffle changes the choices locally. Prompts wrap above the portrait keyboard. Change idea is available until the first edit. With a chat model ready, optional setup moves to the header.
-- The [shared design guide](../DESIGN.md) covers all app destinations. Setup groups the three models, Downloads totals known file sizes for the displayed rows, and Device shows used storage. Settings previews the active theme colors. Outside the creative workspace the background animation settles after entry.
-- The Android app supplies a private, evictable Vulkan shader directory to both native engines. Cache misses fall back to local compilation.
-- A new native engine identity separates load and performance history for the updated chat and image engines. Installed models and conversations remain available.
-- Added a [size and performance guide](#mobile-setup-and-performance) for choosing between the onboarding pack and a separate chat model.
-- [First-run setup](../docs/getting-started.md#android-and-ios-onboarding-setup) offers LFM2.5 chat with independently selectable speech downloads. Android asks about notifications once per process and continues if you decline.
-- Android and iOS use sherpa-onnx directly for [dictation and read-aloud](../docs/architecture.md#onboarding-setup-and-speech). iOS also verifies the pinned chat model before repairing an outdated container path.
-- [Chat](../docs/demo.md#composer-and-reply-controls) renders Markdown as replies arrive and keeps the microphone, model picker and Send together. Downloads retains publisher names to distinguish similar models.
-
-- The desktop installed-image smoke reports filesystem and engine lifecycle phases. CI prints fatal JVM reports after a failure, preserving native frames and loaded-library paths for Windows runtime diagnosis.
-
-- Download commands persist intent before waiting for iOS restoration outside the lifecycle lock; scheduling then rechecks that intent. Reopened details refresh local installation evidence while retaining metadata, files, and the prepared README. Removed unused DAO methods and test-only Model Hub layout indirection.
-
-- Recent model history stores compact display snapshots, migrates existing visits, and records independently of model file loading. Models reuses the root settings ViewModel. Download controls look up the exact persisted batch, and incomplete cancellation cleanup stays visible with a retry action. Unused Model Hub toolbar, summary, context, sheet, and navigation wrappers were removed; UI coverage exercises current filters, device information, rows, and navigation.
-
-- Desktop distributions carry the selected native runtime and use installed resource paths; `nativeRuntimeInstalledImageSmoke` verifies both inference bridges and artifact storage from relocated jars/resources. Shared app fixes preserve download upgrades, remove same-repository ONNX companions safely, and avoid routine payload hashing for count badges. Model-card normalization uses common Kotlin string editing so it compiles on iOS.
-
-- Shared model monograms and author avatars expose a `size: Dp` parameter with a 36 dp default; see [component sizing](../docs/development.md#model-hub-migration-checks).
-
-- Model details adds a full Model card tab with images, wrapping tables, and revision-aware relative links. Three swipeable text tabs retain the complete overview and pin below the top bar while scrolling. Switching pinned tabs opens the selected section at its beginning. The header shares search’s frosting and reveals the model name when the expanded title scrolls out of view. Technical facts remain grouped. Screen recreation reuses active requests and loaded data, and tab/scroll state survives changes between compact, rail, and sidebar navigation; the ViewModel prepares Markdown once per fetched document for reuse across tab changes. README retry remains independent of downloads. See the [model details guide](../docs/models.md#model-details).
-
-- Models opens directly to search. The separate Downloads page is available from the Models app bar and Settings, and opens installed models in their matching workspace.
-- Unified Model search and Downloads rendering in `ModelRow`, with pure presentation-state mappers and shared selection, repair, recommendation and avatar behavior.
-
-- Model row dividers start at the title column, after the avatar, and extend through the list’s trailing gutter to the content-pane edge.
-
-- Model rows show compatibility as a tinted icon-and-text tag alongside metrics, wrapping as needed. Details share the same green/amber/red/neutral verdict styling.
-
-- Model rows use accessible status icons and task tags; details retain matching icons with explanatory text.
-
-- Added offline `ModelHubCard` previews for light/dark themes and narrow screens at 200% text size, including metrics, repair and selection states.
-
-- Model search and Downloads share one compact row layout with icon metrics, secondary author/filename text and subtle dividers. Tap a supported row to open it; Downloads retains selection, readiness and “Finish setup” actions without a redundant “Use model” button.
-
-- Language-model discovery now uses server page/count metadata and author avatars, preserving query cancellation, append retries and bounded recommendation assessment.
-
-- Downloaded models open the matching workspace. Chat reconciles removed selections, Model Hub gives the newest detail request ownership, and settings edits merge against persisted values. Cancelled media writes free their cache space, and failed file-list or download commands can be retried.
-- Fixed ONNX resident-session fixtures to use the production owner/model directory layout across desktop hosts; JVM failures now print full assertions.
-- Added SD-Turbo GGUF discovery, fixed nested-checkpoint installation, and kept image/video models visible alongside frequently used chat models.
-- Added [platform setup](../docs/getting-started.md), [contribution guidance](../CONTRIBUTING.md), and a [real-device demo](../docs/demo.md).
-- Added Android Vulkan diffusion instrumentation and five-model measurements; see [results and limits](../benchmarks/diffusion/README.md).
-- Added Android/JVM/iOS ONNX text support, resident-session reuse, and [device comparisons](../benchmarks/onnx/README.md).
-- Added startup, scrolling, model-load, and reselection benchmarks; see the [Android performance report](../benchmarks/android/README.md).
+- The [dark-mode tour](../docs/demo.md) covers setup, model downloads, chat, media, history, the graph and settings. The privacy instructions now point to **All chats**.
+- The latest restored reply remains visible while preceding Markdown rows finish loading, including at 200% text size.
+- Chat automatically resumes a partial answer after making room for more text, up to twice. The context ring shows the current window and the token count spans the reply. See the [Pixel measurements](../docs/benchmarks.md#automatic-reply-continuation).
+- The Room migration preserves earlier text chats. The [Room graph module](../room-graph/README.md) stores relationships alongside saved history.

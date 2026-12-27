@@ -277,6 +277,7 @@ class ChatFinalAuditUiTest {
                 }
             }
 
+            onNodeWithTag("chat-assistant-reply-message-11").assertIsDisplayed()
             val completeDraft = "Line one\nLine two\nLine three\nLine four"
             onNode(hasSetTextAction()).performTextInput(completeDraft)
             runOnIdle { generating = true }

@@ -137,6 +137,8 @@ Before handing off a change:
 | UI flows, demo, screenshots, or artwork | `docs/demo.md`, affected guides/media and capture notes; use actual app captures for app behavior |
 | Documentation tooling or publishing | `docs/maintaining-docs.md` |
 
+For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. Keep dated device evidence in the [capture archive](docs/capture-archive.md).
+
 After installing `tools/docs/requirements.txt`, validate documentation changes from the repository root:
 
 ```bash

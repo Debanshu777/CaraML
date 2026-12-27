@@ -108,7 +108,7 @@ class SettingsGalleryTest {
 @Composable
 private fun ReviewWindow(menu: (() -> Unit)? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(1f), LocalNavigationMenuAction provides menu) {
-        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.LIGHT, reduceMotion = true)) {
+        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK, reduceMotion = true)) {
             Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) { content() }
         }
     }

@@ -47,7 +47,7 @@ class ChatWindowUiTest {
 
     @Test
     fun mediaModesKeepTheirOwnPromptsAndControls() {
-        renderWindow(ThemeMode.LIGHT, 1f, 376, 740, "empty", GenerationMode.Image)
+        renderWindow(ThemeMode.DARK, 1f, 376, 740, "empty", GenerationMode.Image)
         renderWindow(ThemeMode.DARK, 1f, 376, 740, "empty", GenerationMode.Video)
     }
 

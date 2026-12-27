@@ -122,7 +122,7 @@ The optional [Android C++ study](benchmarks.md#android-c-runner-comparison) requ
 
 Model file size is not the same as working memory. If loading is refused, start with a smaller model or context; the [troubleshooting guide](troubleshooting.md) explains common failures.
 
-Once you have saved a chat, open the [knowledge graph](demo.md#knowledge-graph) beside **Chats**. Graph indexing uses the bundled Room module and requires no additional model or service.
+Regular chats save on this device. Choose **All chats** in the sidebar to search your history or open the [knowledge graph](demo.md#knowledge-graph). Select a topic to see full conversation titles. The bundled Room module builds the graph locally without an extra model. For a temporary conversation, enable **Incognito** before sending a message.
 
 ## 5. Generate an image
 

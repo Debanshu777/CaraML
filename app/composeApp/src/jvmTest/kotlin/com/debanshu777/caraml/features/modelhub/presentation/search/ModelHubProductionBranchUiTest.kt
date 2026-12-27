@@ -160,8 +160,7 @@ class ModelHubProductionBranchUiTest {
             try {
                 setContent {
                     DensityOne {
-                        val theme = if (width == 390) ThemeMode.LIGHT else ThemeMode.DARK
-                        CaraMLTheme(ThemePreferences(themeMode = theme, reduceMotion = true)) {
+                        CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK, reduceMotion = true)) {
                             val backStack = remember { NavBackStack<NavKey>(AppScreen.Search) }
                             Box(Modifier.fillMaxSize().testTag("visual-root")) {
                                 AppDrawerShell(backStack = backStack) {

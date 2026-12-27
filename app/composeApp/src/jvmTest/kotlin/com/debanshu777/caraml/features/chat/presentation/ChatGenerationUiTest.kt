@@ -678,7 +678,7 @@ class ChatGenerationUiTest {
                 LocalCreateSafeDrawingInsetsOverride provides WindowInsets(0),
                 LocalNavigationMenuAction provides {},
             ) {
-                CaraMLTheme(ThemePreferences(themeMode = ThemeMode.LIGHT)) {
+                CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK)) {
                     Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) {
                         ChatScreenContent(
                             uiState = ChatUiState.Ready(messages = messages, selectedModel = model),

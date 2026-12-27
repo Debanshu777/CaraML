@@ -160,7 +160,7 @@ class ModelHubVisualEvidenceTest {
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 Box(Modifier.requiredSize(390.dp, 740.dp).testTag("visual-root")) {
-                    CaraMLTheme(ThemePreferences(reduceMotion = true, themeMode = com.debanshu777.caraml.core.theme.ThemeMode.LIGHT)) {
+                    CaraMLTheme(ThemePreferences(reduceMotion = true, themeMode = com.debanshu777.caraml.core.theme.ThemeMode.DARK)) {
                         AuroraBackdrop {
                             ModelHubDeviceInfo(
                                 storageInfo = if (available) StorageInfoUiState(

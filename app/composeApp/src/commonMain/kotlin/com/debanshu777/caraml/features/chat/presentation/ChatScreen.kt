@@ -106,6 +106,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -659,17 +660,25 @@ fun ChatScreenContent(
                 LaunchedEffect(listState, lastMessage?.id, lastIndex) {
                     val anchor = if (followTurn) 0 else lastIndex
                     listState.scrollToItem(anchor)
+                    if (!followTurn) {
+                        // Earlier Markdown rows can grow enough to push the latest reply
+                        // out of composition. Keep its start visible until the reader scrolls.
+                        snapshotFlow { if (listState.isScrollInProgress) null else listState.layoutInfo }
+                            .takeWhile { it != null }
+                            .collect {
+                                if (listState.canScrollForward && listState.firstVisibleItemIndex < anchor) {
+                                    listState.requestScrollToItem(anchor)
+                                }
+                            }
+                        return@LaunchedEffect
+                    }
                     var previousHeight = 0
                     snapshotFlow { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchor }?.size }
                         .collect { height ->
                             val growth = if (height == null || previousHeight < 0) 0 else height - previousHeight
                             previousHeight = height ?: -1
                             if (growth <= 0 || listState.isScrollInProgress) return@collect
-                            if (!followTurn) {
-                                // Markdown can finish measuring after the initial scroll.
-                                val item = listState.layoutInfo.visibleItemsInfo.lastOrNull()
-                                if (item?.index == anchor && item.offset > 0) listState.scrollToItem(anchor)
-                            } else if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset > 0) {
+                            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset > 0) {
                                 // Only readers who scrolled back need a correction for new lines.
                                 listState.scrollBy(growth.toFloat())
                             }

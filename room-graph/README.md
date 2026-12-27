@@ -2,6 +2,10 @@
 
 Add a small directed graph and optional vector search to an existing Kotlin Multiplatform Room database. The host keeps its own database file, driver, schema version and application models. The library uses Room and coroutines. It targets Android, JVM, iOS arm64 and the arm64 iOS simulator.
 
+[See the graph in CaraML](../docs/demo.md#knowledge-graph) · [How saved chats are indexed](../docs/architecture.md#local-conversation-history)
+
+The app groups saved chats by tag and draws topic branches in Compose. This module stores and queries links and vectors. A host can use its own UI and embedding provider.
+
 ## Add the graph to a host
 
 1. Depend on `implementation(project(":room-graph"))` in the host’s `commonMain`. Keep the host’s Room compiler configured through KSP for each target. This is a source module with no published Maven artifact. The [version catalog](../gradle/libs.versions.toml) lists the Room and KSP dependencies.
@@ -68,4 +72,5 @@ The host controls consent, which text is encoded, cleanup and access. Keep sensi
 
 ## Recent Changes
 
+- The [app tour](../docs/demo.md#knowledge-graph) shows how saved conversations, topics and follow-ups relate to these records.
 - Added stable node keys, typed links and optional versioned vector storage with cancellable exact cosine ranking. Graph and vector migrations compose in the host database.

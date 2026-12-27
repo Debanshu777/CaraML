@@ -31,14 +31,48 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.debanshu777.caraml.core.theme.CaraMLTheme
+import com.debanshu777.caraml.core.theme.ThemeMode
 import com.debanshu777.caraml.core.theme.ThemePreferences
 import com.debanshu777.caraml.features.chat.data.history.ChatThread
 import com.debanshu777.caraml.features.chat.domain.GenerationMode
+import com.debanshu777.caraml.features.modelhub.presentation.search.saveModelHubEvidence
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ConversationLibraryScreenTest {
+    @Test
+    fun phoneLibraryKeepsSearchAndGraphReachableWithMixedConversations() = runComposeUiTest {
+        val chats = listOf(
+            ChatThread("garden", "Kitchen garden", 5, pinned = true, summary = "A planting calendar for mint, basil and chives."),
+            ChatThread("flowers", "Wildflowers", 4, mode = GenerationMode.Image, summary = "A field guide in watercolour."),
+            ChatThread("bees", "Pollination", 3, summary = "Which flowers attract native bees?"),
+            ChatThread("tide", "Rolling waves", 2, mode = GenerationMode.Video, summary = "Morning light on the coast."),
+            ChatThread("stars", "A night under the stars", 1, summary = "How to find Polaris from the Big Dipper."),
+        )
+        var graphOpened = false
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                CaraMLTheme(ThemePreferences(themeMode = ThemeMode.DARK, reduceMotion = true)) {
+                    Box(Modifier.requiredSize(390.dp, 800.dp)) {
+                        ConversationLibraryScreen(
+                            threads = chats, activeId = null, temporary = false, query = "", onQuery = {},
+                            onNew = {}, onOpen = {}, onRename = { _, _ -> }, onTags = { _, _ -> },
+                            onPin = { _, _ -> }, onDelete = {}, onBack = {}, onGraph = { graphOpened = it == null },
+                        )
+                    }
+                }
+            }
+        }
+        onNodeWithTag("chat-history-search").assertIsDisplayed()
+        onNodeWithText("Kitchen garden").assertIsDisplayed()
+        onNodeWithText("Wildflowers").assertIsDisplayed()
+        onNodeWithText("Rolling waves").assertIsDisplayed()
+        saveModelHubEvidence("all-chats.png", "chat-history-screen")
+        onNodeWithContentDescription("Knowledge graph").performClick()
+        runOnIdle { assertTrue(graphOpened) }
+    }
+
     @Test
     fun libraryShowsTheAnswerWithoutChangingSearchOrEditText() = runComposeUiTest {
         val title = "How many lavender plants are in the Willow garden?"

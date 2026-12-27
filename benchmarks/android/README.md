@@ -112,6 +112,8 @@ PYTHON
 
 ## Recent Changes
 
+- The [Pixel 9 continuation measurements](../../docs/benchmarks.md#automatic-reply-continuation) cover real model output, two successive resets, Stop and app frame deadlines. The scrolling fixture below uses synthetic text.
+
 - The [Models and Downloads benchmark](#models-and-downloads) measures two round trips on the production navigation stack, including the first visit to Downloads. The opt-in journey works with an empty catalog.
 
 - Use [the native Perfetto configuration](chat-interaction.pbtxt) for separate [drawer, Downloads, scrolling and keyboard recordings](../../docs/benchmarks.md#navigation-scrolling-and-search). Capture screenshots outside the measured interval.
@@ -208,9 +210,9 @@ changes only within the same fixture version. A v2-to-v3 improvement is a fixtur
 correction, not an application performance gain.
 
 The opt-in short journeys default to a 4-second window, 200 messages and a 100-ms
-synthetic word-update period. `scroll-markdown` renders rich completed replies;
-`scroll-streaming` updates the latest reply as plain `Text`, matching production's
-live-rendering branch. The reply is visible initially, then the journey scrolls
+synthetic word-update period. `scroll-markdown` renders completed Markdown replies.
+`scroll-streaming` feeds synthetic words through `StreamingState` into the same
+incremental Markdown renderer as live replies. The reply is visible initially, then the journey scrolls
 away through history. Trace counters must prove sustained updates during the
 measured window. These updates do not exercise native inference, tokenization,
 context preparation, model memory pressure, or CPU/GPU contention. Treat them as

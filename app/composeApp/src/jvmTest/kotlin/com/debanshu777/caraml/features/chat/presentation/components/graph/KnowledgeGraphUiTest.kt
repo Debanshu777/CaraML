@@ -145,8 +145,8 @@ class KnowledgeGraphUiTest {
     }
 
     @Test
-    fun denseLightOverview() = runComposeUiTest {
-        setContent { Graph(sample, width = 980, height = 760) }
+    fun denseDarkOverview() = runComposeUiTest {
+        setContent { Graph(sample, width = 980, height = 760, dark = true) }
         onNodeWithTag("knowledge-graph-canvas").assertIsDisplayed()
         saveModelHubEvidence("graph-wide.png", "graph-root")
     }

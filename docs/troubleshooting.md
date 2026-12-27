@@ -87,15 +87,21 @@ If an onboarding row is waiting for a connection, reconnect the device so the pl
 
 An older iOS build could finish downloading an onboarding file and then mark it `SECURE_PATH` while importing it. Install the current build before retrying. The importer anchors storage at the Foundation Documents directory and validates each model-storage child without following symlinks; the latest iPhone 13 check showed aggregate Ready in Settings; final per-row readiness and the Start chatting handoff remain to be verified.
 
+## A long answer paused when the ring filled
+
+Tap the [context ring](demo.md#understand-the-two-token-counts) beside Stop to see how much of the current window the model has used. **Making room…** means CaraML is rebuilding the window with short excerpts. The same reply resumes automatically up to twice. You can still stop it.
+
+If **Continue** appears, use it to ask for the next part. Include any exact facts or constraints the model needs again. A smaller working window can leave out older details even though the chat still shows them. The token count below the answer covers the whole reply and can exceed the size of one window.
+
 ## A text chat is missing from history
 
-Open the sidebar and choose **Search chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, summary, tags or visible messages. For non-ASCII text, use the same capitalization.
+Open the sidebar and choose **All chats** beside Settings. Clear the search field to see pinned and recent entries. Search matches a literal substring in the title, summary, tags or visible messages. For non-ASCII text, use the same capitalization.
 
 Check the Chat header for **Incognito**. Incognito chats, drafts and unfinished turns are excluded. The update preserves existing saved text history. Older builds did not save image or video conversations, so those sessions cannot be restored from the database. A branch first appears after its edited turn ends. If a write reports a local storage problem, keep the current chat open, free space and choose **Retry save**. The next completed turn also retries pending messages. Switching away can lose the unsaved text. Clearing app data removes the local library. A branch retains its own copy of earlier turns when the parent is deleted.
 
 ## A saved conversation is missing from the graph
 
-The [graph overview](demo.md#knowledge-graph) shows up to 96 pinned and recent conversations. Find older entries in **Search chats** and choose **View connections**. Upgrading a large library can delay the first result while CaraML builds local metadata. If two chats have no obvious link, add a common tag with **Edit chat**. The graph indexes the first 16 distinct tags per chat.
+The [graph overview](demo.md#knowledge-graph) shows up to 96 pinned and recent conversations. Find older entries in **All chats** and choose **View connections**. Upgrading a large library can delay the first result while CaraML builds local metadata. If two chats have no obvious link, add a common tag with **Edit chat**. The graph indexes the first 16 distinct tags per chat.
 
 ## A follow-up did not use a saved fact
 

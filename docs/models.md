@@ -37,7 +37,7 @@ Read-aloud handles up to 2,000 input characters on Android and 4,000 on iOS. Wit
 
 Model selection, speech and Send or Stop share a compact toolbar. A named icon represents the model when space is tight. The microphone starts dictation. Recording exposes Stop recording and Discard, while transcription offers Cancel. A speaker reads the reply, changing to Pause or Resume with a separate Stop playback action.
 
-Tap the token count during or after a reply to show the count and measured speed (`tok/s`) underneath. The count includes reasoning. During generation the ring beside Stop tracks context usage when a positive limit is available. Tap it to see used / total tokens. The ring fills at the limit. A missing speed or limit stays unavailable until the model reports it.
+See [both token indicators in the app tour](demo.md#understand-the-two-token-counts). Tap the token count during or after a reply to show the count and measured speed (`tok/s`) underneath. The count includes reasoning. During generation the ring beside Stop tracks context usage when a positive limit is available. Tap it to see used / total tokens. The ring fills at the limit. A missing speed or limit stays unavailable until the model reports it.
 
 The context window holds the model’s instructions, conversation and generated tokens. Before a new turn, CaraML checks whether the window is at least 85% full. If needed, it summarizes earlier text with the local model and keeps recent excerpts. When a window fills mid-answer, CaraML uses short excerpts of earlier turns, the request and the end of the reply to resume quickly. This can omit older details. The visible transcript stays intact. Automatic continuation stops after two restarts to bound battery use if the model keeps writing.
 

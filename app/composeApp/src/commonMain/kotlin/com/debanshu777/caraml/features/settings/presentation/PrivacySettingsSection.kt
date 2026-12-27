@@ -50,7 +50,7 @@ internal fun PrivacySettingsSection(
         )
         Text(
             "CaraML saves chat text and generated media on this device without extra encryption. Incognito chats stay out of history. " +
-                "To remove a chat, open Search chats in the sidebar, then choose Delete chat from its menu. " +
+                "In All chats, open a conversation’s menu and choose Delete chat to remove it. " +
                 "Branches keep their own copies.",
             style = AppTheme.typography.bodySmall,
             color = AppTheme.colors.onSurfaceVariant,

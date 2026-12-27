@@ -114,21 +114,28 @@ class ChatViewModelQuarantineRetryTest {
 
     @Test
     fun lowMemoryDefersReleaseUntilTheActiveTurnFinishes() = runTest {
-        val scenario = scenario(lowMemory = { true }) { }
+        val released = CompletableDeferred<Unit>()
+        var watchingTurn = false
+        val scenario = scenario(
+            lowMemory = { true },
+            onUnload = { if (watchingTurn) released.complete(Unit) },
+        ) { }
         withScenario(scenario) {
             advanceUntilIdle()
             val chat = scenario.viewModel
             chat.retryPendingLoad()
             advanceUntilIdle()
             val unloads = scenario.inference.unloadCalls
+            watchingTurn = true
             scenario.inference.resetGate = CompletableDeferred()
             chat.sendMessage("A turn waiting for context preparation")
-            runCurrent()
+            scenario.inference.resetStarted.await()
             chat.onAppBackgrounded()
             runCurrent()
             assertTrue(assertIs<ChatUiState.Ready>(chat.uiState.value).isGenerating)
             assertEquals(unloads, scenario.inference.unloadCalls)
             chat.cancelGeneration()
+            released.await()
             runCurrent()
             assertEquals(unloads + 1, scenario.inference.unloadCalls)
         }
@@ -1382,9 +1389,11 @@ private class QuarantineRetryInferenceRepository(
     override fun getContextLimit(): Int = 4_096
     override fun getStopReason(): Int = 0
     var resetGate: CompletableDeferred<Unit>? = null
+    val resetStarted = CompletableDeferred<Unit>()
     override fun isContextAboveThreshold(): Boolean = resetGate != null
     override fun summarizeConversation(transcript: String): Flow<String> = emptyFlow()
     override suspend fun resetContextWithSummary(summary: String, lastExchange: String): Boolean {
+        resetStarted.complete(Unit)
         resetGate?.await()
         return true
     }
