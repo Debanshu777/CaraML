@@ -36,6 +36,8 @@ If the APK has duplicate ONNX libraries, ensure the speech and text plugins reso
 
 For `prepareSherpaIosSimulatorArm64` or `prepareSherpaIosArm64`, check Xcode selection and CMake/Ninja discovery. Pass `-PCMAKE_PATH=/absolute/path/to/cmake` and `-PNINJA_PATH=/absolute/path/to/ninja` for IDE environments with limited PATH. [Verification commands](development.md#offline-speech-verification)
 
+If Xcode 16 reports `unknown architecture specification flag` followed by an archive path, put the file before the list of architectures. From the repository root, check the simulator output with `xcrun lipo app/composeApp/build/sherpa/iosSimulatorArm64/libcaraml_sherpa_apple.a -verify_arch arm64`. A nonzero exit still fails the build.
+
 ## Android exits while reading a reply aloud
 
 If Logcat reports `/bert/Expand`, `invalid expand shape`, and `OfflineTts.generate`, update the app and retry the same reply with the installed Kitten voice. Earlier builds could send a long reply to Kitten in a single call. The current build splits it before native synthesis. [Speech model limits](models.md#android-and-ios-onboarding-models)

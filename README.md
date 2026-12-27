@@ -163,6 +163,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
+- The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
 - The [dark-mode app tour](docs/demo.md) follows the current screens from setup to search, cross-chat recall and topic branches. Historical recordings have a [separate archive](docs/capture-archive.md).
 - When a reply fills the context, CaraML [continues in the same message](docs/demo.md#composer-and-reply-controls) automatically, up to twice. Stop stays available throughout. See the [Pixel measurements](docs/benchmarks.md#automatic-reply-continuation).
