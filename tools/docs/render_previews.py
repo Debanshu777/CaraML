@@ -22,8 +22,9 @@ def clip(name, *args, crf=21):
 
 
 # Crop out the system bars and keep the Pixel's aspect ratio inside the phone.
+# Match the web stills' sRGB transfer curve while retaining the BT.709 matrix.
 PIXEL = ("crop=1080:2200:0:164,scale=364:740:flags=lanczos,setsar=1,"
-         "pad=376:740:6:0,fillborders=left=6:right=6:mode=smear")
+         "pad=376:740:6:0,fillborders=left=6:right=6:mode=smear,setparams=color_trc=iec61966-2-1")
 
 
 def phone(intro, reply, downloads, private):

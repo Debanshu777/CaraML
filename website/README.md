@@ -41,4 +41,4 @@ Open [the assembled site](http://127.0.0.1:8765/CaraML/). The tests start their 
 
 ## Recent Changes
 
-The opening still and reply now come from one encoded clip. The same phone shows Downloads before and after a search, the full Images workspace, the graph overview opening into Botany and the Incognito switch. The desktop catalog appears beside Downloads on wide screens.
+The opening still and reply come from the same recording with an sRGB transfer curve. The mobile menu leaves the accessibility tree as soon as it closes. The same phone shows Downloads before and after a search, the full Images workspace, the graph overview opening into Botany and the Incognito switch. The desktop catalog appears beside Downloads on wide screens.

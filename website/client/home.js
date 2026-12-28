@@ -11,7 +11,12 @@ const compact = matchMedia('(max-width: 759px)');
 const previews = createPreviews(hero, reduced, compact);
 
 function setMenu(open) {
-  navigation.inert = compact.matches && !open;
+  const collapsed = compact.matches && !open;
+  // The panel can still be fading out when the keyboard returns to the page.
+  if (collapsed && navigation.contains(document.activeElement)) menu.focus({ preventScroll: true });
+  navigation.inert = collapsed;
+  if (collapsed) navigation.setAttribute('aria-hidden', 'true');
+  else navigation.removeAttribute('aria-hidden');
   header.classList.toggle('expanded', open);
   menu.setAttribute('aria-expanded', String(open));
   menu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
@@ -22,8 +27,8 @@ function resizeMenu() {
   // Match the expanded menu's tab order to its position below the toggle.
   if (compact.matches) menu.after(navigation);
   else header.querySelector('.github').before(navigation);
-  setMenu(false);
   menu.hidden = !compact.matches;
+  setMenu(false);
   if (hadFocus) (compact.matches ? menu : navigation.querySelector('a')).focus();
 }
 resizeMenu();
@@ -35,8 +40,8 @@ menu.addEventListener('click', () => {
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && header.classList.contains('expanded')) {
-    setMenu(false);
     menu.focus({ preventScroll: true });
+    setMenu(false);
   }
 });
 document.addEventListener('click', event => {

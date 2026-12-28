@@ -87,6 +87,8 @@ test("skip link, navigation and collapsed menu keep a logical focus order", asyn
   await expect(nav.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#navigation")).toHaveJSProperty("inert", true);
   await expect(nav).toHaveCount(0);
   await menu.press("Space");
   await nav.getByRole("link").last().press(tabKey(browserName));

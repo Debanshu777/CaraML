@@ -9,7 +9,7 @@ Start with a local model, send a message and find it again later. Swipe through 
 
 ## Homepage previews
 
-Scroll down the [homepage](index.md) to follow one phone through CaraML. Scroll back during the opening conversation to rewind it. Choose **Ask a question** or **Create an image** to replay a clip in the gallery.
+Scroll down the [homepage](index.md) to follow one phone through CaraML. The opening screen matches the first frame of the Pixel recording. Scroll back during the conversation to rewind it. Choose **Ask a question** or **Create an image** to replay a clip in the gallery.
 
 - [Pixel 9 chat](assets/previews/reply.mp4) · Start on the default Chat screen, turn on Incognito and ask SmolLM2 135M to write a haiku about the moon.
 - [Downloads](assets/previews/downloads.mp4) · See the installed models, then search for SmolLM2. Compare the phone with the desktop catalog for macOS and Linux.
