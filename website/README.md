@@ -40,4 +40,4 @@ Open [the assembled site](http://127.0.0.1:8765/CaraML/). The tests start their 
 
 ## Recent Changes
 
-The moving phone and gallery share a responsive screenshot, and the video and its controls load when you open **Watch demo**. Browser tests check image reuse, keyboard order, the collapsed menu and focus when the player opens and closes.
+The moving phone and gallery share a responsive screenshot, and the video and its controls load when you open **Watch demo**. Selected topics have an underline and brighter text over the graph. The browser suite checks screenshot reuse and desktop sizing, keyboard order, topic selection, the collapsed menu and focus after closing the player with Escape or the close button.

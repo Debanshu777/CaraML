@@ -9,7 +9,7 @@ Start with a local model, send a message and find it again later. Swipe through 
 
 The [homepage](index.md) lets you swipe between three app captures, drag across a lighthouse to compare generation stages and browse four sample topics. Scroll to Models to see the catalog on desktop and Downloads on a phone. The calculator separates transfer size from storage after voice preparation. The illustrated Incognito switch previews how history works and leaves your app settings alone.
 
-Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG.
+Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG. In the topic graph, the underlined topic matches the visible list of chats.
 
 ## Video walkthrough
 

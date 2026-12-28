@@ -1,5 +1,5 @@
 {
-  "chat-ribbon-welcome": { "width": 376, "height": 740, "variants": [256, 304] },
+  "chat-ribbon-welcome": { "width": 376, "height": 740, "variants": [256, 304, 320] },
   "chat-markdown": { "width": 390, "height": 740, "variants": [272, 296] },
   "starter-images": { "width": 376, "height": 740, "variants": [272, 296] },
   "all-chats": { "width": 390, "height": 768, "variants": [272, 296] },

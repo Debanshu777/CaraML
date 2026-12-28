@@ -140,13 +140,13 @@ export function Coda() {
         <path stroke="url(#edge)" strokeWidth="2" d="M1650 160C1335 148 1409 463 961 593M1650 366C1444 252 1438 550 1163 574"/>
         <path stroke="#e1ddac" opacity=".62" d="M1650 63C1264 97 1394 465 960 541M1650 247C1342 223 1391 523 1124 574"/>
       </g>
-      <g fill="#f8eacc">
+      <g className="sparkles" fill="#f8eacc">
         <use href="#glint" transform="translate(350 152) scale(.9)"/>
         <use href="#glint" transform="translate(1189 320) scale(.68)"/>
         <circle cx="448" cy="261" r="3"/><circle cx="1234" cy="140" r="3"/>
+        <circle cx="1315" cy="194" r="9" fill="#ff875e"/>
+        <circle cx="293" cy="281" r="7" fill="#c5d1a8"/>
       </g>
-      <circle cx="1315" cy="194" r="9" fill="#ff875e"/>
-      <circle cx="293" cy="281" r="7" fill="#c5d1a8"/>
     </svg>
   );
 }

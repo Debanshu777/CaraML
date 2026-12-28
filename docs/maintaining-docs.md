@@ -56,6 +56,8 @@ The pinned Material for MkDocs release announces maintenance through 5 May 2027.
 
 Run Lighthouse in a clean browser profile and check the page at phone and desktop widths. [Lighthouse scoring](https://developer.chrome.com/docs/lighthouse/accessibility/scoring) excludes manual checks. Record the results separately. A rule can be inapplicable to the initial page and relevant after you open a menu or dialog.
 
+Check text over illustrations and gradients where automatic contrast checks can be inconclusive. Inspect the platform links, each selected topic, the graph and model links, and the closing headline at narrow and wide widths. Use the [WCAG contrast thresholds](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) of 4.5 to 1 for regular text and 3 to 1 for large text.
+
 | Check | What to verify |
 | --- | --- |
 | Keyboard access | Use Tab and Shift+Tab. Confirm each control has a visible focus indicator, including the image slider. |
@@ -63,7 +65,7 @@ Run Lighthouse in a clean browser profile and check the page at phone and deskto
 | Tab order | Follow the header, phone, preview controls and footer. Leave the open mobile menu in both directions. |
 | Reading order | Compare the accessibility tree with the visible sequence, including the phone and its controls. |
 | Focus traps | Tab through the page and dismiss the menu and video with Escape. |
-| Focus changes | Open the menu and player. Check the first link, close button and return to the trigger. |
+| Focus changes | Open the menu and player. Check the first link, close button and return to the trigger. Try both Escape and the close button, then continue with Tab. |
 | Landmarks | Follow **Skip to content** and identify the header, named navigation areas, main content, model form and footer. |
 | Hidden content | Verify the collapsed menu, closed player, inactive slides and hidden topic lists stay out of keyboard navigation and the accessibility tree. |
 | Control names | Inspect the names of icon buttons, preview choices, slider, switch and checkboxes. |

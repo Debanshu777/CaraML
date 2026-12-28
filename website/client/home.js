@@ -94,14 +94,15 @@ if (typeof demo.showModal === 'function') {
       video.controls = true;
       video.src = video.dataset.src;
     }
+    // WebKit may leave a clicked link unfocused. Give the dialog a return target
+    // before opening so its queued close event can't steal the next keystroke.
+    watch.focus({ preventScroll: true });
     demo.showModal();
     // Playback can be denied by browser settings. Keep the native controls available.
     video.play().catch(() => {});
   });
   demo.addEventListener('close', () => {
     video.pause();
-    // WebKit can open the dialog without first focusing the clicked link.
-    watch.focus({ preventScroll: true });
   });
   demo.addEventListener('click', event => {
     if (event.target !== demo) return;

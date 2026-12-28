@@ -81,7 +81,9 @@
   filter: drop-shadow(0 .35rem .5rem #14121033);
   transition: transform 440ms var(--out);
 }
-.topic[aria-pressed=true] { color: var(--accent); }
+/* Small coral text sits over the lightest parts of these textured gradients. */
+.connected .link, .catalog .link, .topic[aria-pressed=true] { color: #ffa98c; }
+.topic[aria-pressed=true] { text-decoration: underline; text-underline-offset: .2em; }
 .topic[aria-pressed=true] svg { transform: translateY(-6px) rotate(-9deg) scale(1.12); }
 .topic-stack {
   position: relative;
@@ -240,6 +242,10 @@
   .preview-label, .result-label { bottom: .9rem; font-size: .78rem; padding: .34rem .66rem; }
   .preview-label { left: .9rem; }
   .result-label { right: .9rem; }
+}
+@media (max-width: 600px) {
+  /* Keep bright stars clear of the wrapping headline and action labels. */
+  .coda .sparkles { display: none; }
 }
 @media (min-width: 375px) and (max-width: 759px) {
   .sound { display: block; width: 16%; }

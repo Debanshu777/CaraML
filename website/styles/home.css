@@ -153,7 +153,7 @@ h1 span { color: var(--accent); }
 }
 .pitch p { animation: enter 500ms 80ms var(--out) both; }
 .pitch .actions { animation: enter 500ms 140ms var(--out) both; }
-.platforms { flex-wrap: wrap; margin-top: 1.38rem; gap: 1.65rem; color: #b4b5aa; animation: appear 500ms 185ms ease both; }
+.platforms { flex-wrap: wrap; margin-top: 1.38rem; gap: 1.65rem; color: var(--secondary); animation: appear 500ms 185ms ease both; }
 .platforms a { min-height: 3rem; gap: .55rem; font-size: .97rem; transition: color 160ms; }
 .platforms .icon { width: 1.3em; height: 1.3em; }
 .platforms a:first-child .icon { width: 1.58em; height: 1.58em; }

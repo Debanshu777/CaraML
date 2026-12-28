@@ -55,6 +55,19 @@ test("the tour reuses the selected responsive image and exposes only the active 
   await expect(page.locator("#screen-chat a")).toHaveAttribute("tabindex", "-1");
 });
 
+test("the desktop hero uses a responsive screenshot without fetching the original", async ({ page }) => {
+  await page.setViewportSize({ width: 1350, height: 940 });
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("chat-ribbon-welcome")) requests.push(request.url());
+  });
+  await page.goto("./");
+  const hero = page.locator(".flight img").first();
+  await hero.evaluate((image: HTMLImageElement) => image.decode());
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatch(/chat-ribbon-welcome-(304|320)\.webp$/);
+});
+
 test("skip link, navigation and collapsed menu keep a logical focus order", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
@@ -139,7 +152,10 @@ test("the interactive examples preserve input and report exact sizes", async ({ 
   await range.press("End");
   await expect(range).toHaveValue("100");
   await center(page, ".topics");
-  await page.getByRole("button", { name: "Ocean", exact: true }).click();
+  const ocean = page.getByRole("button", { name: "Ocean", exact: true });
+  await ocean.click();
+  await expect(ocean).toHaveAttribute("aria-pressed", "true");
+  await expect(ocean).toHaveCSS("text-decoration-line", "underline");
   await expect(page.locator(".notes")).toContainText("Sea glass");
   await expect(page.locator("#chats-botany")).toBeHidden();
   const toggle = page.getByRole("switch");
@@ -189,6 +205,9 @@ test("the video returns focus and the searchable guides return home", async ({ p
   await expect(player).toHaveAttribute("src", "assets/caraml-tour.mp4");
   await expect(page.locator("video track")).toHaveAttribute("kind", "captions");
   await page.keyboard.press("Escape");
+  await expect(page.locator("#watch")).toBeFocused();
+  await page.locator("#watch").click();
+  await page.getByRole("button", { name: "Close demo" }).click();
   await expect(page.locator("#watch")).toBeFocused();
   await page.locator('#navigation a[href="docs/"]').click();
   await expect(page).toHaveURL(/\/CaraML\/docs\/$/);
