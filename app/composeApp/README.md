@@ -227,6 +227,8 @@ Search cards load author avatars through Coil Compose with SVG decoding and Ktor
 
 ## Recent Changes
 
+- The opt-in [graph recording test](../../docs/maintaining-docs.md#refresh-the-homepage-previews) follows four topics into their first chat preview. It records frames only when an evidence directory is set.
+
 - The download fixture waits for the client to stop at 4,096 and 6,144 bytes. It still checks the range, validator, checksum and final publication.
 - Chat tracks pending microphone requests and draft ownership across conversation changes. A stopped reply saves its source only if it has visible text. Restoring context checks for room before accepting a nonempty exchange.
 - Media plans that reduce output size require confirmation. Browse priority changes tolerate a failed device refresh, and bundle controls follow the durable cleanup flag.

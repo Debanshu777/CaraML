@@ -74,7 +74,7 @@ The [debug chat fixture](../docs/development.md#composer-and-reply-control-regre
 - JVM transfer tests synchronize the local server with download progress to exercise interruption and resume on slow runners.
 - Chat protects drafts when branching and keeps source links on partial answers. Backgrounding cancels pending dictation. After the idle grace period, newly installed models wait for the app to return.
 - Model suggestions explain assessed memory and storage limits. A cancelled bundle can be installed again after cleanup.
-- The [dark-mode tour](../docs/demo.md) covers setup, model downloads, chat, media, history, the graph and settings. The privacy instructions now point to **All chats**.
+- The [app tour](../docs/demo.md#homepage-previews) pairs a Pixel 9 chat with image generation and graph previews from the shared Compose UI. The graph capture uses sample conversations.
 - The latest restored reply remains visible while preceding Markdown rows finish loading, including at 200% text size.
 - Chat automatically resumes a partial answer after making room for more text, up to twice. The context ring shows the current window and the token count spans the reply. See the [Pixel measurements](../docs/benchmarks.md#automatic-reply-continuation).
 - The Room migration preserves earlier text chats. The [Room graph module](../room-graph/README.md) stores relationships alongside saved history.

@@ -1,7 +1,7 @@
 {
   "chat-ribbon-welcome": { "width": 376, "height": 740, "variants": [256, 304, 320] },
-  "chat-markdown": { "width": 390, "height": 740, "variants": [272, 296] },
-  "starter-images": { "width": 376, "height": 740, "variants": [272, 296] },
+  "chat-moon": { "width": 376, "height": 740, "variants": [272, 296] },
+  "chat-image-result": { "width": 390, "height": 756, "variants": [272, 296] },
   "all-chats": { "width": 390, "height": 768, "variants": [272, 296] },
   "app-models-wide": { "width": 1100, "height": 740, "variants": [720, 960] },
   "app-downloads": { "width": 360, "height": 760, "variants": [192, 264] }

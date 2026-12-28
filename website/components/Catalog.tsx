@@ -6,9 +6,9 @@ export function Catalog() {
     <section className="catalog block" id="models">
       <div className="wrap">
         <div className="split introduction">
-          <h2>Find a model <br />that <span>fits.</span></h2>
+          <h2>From phone <br />to <span>desktop.</span></h2>
           <div className="copy">
-            <p>Browse Hugging Face by task, format and size. Check the memory estimate before downloading. If a transfer stops, pick it up in Downloads.</p>
+            <p>Run CaraML on macOS or Linux, too. Browse Hugging Face by task, format and size, then check the memory estimate before downloading a model.</p>
             <a className="link" href="models/#find-and-manage-models">Choose a model <Icon name="arrow" /></a>
           </div>
         </div>

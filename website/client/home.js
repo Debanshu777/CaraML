@@ -1,3 +1,5 @@
+import { createPreviews } from './previews.js';
+
 const header = document.querySelector('.masthead');
 const menu = document.querySelector('.menu');
 const navigation = document.querySelector('#navigation');
@@ -5,6 +7,8 @@ const hero = document.querySelector('.hero');
 const motion = document.querySelector('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-width: 759px)');
+
+const previews = createPreviews(hero, reduced);
 
 function setMenu(open) {
   navigation.inert = compact.matches && !open;
@@ -119,6 +123,7 @@ function selectScreen(index) {
   document.querySelector('.gallery').dataset.scene = choices[index].dataset.preview;
   const arrival = document.querySelector('.arrival');
   const selected = slides.children[index].querySelector('img');
+  previews.play(slides.children[index], slides.children[index].dataset.src);
   if (arrival.srcset !== selected.srcset) {
     arrival.srcset = selected.srcset;
     arrival.src = selected.src;
@@ -183,7 +188,10 @@ function reveal() {
 // Once someone takes the handle, scrolling must never override their choice.
 let manualComparison = false;
 for (const event of ['pointerdown', 'focus', 'input']) {
-  slider.addEventListener(event, () => { manualComparison = true; }, { once: true });
+  slider.addEventListener(event, () => {
+    manualComparison = true;
+    previews.stop(slider.parentElement);
+  });
 }
 slider.addEventListener('input', reveal);
 reveal();
@@ -223,7 +231,10 @@ updateSize();
 const topics = document.querySelector('.topics');
 const buttons = Array.from(topics.querySelectorAll('.topic'));
 const branches = topics.querySelectorAll('.branches path');
+const graph = topics.querySelector('.graph-screen');
 function chooseTopic(index) {
+  graph.querySelector('img').src = buttons[index].dataset.poster;
+  previews.play(graph, buttons[index].dataset.src);
   buttons.forEach((button, i) => {
     const selected = i === index;
     button.setAttribute('aria-pressed', String(selected));
@@ -252,7 +263,7 @@ async function enableMotion() {
   try {
     const { startMotion } = await import('./motion.js');
     startMotion({
-      header, hero, motion, reduced, compact, topics, planner, disguise,
+      header, hero, motion, reduced, compact, topics, planner, disguise, previews,
       setPreview(percent) {
         if (manualComparison || slider.valueAsNumber === percent) return;
         slider.value = percent;

@@ -7,13 +7,21 @@ description: Set up CaraML, follow a streaming reply, search local chats, explor
 
 Start with a local model, send a message and find it again later. Swipe through the examples on a phone or select any screenshot to see it at full size.
 
-The [homepage](index.md) lets you swipe between three app captures, drag across a lighthouse to compare generation stages and browse four sample topics. Scroll to Models to see the catalog on desktop and Downloads on a phone. The calculator separates transfer size from storage after voice preparation. The illustrated Incognito switch previews how history works and leaves your app settings alone.
+## Homepage previews
 
-Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG. In the topic graph, the underlined topic matches the visible list of chats.
+Scroll down the [homepage](index.md) to follow a reply on a Pixel 9. Scroll back to rewind it. Choose **Ask a question** to watch the chat again or **Create an image** to follow a lighthouse from a prompt to a finished picture. The next section shows the model catalog on macOS or Linux beside Downloads on a phone.
+
+- [Pixel 9 chat](assets/previews/reply.mp4) · A local SmolLM2 135M model answers “Write a haiku about the moon.” The [device recording](capture-archive.md#pixel-9-homepage-reply) shows a temporary chat.
+- [Image creation](assets/previews/lighthouse.mp4) · The shared Compose screen shows four SD-Turbo steps. [Download the lighthouse GIF](assets/previews/lighthouse.gif) to share it.
+- **Knowledge graph** · Choose Ocean, Botany, Space or Cinema to follow a branch and see the first saved chat. The clips use the app’s graph with sample data.
+
+The silent previews use edited timing. For measured inference speeds, see [benchmarks](benchmarks.md). Pause animations or enable reduced motion for stills. You can still drag the image comparison and select topics.
+
+Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG. The underlined topic matches the branch on screen. Moving the comparison slider stops its replay and keeps the position you choose.
 
 ## Video walkthrough
 
-On the [homepage](index.md), the video loads when you choose **Watch demo**. Close it to pause playback. Open it again on the same page to resume.
+On the [homepage](index.md), the separate 19-second video loads when you choose **Watch demo**. Close it to pause playback. Open it again on the same page to resume.
 
 <video controls playsinline preload="none" poster="../assets/tour-preview.jpg" aria-label="CaraML app tour with sample conversations">
   <source src="../assets/caraml-tour.mp4" type="video/mp4">

@@ -1,7 +1,7 @@
 // Only the timeline engine is needed. A passive scroll handler supplies progress.
 import gsap from 'gsap/gsap-core';
 
-export function startMotion({ header, hero, motion, reduced, compact, topics, planner, disguise, setPreview, restorePreview }) {
+export function startMotion({ header, hero, motion, reduced, compact, topics, planner, disguise, previews, setPreview, restorePreview }) {
   // Keep both endpoints in normal flow. Only the layer between them moves.
   // No scroll interception, timers or per-frame layout measurements.
   const pointer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -98,6 +98,7 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
   const scatter = [[-135, -150], [135, -52], [-135, 125]];
   function travel(t) {
     journey.progress(t);
+    previews.travel(t);
     const { cross, turn, screen, lift, show, read } = state;
     const roll = (compact.matches ? 6 : 8) * (1 - cross) - turn * 10;
     const tilt = (compact.matches ? -8 : -10) * (1 - cross) + turn * 27;
@@ -217,6 +218,7 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
       draw();
     } else {
       for (const element of [flight, transit, welcome, arrival, halo, ribbon, stars, sky, ...ideas]) element.removeAttribute('style');
+      previews.pause();
       restorePreview();
     }
   }

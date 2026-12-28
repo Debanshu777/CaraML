@@ -1,3 +1,25 @@
+.clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+}
+.slides a:focus-visible + .clip { visibility: hidden; }
+.play-creation { min-width: min(13rem, 100%); }
+
+/* Align the video with the same 354px square at (18, 206) as prepare.mjs. */
+.comparison .clip {
+  z-index: 2;
+  width: calc(100% * 390 / 354);
+  height: auto;
+  max-width: none;
+  left: calc(-100% * 18 / 354);
+  top: calc(-100% * 206 / 354);
+}
+
 /* The comparison labels sit on the same clipped planes as the two pictures. */
 .preview-label, .result-label {
   position: absolute;
@@ -20,7 +42,7 @@
 .handle::before { transition: transform 240ms var(--out), background-color 180ms; }
 .comparison:has(input:active) .handle::before { transform: scale(.9); }
 
-/* Sample topics branch out from a single stack of saved chats. */
+/* Topic controls frame the captured app. Provide the same chat list as text. */
 .connected {
   position: relative;
   isolation: isolate;
@@ -85,52 +107,29 @@
 .connected .link, .catalog .link, .topic[aria-pressed=true] { color: #ffa98c; }
 .topic[aria-pressed=true] { text-decoration: underline; text-underline-offset: .2em; }
 .topic[aria-pressed=true] svg { transform: translateY(-6px) rotate(-9deg) scale(1.12); }
-.topic-stack {
+.topic-stack { position: relative; width: min(19rem, 42%); }
+.graph-screen {
   position: relative;
-  width: min(17rem, 43%);
-  color: #26281f;
-  rotate: -3deg;
-  box-shadow: 6px 24px 48px #13100d50;
+  overflow: hidden;
+  border-radius: 1.65rem;
+  border: .42rem solid #111210;
+  box-shadow: 0 0 0 1.5px #948f83, 0 24px 60px #100e0b66;
+  background: var(--paper);
+  aspect-ratio: 390 / 760;
+  box-sizing: content-box;
 }
-.topic-stack img {
-  position: absolute;
-  width: 5rem;
-  right: 1rem;
-  top: -3.65rem;
-  rotate: 24deg;
-  transition: transform 480ms var(--out);
-}
-.topic-stack::before, .notes { border-radius: .85rem; }
-.topic-stack::before { content: ""; position: absolute; inset: 0; background: #c0cda0; transform: rotate(9deg); }
+.graph-screen img { width: 100%; }
 .notes {
-  position: relative;
-  padding: 1.5rem 1.75rem 1.7rem;
-  background: #f7eed7 url(./paper.webp);
-  background-blend-mode: soft-light;
-  text-align: left;
-}
-.notes ul { margin: .75rem 0 0; list-style: none; padding: 0; }
-.notes strong { display: block; font: 700 1.85rem/1.15 var(--display); letter-spacing: -.04em; }
-.notes li { padding-block: .39rem; font-weight: 600; border-bottom: 1px solid #40463430; }
-.notes li::before {
-  content: "";
-  display: inline-block;
-  width: .45rem;
-  height: .45rem;
-  margin: 0 .8rem .13rem 0;
-  background: #c76241;
-  border-radius: 50%;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @media (prefers-reduced-motion: no-preference) {
   .kinetic .branches path { stroke-dasharray: 1; stroke-dashoffset: var(--trace, 0); }
   .kinetic .topic:not(:focus-visible) { opacity: var(--bloom, 1); scale: var(--size, 1); }
   .kinetic .topic-stack { translate: 0 var(--stack-y, 0); }
-  .kinetic .notes div:not([hidden]) { animation: turn-page 360ms var(--out); }
-  .kinetic .notes div:not([hidden]) li { animation: enter 400ms var(--out) backwards; }
-  .notes li:nth-child(2) { animation-delay: 45ms !important; }
-  .notes li:nth-child(3) { animation-delay: 80ms !important; }
-  .notes li:nth-child(4) { animation-delay: 105ms !important; }
-  @keyframes turn-page { from { opacity: .25; transform: translateX(9px) rotate(2deg); } }
 }
 
 /* Trying the switch only changes the example, never an app setting. */
@@ -204,7 +203,6 @@
   .privacy-demo button:hover { border-color: #ff805e99; }
   @media (prefers-reduced-motion: no-preference) {
     .topic:hover svg { transform: translateY(-8px) rotate(7deg) scale(1.13); }
-    .topics:has(.topic:hover) .topic-stack img { transform: translate(-5px, -10px) rotate(-10deg); }
     .comparison:has(input:hover:not(:active)) .handle::before { transform: scale(1.12); }
     .incognito:hover .spy { transform: rotate(-6deg) translateY(-8px); }
     [data-private=false] .incognito:hover .spy { transform: rotate(5deg) translateY(-8px); }
@@ -212,13 +210,12 @@
 }
 @media (max-width: 759px) {
   .connected picture img { max-width: min(100%, 18rem); }
-  .topics { margin: 2.6rem auto 2rem; gap: 4.6rem; }
+  .topics { margin: 2.6rem auto 2rem; gap: 1.8rem; }
   .topics-controls { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .35rem; }
   .topic { position: static; width: auto; translate: none; font-size: clamp(.79rem, 3.6vw, 1rem); gap: .4rem; }
   .topic svg { width: min(13vw, 4.25rem); }
   .branches { display: none; }
   .topic-stack { width: min(78%, 16rem); }
-  .notes { padding: 1.2rem 1.35rem; }
   .disguise { max-width: 24rem; }
   .privacy-demo { gap: .6rem; }
   .privacy-demo button { padding: .65rem 1rem; gap: .75rem; }

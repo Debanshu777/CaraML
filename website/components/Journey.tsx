@@ -33,7 +33,7 @@ export function Hero({ horizon }: { horizon: string }) {
       <div className="wrap stage">
         <div className="pitch">
           <h1>AI that runs<br /><span>on your device.</span></h1>
-          <p>Chat, create images and revisit past conversations. Once you’ve downloaded your models, CaraML works offline.</p>
+          <p>Chat and create images on your phone or desktop. Once you’ve downloaded your models, CaraML works offline.</p>
           <div className="actions">
             <a className="button primary" href="getting-started/">Get started <Icon name="arrow" /></a>
             <a className="button secondary" id="watch" href="demo/#video-walkthrough"><Icon name="play" /> Watch demo</a>
@@ -70,7 +70,7 @@ export function Hero({ horizon }: { horizon: string }) {
               <Screenshot name="chat-ribbon-welcome" fetchPriority="high"
                 sizes="(max-width: 759px) clamp(13rem, 54vw, 16.5rem), (max-width: 1100px) clamp(13.25rem, min(25.5vw, 31svh), 18rem), clamp(15rem, min(22.6vw, 34svh), 22rem)"
                 alt="CaraML Chat with the coral mascot, Incognito switch, message field and starter ideas" />
-              <Screenshot className="arrival" fetchPriority="low" name="chat-markdown" alt="" decoding="async" />
+              <Screenshot className="arrival" fetchPriority="low" name="chat-moon" alt="" decoding="async" />
             </Device>
           </div>
         </div>
@@ -83,19 +83,22 @@ export function Hero({ horizon }: { horizon: string }) {
 
 const screens = [
   {
-    key: "chat", label: "Ask a question", image: "chat-markdown", anchor: "composer-and-reply-controls",
-    description: "Ask how to draw a gentler sunrise. Read the explanation as it appears, then copy the shader code on its own.",
-    alt: "A formatted reply with shader code for a gentler sunrise and a copy control",
+    key: "chat", label: "Ask a question", image: "chat-moon", anchor: "composer-and-reply-controls",
+    description: "Ask for a poem about the moon. Watch a local model write its reply on a Pixel 9, then copy it or listen to it.",
+    alt: "A Pixel 9 chat asking for a haiku about the moon, with the finished reply and copy and read-aloud buttons",
+    clip: "assets/previews/reply.mp4",
   },
   {
-    key: "images", label: "Create an image", image: "starter-images", anchor: "current-chat-screens",
-    description: "Pick a starter scene or write your own prompt. Your draft stays in Images when you switch back to Chat.",
-    alt: "The Images workspace with paper landscape and neon rain ideas",
+    key: "images", label: "Create an image", image: "chat-image-result", anchor: "current-chat-screens",
+    description: "Start with a few words. Watch a red lighthouse emerge from the first blurry shapes as the model fills in the details.",
+    alt: "The Images workspace with the prompt and finished picture of a red lighthouse above the sea",
+    clip: "assets/previews/lighthouse.mp4",
   },
   {
     key: "library", label: "Find an old chat", image: "all-chats", anchor: "saved-and-temporary-chats",
     description: "Search the words you remember, pin a favorite, or follow a source link back to the conversation that informed an answer.",
     alt: "Saved conversations with search and a pinned kitchen calendar",
+    clip: undefined,
   },
 ] as const;
 
@@ -115,8 +118,8 @@ export function Tour() {
         <div className="dock">
           <Device>
             <div className="slides" tabIndex={0} role="region" aria-label="Sample app screens" aria-live="polite">
-              {screens.map(({key, image, alt}, i) => (
-                <figure key={key} id={"screen-" + key} aria-hidden={i !== 0}>
+              {screens.map(({key, image, alt, clip}, i) => (
+                <figure key={key} id={"screen-" + key} data-src={clip} aria-hidden={i !== 0}>
                   <a href={"assets/screenshots/" + image + ".png"} tabIndex={i ? -1 : 0}>
                     <Screenshot name={image} alt={alt} loading={i ? "lazy" : "eager"} fetchPriority="low" />
                   </a>

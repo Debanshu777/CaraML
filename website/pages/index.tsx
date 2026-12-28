@@ -79,10 +79,10 @@ export default function Home({ horizon, revision }: InferGetStaticPropsType<type
           <Hero horizon={horizon} />
           <Tour />
         </div>
+        <Catalog />
         <Comparison />
         <Connections />
         <Privacy />
-        <Catalog />
         <Planner />
         <Platforms />
         <Questions />

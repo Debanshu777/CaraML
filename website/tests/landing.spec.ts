@@ -29,16 +29,16 @@ test("the tour reuses the selected responsive image and exposes only the active 
   await page.setViewportSize({ width: 979, height: 850 });
   const screenshots: string[] = [];
   page.on("request", request => {
-    if (request.url().includes("/landing/chat-markdown")) screenshots.push(request.url());
+    if (request.url().includes("/landing/chat-moon")) screenshots.push(request.url());
   });
   await page.goto("./");
   await center(page, ".gallery");
   await expect(page.locator(".tour")).toHaveClass(/landed/);
   const gallery = page.getByRole("region", { name: "Sample app screens" });
   await expect(gallery.getByRole("link")).toHaveCount(1);
-  await expect(gallery.getByRole("img")).toHaveAccessibleName(/formatted reply/);
+  await expect(gallery.getByRole("img")).toHaveAccessibleName(/Pixel 9 chat/);
   expect(screenshots).toHaveLength(1);
-  expect(screenshots[0]).toMatch(/chat-markdown-272\.webp$/);
+  expect(screenshots[0]).toMatch(/chat-moon-272\.webp$/);
   await gallery.focus();
   await page.keyboard.press(tabKey(browserName));
   await expect(gallery.getByRole("link")).toBeFocused();
@@ -51,7 +51,7 @@ test("the tour reuses the selected responsive image and exposes only the active 
   await expect(gallery.getByRole("link")).toHaveCount(1);
   await expect(gallery.getByRole("img")).toHaveAccessibleName(/Images workspace/);
   await expect.poll(() => page.locator(".arrival").evaluate((el: HTMLImageElement) => el.currentSrc))
-    .toMatch(/starter-images-272\.webp$/);
+    .toMatch(/chat-image-result-272\.webp$/);
   await expect(page.locator("#screen-chat a")).toHaveAttribute("tabindex", "-1");
 });
 
@@ -107,6 +107,7 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
     await document.fonts.ready;
     await Promise.all(el.getAnimations().map(animation => animation.finished));
   });
+  expect(requests.filter(url => url.endsWith(".mp4") || url.endsWith(".gif"))).toEqual([]);
   const halfway = await page.locator("#features").evaluate(el =>
     (el.getBoundingClientRect().top + scrollY - document.querySelector(".masthead")!.clientHeight) / 2
   );
@@ -139,7 +140,65 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
   await expect(page.locator("html")).not.toHaveClass(/kinetic/);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
   expect(requests.some(url => url.includes("motion-"))).toBeTruthy();
-  expect(requests.filter(url => url.includes("_next/") || url.endsWith(".mp4"))).toEqual([]);
+  expect(requests.filter(url => url.includes("_next/") || url.endsWith("caraml-tour.mp4"))).toEqual([]);
+});
+
+test("the Pixel recording seeks with scroll and can be replayed in the gallery", async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("html")).toHaveClass(/kinetic/);
+  await page.evaluate(() => document.fonts.ready);
+  const travel = (fraction: number) => page.evaluate(fraction => {
+    const top = document.querySelector("#features")!.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: fraction * (top - document.querySelector(".masthead")!.clientHeight), behavior: "instant" });
+  }, fraction);
+  const video = page.locator(".flight video");
+  await expect(video).toHaveCount(0);
+  const supported = await page.evaluate(() => !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'));
+  await travel(.68);
+  if (supported) {
+    await expect(video).toHaveCSS("opacity", "1");
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.seeking ? 0 : v.currentTime)).toBeGreaterThan(2.7);
+    await travel(.32);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.seeking ? 5 : v.currentTime)).toBeLessThan(2);
+    await expect(video).toHaveJSProperty("paused", true);
+  }
+  await center(page, ".gallery");
+  await expect(page.locator(".tour")).toHaveClass(/landed/);
+  await page.locator("[data-preview=chat]").press("Space");
+  if (supported) await expect(page.locator("#screen-chat video")).toHaveCSS("opacity", "1");
+  await page.locator("[data-preview=images]").press("Enter");
+  await expect(page.locator("#screen-chat video")).toHaveCount(0);
+  if (supported) await expect(page.locator("#screen-images video")).toHaveCSS("opacity", "1");
+  await page.locator("[data-preview=library]").press("Enter");
+  await expect(page.locator(".slides video")).toHaveCount(0);
+});
+
+test("image playback yields to the slider and each topic selects its own recording", async ({ page }) => {
+  await page.goto("./");
+  await center(page, ".comparison");
+  const replay = page.locator(".play-creation");
+  const supported = await replay.isVisible();
+  if (supported) {
+    await expect(page.locator(".comparison video")).toHaveCSS("opacity", "1");
+    await replay.press("Space");
+    await expect(replay).toHaveText("Play image creation");
+    await replay.press("Enter");
+    await expect(replay).toHaveText("Stop image preview");
+  }
+  await page.getByRole("slider").press("Home");
+  await expect(page.locator(".comparison video")).toHaveCount(0);
+  await center(page, ".graph-screen");
+  for (const topic of ["botany", "cinema", "space", "ocean"]) {
+    const button = page.locator('[aria-controls="chats-' + topic + '"]');
+    await button.press("Space");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".graph-screen img")).toHaveAttribute("src", "assets/previews/" + topic + ".webp");
+    await expect(page.locator(".notes > :not([hidden])")).toHaveAttribute("id", "chats-" + topic);
+    if (supported) await expect(page.locator(".graph-screen video")).toHaveCSS("opacity", "1");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".graph-screen video")).toHaveCount(0);
+  await expect(page.getByRole("slider")).toHaveValue("0");
 });
 
 test("the interactive examples preserve input and report exact sizes", async ({ page }) => {
@@ -190,6 +249,12 @@ test("reduced motion skips GSAP, and the page reflows without horizontal scroll"
   await page.locator('#navigation a[href="#models"]').click();
   await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".catalog")).toBeInViewport();
+  await page.locator("[data-preview=images]").press("Space");
+  await center(page, ".comparison");
+  await center(page, ".graph-screen");
+  await page.locator('[aria-controls="chats-space"]').press("Space");
+  await expect(page.locator(".graph-screen img")).toHaveAttribute("src", "assets/previews/space.webp");
+  expect(requests.filter(url => url.endsWith(".mp4") || url.endsWith(".gif"))).toEqual([]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect(page.locator("html")).toHaveClass(/kinetic/);
 });

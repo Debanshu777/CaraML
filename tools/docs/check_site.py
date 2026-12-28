@@ -35,7 +35,7 @@ class Page(HTMLParser):
             self.headings += 1
         if attrs.get("id"):
             self.ids.add(attrs["id"])
-        for key in ("href", "src", "data-src", "poster"):
+        for key in ("href", "src", "data-src", "poster", "data-poster"):
             if attrs.get(key):
                 self.links.append(attrs[key])
         if tag in ("img", "source") and attrs.get("srcset"):
@@ -144,6 +144,9 @@ def main():
     if js_size > 28 * 1024 or bundle > 760 * 1024:
         errors.append(f"Landing budget exceeded: {js_size} gzip JS bytes, {bundle} total asset bytes")
     print(f"Landing assets: {js_size:,} gzip JS bytes, {bundle:,} bytes including images and fonts.")
+    for preview in (SITE / "assets/previews").glob("*"):
+        if preview.stat().st_size > 320 * 1024:
+            errors.append(f"Preview exceeds 320 KiB: {preview.name}")
     for family in ("bricolage_grotesque", "dm_sans"):
         if not (SITE / f"assets/fonts/{family}_OFL.txt").is_file():
             errors.append(f"Missing font license for {family}")

@@ -49,7 +49,7 @@ for (const stage of ["projection", "result"]) {
   const name = "chat-image-" + stage;
   await sharp(shots + name + ".png").extract({ left: 18, top: 206, width: 354, height: 354 })
     .webp({ quality: stage === "result" ? 70 : 81, effort: 5, smartSubsample: true })
-    .toFile(`${outdir}/${name}.webp`);
+    .toFile(`${outdir}/${name}-square.webp`);
 }
 
 const settings = {

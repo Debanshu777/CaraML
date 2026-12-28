@@ -38,15 +38,15 @@ git diff --check
 python tools/docs/preview_site.py
 ```
 
-Open [the production preview](http://127.0.0.1:8765/CaraML/). The tests use their own server on port 8767. They cover screen changes, focus, the comparison, sample branches, the privacy preview, mobile sizes, accessibility, navigation, reduced motion and the JavaScript-free path. The checker rejects framework hydration scripts, a missing motion module, more than 28 KiB of gzipped landing JavaScript or more than 760 KiB of generated landing assets. This budget covers `landing/` and excludes shared media, guides and HTML.
+Open [the production preview](http://127.0.0.1:8765/CaraML/). The tests use their own server on port 8767. They cover screen changes, focus, the comparison, sample branches, the privacy preview, mobile sizes, accessibility, navigation, reduced motion and the JavaScript-free path. The checker rejects framework hydration scripts, a missing motion module, more than 28 KiB of gzipped landing JavaScript or more than 760 KiB of generated landing assets. This budget covers `landing/` and excludes shared media, guides and HTML. The checker also limits each file in `assets/previews/` to 320 KiB and verifies the video and poster links.
 
 The build fails on missing Markdown targets and anchors. The site checker also checks generated HTML links/assets, unique titles/descriptions, canonical URLs, social metadata, structured data, sitemap coverage, and the search index. Check the following interactions after design or media changes.
 
 - At phone and desktop widths, follow **Get started**, **Docs**, the brand link back home, and the in-page menu links. Search for “Incognito” in the guides and test both guide palettes.
-- Verify that the homepage makes no MP4 request until you select **Watch demo**. Check captions and dismiss with Escape. Verify focus returns, playback pauses and reopening resumes from the paused position. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
-- Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The phone should meet the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
+- Verify no MP4 or GIF loads on the initial homepage. The full `caraml-tour.mp4` should load only on **Watch demo**. Check captions and dismiss with Escape. Verify focus returns, playback pauses and reopening resumes from the paused position. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
+- Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The Pixel clip should seek both ways and meet its last frame in the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
 - Check the Network panel at standard and high pixel densities. The moving phone and the selected slide should use the same WebP file. Update `website/screenshots.json` if a replacement PNG has different dimensions. The guides and screenshot links keep the originals.
-- Drag the lighthouse comparison, scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
+- Start the lighthouse replay and drag the comparison to interrupt it. Scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
 - Compare all four mobile sizes with the [model guide](models.md#android-and-ios-onboarding-models). No model or app download should start.
 - Check large type, reduced motion and the hero pause control. Pointer tilt is limited to fine pointers. Reduced motion and pause keep the phone frames in place, with the gallery and comparison still interactive. With scripts disabled, check the guide links and the graph screenshot.
 
@@ -125,6 +125,28 @@ Open the PNGs in `build/app-tour/` and check labels, bottom controls and the sel
 | `graph-phone`, `graph-branch`, `graph-selected`, `graph-wide` | Keep each original name |
 
 Review the README links, image descriptions and captions together. Build the site in strict mode, run the site checker, then check the gallery on both narrow and wide screens. If you replace a device recording, update its date, model and capture notes separately.
+
+## Refresh the homepage previews
+
+The site builds from reviewed files in `docs/assets/previews/`. Only regenerate clips when a capture changes. Install the media tools and use the [JVM development environment](getting-started.md) to capture the graph without opening personal history.
+
+```bash
+python -m pip install -r tools/docs/media-requirements.txt
+./gradlew :app:composeApp:jvmTest -PcaramlVisualEvidenceDir=build/website-tour \
+  --tests '*KnowledgeGraphUiTest.recordSampleGraph*'
+python tools/docs/render_previews.py --graph build/website-tour/graph-motion
+```
+
+The test advances the Compose clock, opens each of the four sample topics, selects the first chat and returns to the overview. Review each clip and its final WebP before publishing. The following commands take separate local recordings. Adjust the paths and crop for the new sources.
+
+```bash
+python tools/docs/render_previews.py --chat build/web-review/captures/moon.mp4
+python tools/docs/render_previews.py --image build/chat-preview/CaraML-lighthouse.mp4
+```
+
+For chat, use a temporary sample conversation. The current crop assumes a 1080 × 2424 Pixel 9 recording with Send near one second. The encoder takes 2.36 seconds from 0.26 seconds, slows it down, sets a keyframe at least every eight frames and saves the last frame as `chat-moon.png`. Inspect every frame for private data, notifications and system UI. Keep raw captures out of Git and update the [device notes](capture-archive.md#pixel-9-homepage-reply).
+
+For image creation, use the 390 × 756 [Compose replay](development.md#composer-and-reply-control-regressions) with SD-Turbo preview frames. The encoder also makes the optional GIF linked from the [app tour](demo.md#homepage-previews). Keep the 354 × 354 crop in `website/styles/scenes.css` aligned with `website/scripts/prepare.mjs`. Check the comparison handle returns after the last frame.
 
 ## Render the website walkthrough
 

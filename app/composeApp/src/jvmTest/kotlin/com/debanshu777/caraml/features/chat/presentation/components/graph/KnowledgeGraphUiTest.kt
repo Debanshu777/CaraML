@@ -163,6 +163,37 @@ class KnowledgeGraphUiTest {
         saveModelHubEvidence("graph-selected.png", "graph-root")
     }
 
+    // Opt-in capture for the website. Use the real topic transition and the same
+    // four groups as the picker, without reading an installed app's chat history.
+    @Test
+    fun recordSampleGraph() {
+        if (System.getenv("CARAML_VISUAL_EVIDENCE_DIR").isNullOrBlank()) return
+        runComposeUiTest {
+            val topics = listOf("botany", "space", "ocean", "cinema")
+            val chats = sample.filter { it.tags in topics }
+            mainClock.autoAdvance = false
+            setContent { Graph(chats, dark = true, reduceMotion = false) }
+            mainClock.advanceTimeBy(400)
+            for (topic in topics) {
+                var index = 0
+                fun frames(count: Int) = repeat(count) {
+                    mainClock.advanceTimeBy(48)
+                    saveModelHubEvidence("graph-motion/$topic/${index++}.png", "graph-root")
+                }
+                frames(10)
+                onNodeWithText(topic).assertIsDisplayed().performClick()
+                frames(24)
+                onNodeWithText(chats.first { it.tags == topic }.title).assertIsDisplayed().performClick()
+                frames(24)
+                onNodeWithText("Open chat").assertIsDisplayed()
+                onNodeWithContentDescription("Clear selection").performClick()
+                onNodeWithContentDescription("Back").performClick()
+                mainClock.advanceTimeBy(400)
+                onNodeWithTag("knowledge-graph-canvas").assertIsDisplayed()
+            }
+        }
+    }
+
     @Composable
     private fun Graph(
         chats: List<ChatThread>,

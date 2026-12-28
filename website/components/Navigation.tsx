@@ -13,8 +13,8 @@ export function Header({ source }: { source: string }) {
         <Brand />
         <nav id="navigation" aria-label="Main">
           <a href="#features">Features</a>
-          <a href="#privacy">Privacy</a>
           <a href="#models">Models</a>
+          <a href="#privacy">Privacy</a>
           <a href="docs/">Docs <Icon name="up-right" /></a>
         </nav>
         <a className="github" href={source}><Icon name="github" /> GitHub</a>

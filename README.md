@@ -166,7 +166,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- The [website](website/README.md) serves screenshots sized for your display, underlines the selected topic and keeps the phone tour and mobile menu in keyboard order. The Pages workflow checks both the homepage and [searchable guides](docs/docs.md) in Chromium and WebKit.
+- The [website](https://debanshu777.github.io/CaraML/) follows a Pixel 9 reply as you scroll, shows the desktop catalog beside the phone, and lets you try four graph branches. [Watch the lighthouse take shape](docs/assets/previews/lighthouse.gif) or [read the capture notes](docs/demo.md#homepage-previews).
 - Download tests now wait for the client to record partial transfers before the test server continues.
 - The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
