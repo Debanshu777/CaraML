@@ -2,7 +2,6 @@
 const topics = [
   {
     label: "Ocean", chats: ['Coral reefs', 'Sea glass', 'Tide pools', 'Kelp forests'],
-    path: "M500 180 C310 180 326 71 152 71",
     picture: <>
       <circle cx="73" cy="24" r="16" fill="#ffb071"/>
       <path d="M3 75C38 66 19 4 64 21 24 25 74 98 97 56 85 96 26 98 3 75Z" fill="#699e98"/>
@@ -13,7 +12,6 @@ const topics = [
   },
   {
     label: "Botany", chats: ['Wildflowers', 'Pollination', 'Fern study', 'Pine needles'],
-    path: "M500 180 C688 180 659 71 845 71",
     picture: <>
       <path d="M53 49q-9 14 3 44" stroke="#c6d998" strokeWidth="5" strokeLinecap="round"/>
       <path d="M52 85Q23 86 15 61q27-4 37 24M51 76q30-2 32-26-30 0-32 26" fill="#a9c789"/>
@@ -26,7 +24,6 @@ const topics = [
   },
   {
     label: "Space", chats: ['Solar flares', 'Aurora', 'Moon atlas', 'Night sky'],
-    path: "M500 180 C296 180 301 270 108 270",
     picture: <>
       <g transform="rotate(-24 50 50)">
         <ellipse cx="50" cy="50" rx="51" ry="12" stroke="#fbefbd" strokeWidth="5"/>
@@ -39,7 +36,6 @@ const topics = [
   },
   {
     label: "Cinema", chats: ['Storyboards', 'Long takes', 'Film grain', 'Color timing'],
-    path: "M500 180 C697 180 700 270 892 270",
     picture: <>
       <g transform="rotate(10 50 50)">
         <rect x="9" y="36" width="82" height="53" rx="7" fill="#d4ddb8"/>
@@ -58,33 +54,25 @@ const topics = [
 export function Topics() {
   return (
     <div className="topics" hidden>
-      <svg className="branches" viewBox="0 0 1000 360" preserveAspectRatio="none" fill="none" aria-hidden="true">
-        {topics.map(({label, path}) => <path key={label} d={path} pathLength="1" className={label === "Botany" ? "selected" : ""} />)}
-      </svg>
       <div className="topics-controls" role="group" aria-label="Choose a sample topic">
         {topics.map(({label, picture}) => (
           <button key={label} className="topic" type="button"
             data-src={`assets/previews/${label.toLowerCase()}.mp4`}
             data-poster={`assets/previews/${label.toLowerCase()}.webp`}
-            aria-pressed={label === "Botany"} aria-controls={"chats-" + label.toLowerCase()}>
+            aria-pressed="false" aria-controls={"chats-" + label.toLowerCase()}>
             <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">{picture}</svg>
             {label}
           </button>
         ))}
       </div>
-      <div className="topic-stack">
-        <div className="graph-screen">
-          <img src="assets/previews/botany.webp" width="390" height="760" loading="lazy" alt="" />
-        </div>
-        <div className="notes" aria-live="polite" aria-atomic="true">
-          {topics.map(({label, chats}) => (
-            <div key={label} id={"chats-" + label.toLowerCase()} hidden={label !== "Botany"}>
-              <strong>{label} · {chats[0]} selected</strong>
-              {label === "Botany" && <p>Field notes on meadow flowers and their pollinators.</p>}
-              <ul>{chats.map(title => <li key={title}>{title}</li>)}</ul>
-            </div>
-          ))}
-        </div>
+      <div className="notes" aria-live="polite" aria-atomic="true">
+        {topics.map(({label, chats}) => (
+          <div key={label} id={"chats-" + label.toLowerCase()} hidden>
+            <strong>{label} · {chats[0]} selected</strong>
+            {label === "Botany" && <p>Field notes on meadow flowers and their pollinators.</p>}
+            <ul>{chats.map(title => <li key={title}>{title}</li>)}</ul>
+          </div>
+        ))}
       </div>
     </div>
   );

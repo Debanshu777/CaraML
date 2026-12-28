@@ -8,7 +8,7 @@ const motion = document.querySelector('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-width: 759px)');
 
-const previews = createPreviews(hero, reduced);
+const previews = createPreviews(hero, reduced, compact);
 
 function setMenu(open) {
   navigation.inert = compact.matches && !open;
@@ -58,17 +58,6 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {
     hero.classList.toggle('offscreen', !entry.isIntersecting);
   }).observe(hero);
-  const sections = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const link = header.querySelector('a[href="#' + entry.target.id + '"]');
-      if (entry.isIntersecting) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    }
-  }, { rootMargin: '-25% 0px -60% 0px' });
-  for (const link of header.querySelectorAll('nav a[href^="#"]')) {
-    sections.observe(document.querySelector(link.hash));
-  }
-
   const entrance = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -77,7 +66,7 @@ if ('IntersectionObserver' in window) {
       entrance.unobserve(entry.target);
     }
   }, { rootMargin: '0px 0px -5% 0px' });
-  for (const section of document.querySelectorAll('.compare .copy, .privacy .copy, .catalog .introduction, .models .wrap, .platforms-section .split, .faq > *, .closing > :not(.coda)')) {
+  for (const section of document.querySelectorAll('.compare, .privacy .copy, .models .wrap, .platforms-section .split, .faq > *, .closing > :not(.coda)')) {
     if (reduced.matches || section.getBoundingClientRect().top < innerHeight) continue;
     section.classList.add('waiting');
     entrance.observe(section);
@@ -176,22 +165,17 @@ slides.addEventListener('keydown', event => {
 
 const slider = document.querySelector('.comparison input');
 const before = document.querySelector('.before');
-const handle = document.querySelector('.handle');
-slider.hidden = before.hidden = handle.hidden = false;
+const creation = document.querySelector('.creation-screen');
+slider.parentElement.hidden = before.hidden = false;
 document.querySelector('.drag-hint').hidden = false;
 function reveal() {
   const percent = slider.valueAsNumber;
   before.style.clipPath = 'inset(0 ' + (100 - percent) + '% 0 0)';
-  handle.style.transform = 'translateX(' + (percent - 50) + '%)';
+  before.style.setProperty('--cut', 'calc(' + percent + '% - 2px)');
   slider.setAttribute('aria-valuetext', percent + '% preview, ' + (100 - percent) + '% finished image');
 }
-// Once someone takes the handle, scrolling must never override their choice.
-let manualComparison = false;
 for (const event of ['pointerdown', 'focus', 'input']) {
-  slider.addEventListener(event, () => {
-    manualComparison = true;
-    previews.stop(slider.parentElement);
-  });
+  slider.addEventListener(event, () => previews.stop(creation));
 }
 slider.addEventListener('input', reveal);
 reveal();
@@ -230,16 +214,12 @@ updateSize();
 // A small, browsable subset of the sample graph. Keep the guide as the full example.
 const topics = document.querySelector('.topics');
 const buttons = Array.from(topics.querySelectorAll('.topic'));
-const branches = topics.querySelectorAll('.branches path');
-const graph = topics.querySelector('.graph-screen');
 function chooseTopic(index) {
-  graph.querySelector('img').src = buttons[index].dataset.poster;
-  previews.play(graph, buttons[index].dataset.src);
+  previews.topic(buttons[index]);
   buttons.forEach((button, i) => {
     const selected = i === index;
     button.setAttribute('aria-pressed', String(selected));
     document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
-    branches[i].classList.toggle('selected', selected);
   });
 }
 buttons.forEach((button, i) => button.addEventListener('click', () => chooseTopic(i)));
@@ -249,6 +229,10 @@ const disguise = document.querySelector('.disguise');
 const incognito = disguise.querySelector('[role=switch]');
 incognito.addEventListener('click', () => {
   const enabled = incognito.getAttribute('aria-checked') !== 'true';
+  const phone = document.querySelector('.private-screen');
+  previews.stop(phone);
+  const still = phone.querySelector('img');
+  still.src = enabled ? still.dataset.end : still.dataset.poster;
   disguise.classList.remove('pending');
   disguise.dataset.private = String(enabled);
   incognito.setAttribute('aria-checked', String(enabled));
@@ -262,20 +246,7 @@ async function enableMotion() {
   reduced.removeEventListener('change', enableMotion);
   try {
     const { startMotion } = await import('./motion.js');
-    startMotion({
-      header, hero, motion, reduced, compact, topics, planner, disguise, previews,
-      setPreview(percent) {
-        if (manualComparison || slider.valueAsNumber === percent) return;
-        slider.value = percent;
-        reveal();
-      },
-      restorePreview() {
-        if (!manualComparison) {
-          slider.value = slider.defaultValue;
-          reveal();
-        }
-      },
-    });
+    startMotion({ header, hero, motion, reduced, compact, topics, planner, disguise, previews });
   } catch (error) {
     document.documentElement.classList.remove('kinetic');
     motion.hidden = true;

@@ -10,7 +10,7 @@ These dated recordings and screenshots preserve the context of each capture. Use
 
 ## Pixel 9 homepage reply
 
-On 28 December 2026, CaraML on a Pixel 9 ran SmolLM2 135M in Incognito with the sample prompt “Write a haiku about the moon.” The [short recording](assets/previews/reply.mp4) shows Send, the streamed reply, then the copy and read-aloud controls. System bars were cropped out and playback was slowed for readability. The gallery uses the [last frame](assets/screenshots/chat-moon.png).
+On 28 December 2026, a Pixel 9 ran SmolLM2 135M in Incognito with the sample prompt “Write a haiku about the moon.” The [short recording](assets/previews/reply.mp4) joins two takes at the filled composer before Send. It starts with the [default Chat screen](assets/screenshots/pixel-welcome.png) and ends with the [reply and its controls](assets/screenshots/chat-moon.png). Both stills come from the encoded clip. The [Downloads recording](assets/previews/downloads.mp4) filters three installed models to two matching copies. The [Incognito recording](assets/previews/incognito.mp4) shows the switch from a saved chat to a temporary one. The recordings omit system bars and use edited timing.
 
 ## Published walkthrough
 

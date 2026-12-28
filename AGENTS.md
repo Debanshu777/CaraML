@@ -138,7 +138,7 @@ Before handing off a change:
 | UI flows, demo, screenshots, or artwork | `docs/demo.md`, affected guides/media and capture notes; use actual app captures for app behavior |
 | Documentation tooling or publishing | `docs/maintaining-docs.md` |
 
-For website layout, motion and deployment, see [website/README.md](website/README.md). For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. For short app recordings, follow [Refresh the homepage previews](docs/maintaining-docs.md#refresh-the-homepage-previews). Keep dated device evidence in the [capture archive](docs/capture-archive.md).
+For website layout, motion and deployment, see [website/README.md](website/README.md). For current README and website screenshots, follow [Refresh the app tour](docs/maintaining-docs.md#refresh-the-app-tour). Use the shared dark-mode Compose captures with sample data. For short app recordings, follow [Refresh the homepage previews](docs/maintaining-docs.md#refresh-the-homepage-previews). Regenerate the starting and ending stills with the same `--phone` command as the recording. Keep dated device evidence in the [capture archive](docs/capture-archive.md).
 
 With Node 22.13+ and the Python environment from [Local preview](docs/maintaining-docs.md#local-preview), validate the combined site from the repository root. Install Chromium and WebKit as described there for website tests.
 

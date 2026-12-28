@@ -9,15 +9,17 @@ Start with a local model, send a message and find it again later. Swipe through 
 
 ## Homepage previews
 
-Scroll down the [homepage](index.md) to follow a reply on a Pixel 9. Scroll back to rewind it. Choose **Ask a question** to watch the chat again or **Create an image** to follow a lighthouse from a prompt to a finished picture. The next section shows the model catalog on macOS or Linux beside Downloads on a phone.
+Scroll down the [homepage](index.md) to follow one phone through CaraML. Scroll back during the opening conversation to rewind it. Choose **Ask a question** or **Create an image** to replay a clip in the gallery.
 
-- [Pixel 9 chat](assets/previews/reply.mp4) · A local SmolLM2 135M model answers “Write a haiku about the moon.” The [device recording](capture-archive.md#pixel-9-homepage-reply) shows a temporary chat.
-- [Image creation](assets/previews/lighthouse.mp4) · The shared Compose screen shows four SD-Turbo steps. [Download the lighthouse GIF](assets/previews/lighthouse.gif) to share it.
-- **Knowledge graph** · Choose Ocean, Botany, Space or Cinema to follow a branch and see the first saved chat. The clips use the app’s graph with sample data.
+- [Pixel 9 chat](assets/previews/reply.mp4) · Start on the default Chat screen, turn on Incognito and ask SmolLM2 135M to write a haiku about the moon.
+- [Downloads](assets/previews/downloads.mp4) · See the installed models, then search for SmolLM2. Compare the phone with the desktop catalog for macOS and Linux.
+- [Image creation](assets/previews/lighthouse.mp4) · Follow a lighthouse prompt through four SD-Turbo steps in the Images workspace. [Download the lighthouse GIF](assets/previews/lighthouse.gif) to share it.
+- [Knowledge graph](assets/previews/botany.mp4) · The overview opens into Botany and then Wildflowers automatically. Choose Ocean, Botany, Space or Cinema to explore the sample chats.
+- [Incognito](assets/previews/incognito.mp4) · Watch a temporary chat start. The preview switch on the website leaves your app settings alone.
 
-The silent previews use edited timing. For measured inference speeds, see [benchmarks](benchmarks.md). Pause animations or enable reduced motion for stills. You can still drag the image comparison and select topics.
+The [Pixel 9 recordings](capture-archive.md#pixel-9-homepage-reply) and shared Compose previews are silent and use edited timing. For measured inference speeds, see [benchmarks](benchmarks.md). Pause animations or enable reduced motion for stills. You can still drag the image comparison and select topics.
 
-Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG. The underlined topic matches the branch on screen. Moving the comparison slider stops its replay and keeps the position you choose.
+Use Tab to focus the phone, then press the left or right arrow to change screens. You can also press Enter or Space on a preview title. The homepage picks a screenshot size for your display. Select the screenshot in the gallery to open the original PNG. After you choose a topic, its name is underlined and its chats appear below it. Moving the comparison slider stops its replay and keeps the position you choose.
 
 ## Video walkthrough
 

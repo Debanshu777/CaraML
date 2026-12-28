@@ -1,7 +1,7 @@
 // Only the timeline engine is needed. A passive scroll handler supplies progress.
 import gsap from 'gsap/gsap-core';
 
-export function startMotion({ header, hero, motion, reduced, compact, topics, planner, disguise, previews, setPreview, restorePreview }) {
+export function startMotion({ header, hero, motion, reduced, compact, topics, planner, disguise, previews }) {
   // Keep both endpoints in normal flow. Only the layer between them moves.
   // No scroll interception, timers or per-frame layout measurements.
   const pointer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -10,7 +10,6 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
   const stage = document.querySelector('.showcase');
   const flight = stage.querySelector('.flight');
   const transit = stage.querySelector('.transit');
-  const welcome = flight.querySelector('.screen img');
   const arrival = flight.querySelector('.arrival');
   const ideas = Array.from(stage.querySelectorAll('.idea'));
   const ribbon = hero.querySelector('.ribbon');
@@ -19,7 +18,7 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
   const tour = document.querySelector('.tour');
   const dock = tour.querySelector('.dock');
   const halo = tour.querySelector('.halo');
-  const comparison = document.querySelector('.comparison');
+  const gallery = tour.querySelector('.gallery');
   const closing = document.querySelector('.closing');
 
   function ramp(value, from, to) {
@@ -52,6 +51,8 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
     // interactive phone. Account for the fixed header and scroll rounding.
     const bar = header.offsetHeight;
     const anchor = tour.getBoundingClientRect().top + scrollY - bar;
+    // Measure the resting slot, even when sticky positioning has moved the dock.
+    target.y = anchor + bar + gallery.offsetHeight / 2;
     const centered = target.y - (innerHeight + bar) / 2;
     path = {
       start,
@@ -59,7 +60,6 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
       dx: target.x - origin.x,
       dy: target.y - origin.y,
       scale: target.width / origin.width,
-      picture: center(comparison).y,
       graph: center(topics).y,
       close: center(closing).y,
       catalog: center(catalog).y,
@@ -90,10 +90,9 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
     .to(state, { scatter: 1, duration: .54 }, 0)
     .to(state, { ink: 0, duration: .34 }, .08);
 
-  const display = { desktop: 0, phone: 0 };
+  const display = { desktop: 0 };
   const catalogReveal = gsap.timeline({ paused: true })
-    .to(display, { desktop: 1, duration: .82, ease: 'power2.out' })
-    .to(display, { phone: 1, duration: .76, ease: 'sine.inOut' }, .24);
+    .to(display, { desktop: 1, duration: .82, ease: 'power2.out' });
 
   const scatter = [[-135, -150], [135, -52], [-135, 125]];
   function travel(t) {
@@ -109,9 +108,7 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
     transit.style.opacity = state.orbit;
     transit.style.transform = 'translate3d(' + path.dx * cross + 'px,' + path.dy * state.y + 'px,0)' +
       ' rotate(' + (6 - t * 54) + 'deg) scale(' + (.75 + turn * .25) + ')';
-    welcome.style.transform = 'translateX(' + -screen * 32 + '%)';
-    arrival.style.opacity = 1;
-    arrival.style.transform = 'translateX(' + (1 - screen) * 100 + '%)';
+    arrival.style.opacity = screen;
     if (t > .1 && previous <= .1) resetPointer();
     hero.style.setProperty('--headline', 1 - lift);
     hero.style.setProperty('--lift', -lift * 86 + 'px');
@@ -144,16 +141,14 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
     const t = ramp(scrollY, path.start, path.end);
     if (previous !== t) travel(t);
     previous = t;
-    const trace = smooth(ramp(path.graph - scrollY, innerHeight * 1.18, innerHeight * .61));
+    const trace = smooth(ramp(path.graph - scrollY, innerHeight * 1.28, innerHeight * .97));
     if (trace !== previousTrace) {
       previousTrace = trace;
       graphReveal.progress(trace);
-      topics.style.setProperty('--trace', 1 - trace);
       for (const { button, size } of growth) {
         button.style.setProperty('--bloom', size);
         button.style.setProperty('--size', .62 + .38 * size);
       }
-      topics.style.setProperty('--stack-y', (1 - trace) * 60 + 'px');
     }
     const finish = smooth(ramp(path.close - scrollY, innerHeight * 1.12, innerHeight * .62));
     if (finish !== previousClose) {
@@ -166,12 +161,8 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
       previousCatalog = depth;
       catalogReveal.progress(depth);
       catalog.style.setProperty('--desktop-y', (1 - display.desktop) * 14 + '%');
-      catalog.style.setProperty('--phone-y', (1 - display.phone) * 42 + '%');
       catalog.style.setProperty('--pitch', (1 - display.desktop) * 13 + 'deg');
-      catalog.style.setProperty('--roll', (display.phone - 1) * 10 + 'deg');
     }
-    const amount = smooth(ramp(path.picture - scrollY, innerHeight * .99, innerHeight * .51));
-    setPreview(Math.round(94 - amount * 61));
   }
 
   function schedule() {
@@ -201,14 +192,6 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
   hero.addEventListener('pointerleave', resetPointer);
   pointer.addEventListener('change', resetPointer);
 
-  // Tabbing directly into the gallery should land the phone. Afterwards, focus
-  // can stay in the gallery while the reader scrolls back to the welcome screen.
-  dock.addEventListener('focusin', () => {
-    if (active && !tour.classList.contains('landed')) {
-      dock.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }
-  });
-
   function syncMotion() {
     active = !reduced.matches && !hero.classList.contains('paused');
     document.documentElement.classList.toggle('kinetic', active);
@@ -217,9 +200,8 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
       dirty = true;
       draw();
     } else {
-      for (const element of [flight, transit, welcome, arrival, halo, ribbon, stars, sky, ...ideas]) element.removeAttribute('style');
+      for (const element of [flight, transit, arrival, halo, ribbon, stars, sky, ...ideas]) element.removeAttribute('style');
       previews.pause();
-      restorePreview();
     }
   }
   motion.hidden = false;
@@ -234,7 +216,7 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
   window.addEventListener('pageshow', relayout);
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(relayout);
-    for (const el of [hero, tour, dock, comparison, topics, catalog, document.body]) observer.observe(el);
+    for (const el of [hero, tour, dock, gallery, topics, catalog, document.body]) observer.observe(el);
   }
   if ('IntersectionObserver' in window) {
     const unveil = new IntersectionObserver(entries => {

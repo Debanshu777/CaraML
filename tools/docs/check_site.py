@@ -35,7 +35,7 @@ class Page(HTMLParser):
             self.headings += 1
         if attrs.get("id"):
             self.ids.add(attrs["id"])
-        for key in ("href", "src", "data-src", "poster", "data-poster"):
+        for key in ("href", "src", "data-src", "poster", "data-poster", "data-end"):
             if attrs.get(key):
                 self.links.append(attrs[key])
         if tag in ("img", "source") and attrs.get("srcset"):

@@ -59,13 +59,13 @@ test("the desktop hero uses a responsive screenshot without fetching the origina
   await page.setViewportSize({ width: 1350, height: 940 });
   const requests: string[] = [];
   page.on("request", request => {
-    if (request.url().includes("chat-ribbon-welcome")) requests.push(request.url());
+    if (request.url().includes("pixel-welcome")) requests.push(request.url());
   });
   await page.goto("./");
   const hero = page.locator(".flight img").first();
   await hero.evaluate((image: HTMLImageElement) => image.decode());
   expect(requests).toHaveLength(1);
-  expect(requests[0]).toMatch(/chat-ribbon-welcome-(304|320)\.webp$/);
+  expect(requests[0]).toMatch(/pixel-welcome-(304|320)\.webp$/);
 });
 
 test("skip link, navigation and collapsed menu keep a logical focus order", async ({ page, browserName }) => {
@@ -173,21 +173,83 @@ test("the Pixel recording seeks with scroll and can be replayed in the gallery",
   await expect(page.locator(".slides video")).toHaveCount(0);
 });
 
+test("one phone follows Downloads, full image creation, graph and Incognito in both directions", async ({ page }) => {
+  const clips: string[] = [];
+  page.on("request", request => {
+    if (request.url().endsWith(".mp4")) clips.push(request.url().split("/").at(-1)!);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  await expect(page.locator("html")).toHaveClass(/kinetic/);
+  await page.evaluate(() => document.fonts.ready);
+  const phone = page.locator(".dock");
+  const visit = async (selector: string, panel: string) => {
+    await page.locator(selector).evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(phone.locator(".panel.active")).toHaveClass(new RegExp(panel));
+    await expect(phone.locator(".slides")).toHaveJSProperty("inert", true);
+    await expect(phone).toBeInViewport({ ratio: 1 });
+  };
+  await visit(".catalog", "pocket");
+  const supported = await page.locator(".play-downloads").isVisible();
+  const downloads = phone.locator(".pocket");
+  if (supported) {
+    await expect(downloads.locator("video")).toHaveCSS("opacity", "1");
+    expect(clips).toEqual(["downloads.mp4"]);
+    await page.locator(".play-downloads").press("Space");
+    await expect(downloads.locator("video")).toHaveCount(0);
+    await page.locator(".play-downloads").press("Enter");
+    await expect(downloads.locator("video")).toHaveCSS("opacity", "1");
+    expect(clips).toEqual(["downloads.mp4"]);
+  }
+  const position = (await phone.boundingBox())!;
+  await visit(".compare", "creation-screen");
+  await expect(downloads.locator("video")).toHaveCount(0);
+  if (supported) await expect(phone.locator(".creation-screen video")).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("slider")).toHaveValue("0");
+  await visit(".connected", "graph-screen");
+  await expect(phone.locator(".graph-screen img")).toHaveAttribute("src", /overview\.webp$/);
+  await expect(page.locator(".topic[aria-pressed=true]")).toHaveCount(0);
+  if (supported) {
+    await expect(phone.locator(".graph-screen video")).toHaveCSS("opacity", "1");
+    expect(clips.at(-1)).toBe("botany.mp4");
+    await expect.poll(() => phone.locator(".tap").evaluate(el => el.getAnimations().length)).toBe(1);
+  }
+  await visit(".privacy", "private-screen");
+  if (supported) await expect(phone.locator(".private-screen video")).toHaveCSS("opacity", "1");
+  await page.getByRole("switch").press("Space");
+  await expect(phone.locator(".private-screen img")).toHaveAttribute("src", /incognito\.webp$/);
+  await expect(phone.locator(".private-screen video")).toHaveCount(0);
+  await center(page, ".topics");
+  await expect(phone.locator(".graph-screen")).toHaveClass(/active/);
+  const topics = (await page.locator(".topics").boundingBox())!;
+  const gallery = (await page.locator(".gallery").boundingBox())!;
+  expect(topics.y).toBeGreaterThanOrEqual(gallery.y + gallery.height);
+  await page.locator("[aria-controls=chats-ocean]").click();
+  await expect(page.locator("#chats-ocean")).toBeVisible();
+  expect((await phone.boundingBox())!.y).toBeCloseTo(position.y, 0);
+  await visit(".privacy", "private-screen");
+  await expect(page.getByRole("switch")).not.toBeChecked();
+  await expect(phone.locator(".private-screen img")).toHaveAttribute("src", /incognito\.webp$/);
+  await page.setViewportSize({ width: 940, height: 450 });
+  await center(page, ".catalog-stage");
+  await expect(phone.locator(".handset")).toBeInViewport({ ratio: 1 });
+});
+
 test("image playback yields to the slider and each topic selects its own recording", async ({ page }) => {
   await page.goto("./");
   await center(page, ".comparison");
   const replay = page.locator(".play-creation");
   const supported = await replay.isVisible();
   if (supported) {
-    await expect(page.locator(".comparison video")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".creation-screen video")).toHaveCSS("opacity", "1");
     await replay.press("Space");
     await expect(replay).toHaveText("Play image creation");
     await replay.press("Enter");
     await expect(replay).toHaveText("Stop image preview");
   }
   await page.getByRole("slider").press("Home");
-  await expect(page.locator(".comparison video")).toHaveCount(0);
-  await center(page, ".graph-screen");
+  await expect(page.locator(".creation-screen video")).toHaveCount(0);
+  await center(page, ".topics");
   for (const topic of ["botany", "cinema", "space", "ocean"]) {
     const button = page.locator('[aria-controls="chats-' + topic + '"]');
     await button.press("Space");
@@ -251,7 +313,7 @@ test("reduced motion skips GSAP, and the page reflows without horizontal scroll"
   await expect(page.locator(".catalog")).toBeInViewport();
   await page.locator("[data-preview=images]").press("Space");
   await center(page, ".comparison");
-  await center(page, ".graph-screen");
+  await center(page, ".topics");
   await page.locator('[aria-controls="chats-space"]').press("Space");
   await expect(page.locator(".graph-screen img")).toHaveAttribute("src", "assets/previews/space.webp");
   expect(requests.filter(url => url.endsWith(".mp4") || url.endsWith(".gif"))).toEqual([]);

@@ -44,9 +44,9 @@ The build fails on missing Markdown targets and anchors. The site checker also c
 
 - At phone and desktop widths, follow **Get started**, **Docs**, the brand link back home, and the in-page menu links. Search for “Incognito” in the guides and test both guide palettes.
 - Verify no MP4 or GIF loads on the initial homepage. The full `caraml-tour.mp4` should load only on **Watch demo**. Check captions and dismiss with Escape. Verify focus returns, playback pauses and reopening resumes from the paused position. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
-- Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The Pixel clip should seek both ways and meet its last frame in the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
+- Scroll from the hero to **Features**, reverse halfway, then resize and return. Check the default Pixel screen, wallpaper and framing against the first video frame and the reply against the last. Select another gallery screen, then scroll back and verify it travels with the phone.
 - Check the Network panel at standard and high pixel densities. The moving phone and the selected slide should use the same WebP file. Update `website/screenshots.json` if a replacement PNG has different dimensions. The guides and screenshot links keep the originals.
-- Start the lighthouse replay and drag the comparison to interrupt it. Scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
+- Follow the same handset through Downloads, Images, the graph and Incognito. Check the installed list appears before the search. Replay image creation and check the full prompt, progress and result. Drag the comparison to stop playback and check the chosen position survives scrolling away. Let the graph open Botany from the overview, then try each topic. Switch the Incognito preview with Space and return to verify the selection. Repeat at phone width and in short landscape windows.
 - Compare all four mobile sizes with the [model guide](models.md#android-and-ios-onboarding-models). No model or app download should start.
 - Check large type, reduced motion and the hero pause control. Pointer tilt is limited to fine pointers. Reduced motion and pause keep the phone frames in place, with the gallery and comparison still interactive. With scripts disabled, check the guide links and the graph screenshot.
 
@@ -137,16 +137,18 @@ python -m pip install -r tools/docs/media-requirements.txt
 python tools/docs/render_previews.py --graph build/website-tour/graph-motion
 ```
 
-The test advances the Compose clock, opens each of the four sample topics, selects the first chat and returns to the overview. Review each clip and its final WebP before publishing. The following commands take separate local recordings. Adjust the paths and crop for the new sources.
+The test advances the Compose clock, opens each sample topic, selects its first chat and returns to the overview. The encoder holds the overview for an extra second. Review the tap location and timing in `website/client/previews.js` against each clip. Check the overview and selected WebPs. For the phone and Images clips, adjust these local paths and the crop and timing in the encoder to match new recordings.
 
 ```bash
-python tools/docs/render_previews.py --chat build/web-review/captures/moon.mp4
+python tools/docs/render_previews.py --phone \
+  build/web-review/pixel/full-chat.mp4 build/web-review/captures/moon.mp4 \
+  build/web-review/pixel/downloads.mp4 build/web-review/pixel/private.mp4
 python tools/docs/render_previews.py --image build/chat-preview/CaraML-lighthouse.mp4
 ```
 
-For chat, use a temporary sample conversation. The current crop assumes a 1080 × 2424 Pixel 9 recording with Send near one second. The encoder takes 2.36 seconds from 0.26 seconds, slows it down, sets a keyframe at least every eight frames and saves the last frame as `chat-moon.png`. Inspect every frame for private data, notifications and system UI. Keep raw captures out of Git and update the [device notes](capture-archive.md#pixel-9-homepage-reply).
+Record the default Chat screen, a temporary reply, Downloads before and during a search, and the Incognito switch. The current crop removes system bars from 1080 × 2424 Pixel 9 recordings. The encoder joins 3.54 seconds of the opening take with 1.88 seconds of the reply take starting at 0.65 seconds, matching the filled composer. It encodes 14 frames per second with a keyframe every second, then extracts `pixel-welcome.png` and `chat-moon.png` from that clip. It also saves the first and last stills for Downloads and Incognito. Inspect every frame for personal data and notifications. Keep raw captures out of Git and update the [device notes](capture-archive.md#pixel-9-homepage-reply).
 
-For image creation, use the 390 × 756 [Compose replay](development.md#composer-and-reply-control-regressions) with SD-Turbo preview frames. The encoder also makes the optional GIF linked from the [app tour](demo.md#homepage-previews). Keep the 354 × 354 crop in `website/styles/scenes.css` aligned with `website/scripts/prepare.mjs`. Check the comparison handle returns after the last frame.
+For image creation, use the 390 × 756 [Compose replay](development.md#composer-and-reply-control-regressions) with SD-Turbo preview frames. The encoder also makes the optional GIF linked from the [app tour](demo.md#homepage-previews). Keep the 354 × 354 crop in `website/styles/scenes.css` aligned with `website/scripts/prepare.mjs`. Check the square preview lines up with the result inside the full workspace when you move the slider.
 
 ## Render the website walkthrough
 

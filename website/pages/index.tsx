@@ -45,7 +45,7 @@ export default function Home({ horizon, revision }: InferGetStaticPropsType<type
       applicationCategory: "ProductivityApplication",
       operatingSystem: ["Android", "iOS", "macOS", "Linux"],
       featureList: ["Offline chat", "Image generation", "Local chat search", "Mobile dictation", "English read-aloud"],
-      screenshot: canonical + "assets/screenshots/chat-ribbon-welcome.png",
+      screenshot: canonical + "assets/screenshots/pixel-welcome.png",
       softwareHelp: { "@type": "TechArticle", name: "CaraML documentation", url: canonical + "docs/" },
     },
   };
@@ -77,12 +77,13 @@ export default function Home({ horizon, revision }: InferGetStaticPropsType<type
       <main id="main" tabIndex={-1}>
         <div className="journey">
           <Hero horizon={horizon} />
-          <Tour />
+          <Tour>
+            <Catalog />
+            <Comparison />
+            <Connections />
+            <Privacy />
+          </Tour>
         </div>
-        <Catalog />
-        <Comparison />
-        <Connections />
-        <Privacy />
         <Planner />
         <Platforms />
         <Questions />

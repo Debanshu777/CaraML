@@ -67,7 +67,7 @@ export function Hero({ horizon }: { horizon: string }) {
           <Ideas />
           <div className="flight">
             <Device>
-              <Screenshot name="chat-ribbon-welcome" fetchPriority="high"
+              <Screenshot name="pixel-welcome" fetchPriority="high"
                 sizes="(max-width: 759px) clamp(13rem, 54vw, 16.5rem), (max-width: 1100px) clamp(13.25rem, min(25.5vw, 31svh), 18rem), clamp(15rem, min(22.6vw, 34svh), 22rem)"
                 alt="CaraML Chat with the coral mascot, Incognito switch, message field and starter ideas" />
               <Screenshot className="arrival" fetchPriority="low" name="chat-moon" alt="" decoding="async" />
@@ -102,9 +102,9 @@ const screens = [
   },
 ] as const;
 
-export function Tour() {
+export function Tour({ children }: { children: ReactNode }) {
   return (
-    <section id="features" className="wrap split block tour" aria-labelledby="tour-heading">
+    <section id="features" className="wrap split tour" aria-label="Product tour">
       <div className="gallery" data-scene="chat">
         <div className="halo" aria-hidden="true">
           <svg viewBox="0 0 500 500" fill="none">
@@ -126,25 +126,44 @@ export function Tour() {
                 </figure>
               ))}
             </div>
+            <div className="panel pocket" data-src="assets/previews/downloads.mp4" aria-hidden="true">
+              <img data-poster="assets/previews/downloads.webp" data-end="assets/previews/downloads-end.webp" alt="" />
+            </div>
+            <div className="panel creation-screen" aria-hidden="true">
+              <Screenshot name="chat-image-result" alt="" loading="lazy" />
+              <div className="before" hidden>
+                <img src="landing/chat-image-projection-square.webp" alt="" loading="lazy" />
+              </div>
+            </div>
+            <div className="panel graph-screen" aria-hidden="true">
+              <img data-poster="assets/previews/overview.webp" alt="" />
+              <span className="tap" />
+            </div>
+            <div className="panel private-screen" data-src="assets/previews/incognito.mp4" aria-hidden="true">
+              <img data-poster="assets/previews/incognito.webp" data-end="assets/previews/incognito-end.webp" alt="" />
+            </div>
           </Device>
         </div>
       </div>
-      <div className="copy" id="what-works-today">
-        <h2 id="tour-heading">It starts with <br />an idea.</h2>
-        <div className="choices" aria-label="App previews" role="group">
-          {screens.map(({key, label, description, anchor}, i) => (
-            <a key={key} href={"demo/#" + anchor} data-preview={key}
-              aria-controls={"screen-" + key} aria-current={i === 0 ? "true" : undefined}>
-              <Icon name={key} />
-              <span>
-                <strong>{label}</strong>
-                <span className="detail" aria-hidden={i !== 0}><span>{description}</span></span>
-              </span>
-              <Icon name="arrow" />
-            </a>
-          ))}
-        </div>
-        <a className="link" href="demo/">Take the full app tour <Icon name="arrow" /></a>
+      <div className="chapters">
+        <section className="copy introduction" id="what-works-today">
+          <h2 id="tour-heading">It starts with <br />an idea.</h2>
+          <div className="choices" aria-label="App previews" role="group">
+            {screens.map(({key, label, description, anchor}, i) => (
+              <a key={key} href={"demo/#" + anchor} data-preview={key}
+                aria-controls={"screen-" + key} aria-current={i === 0 ? "true" : undefined}>
+                <Icon name={key} />
+                <span>
+                  <strong>{label}</strong>
+                  <span className="detail" aria-hidden={i !== 0}><span>{description}</span></span>
+                </span>
+                <Icon name="arrow" />
+              </a>
+            ))}
+          </div>
+          <a className="link" href="demo/">Take the full app tour <Icon name="arrow" /></a>
+        </section>
+        {children}
       </div>
     </section>
   );

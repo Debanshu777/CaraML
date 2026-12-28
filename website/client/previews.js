@@ -15,7 +15,7 @@ function source(url) {
   return sources.get(url);
 }
 
-export function createPreviews(hero, reduced) {
+export function createPreviews(hero, reduced, compact) {
   const supported = document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"');
   const enabled = () => supported && !reduced.matches && !navigator.connection?.saveData &&
     !document.hidden && !hero.classList.contains('paused');
@@ -35,52 +35,162 @@ export function createPreviews(hero, reduced) {
     return clip;
   }
 
-  const comparison = document.querySelector('.comparison');
-  const replay = document.querySelector('.play-creation');
-  const graph = document.querySelector('.graph-screen');
-  const image = document.querySelector('#screen-images');
+  const gallery = document.querySelector('.gallery');
+  const slides = gallery.querySelector('.slides');
+  const panels = [slides, ...gallery.querySelectorAll('.panel')];
+  const chapters = Array.from(document.querySelector('.chapters').children);
+  const downloads = gallery.querySelector('.pocket');
+  const creation = gallery.querySelector('.creation-screen');
+  const graph = gallery.querySelector('.graph-screen');
+  const privateScreen = gallery.querySelector('.private-screen');
+  const tap = graph.querySelector('.tap');
   const chat = document.querySelector('#screen-chat');
   const flight = document.querySelector('.flight .screen');
   const seen = new Set();
+  const replays = new Map([
+    [downloads, document.querySelector('.play-downloads')],
+    [creation, document.querySelector('.play-creation')],
+  ]);
+  creation.dataset.src = document.querySelector('#screen-images').dataset.src;
   let playing;
   function stop(host) {
     seen.add(host);
+    if (host !== playing) return;
     const clip = host.querySelector('.clip');
-    if (!clip) return;
     clip.pause();
     clip.remove();
-    if (host === comparison) replay.textContent = 'Play image creation';
+    if (clip.dataset.poster) {
+      const still = host.querySelector('img');
+      if (still.getAttribute('src') !== clip.dataset.poster) still.src = clip.dataset.poster;
+    }
+    if (host === graph) tap.getAnimations().forEach(animation => animation.cancel());
+    const button = replays.get(host);
+    if (button) button.textContent = button.dataset.label;
     playing = null;
   }
-  function play(host, url, requested = false) {
+  function play(host, url, requested = false, poster) {
     if (playing) stop(playing);
     seen.add(host);
-    if (!url || (!requested && !enabled())) return;
+    const still = host.querySelector('img');
+    if (!url || (!requested && !enabled())) {
+      if (poster) still.src = poster;
+      return;
+    }
     playing = host;
-    if (host === comparison) replay.textContent = 'Stop image preview';
-    const finish = () => { if (clip.isConnected) stop(host); };
+    const button = replays.get(host);
+    if (button) button.textContent = host === creation ? 'Stop image preview' : 'Stop search';
+    const finish = () => {
+      if (!clip.isConnected) return;
+      stop(host);
+    };
     const clip = attach(host, url, video => {
-      video.addEventListener('playing', () => { video.style.opacity = 1; }, { once: true });
+      video.addEventListener('playing', () => {
+        video.style.opacity = 1;
+        if (poster) still.src = poster;
+        if (host === graph) {
+          tap.animate([
+            { opacity: 0, scale: 1.5 }, { opacity: 1, scale: .8 }, { opacity: 0, scale: 1.7 },
+          ], { duration: 480, delay: 1190 });
+        }
+      }, { once: true });
       video.addEventListener('ended', finish, { once: true });
       video.play().catch(finish);
     }, finish);
+    if (poster) clip.dataset.poster = poster;
   }
-  replay.hidden = !supported;
-  replay.addEventListener('click', () => {
-    if (playing === comparison) stop(comparison);
-    else play(comparison, image.dataset.src, true);
-  });
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting, intersectionRatio } of entries) {
-        if (!isIntersecting && playing === target) stop(target);
-        if (intersectionRatio < .45 || seen.has(target) || !enabled()) continue;
-        if (target === graph) play(graph, document.querySelector('.topic[aria-pressed=true]').dataset.src);
-        if (target === comparison) play(comparison, image.dataset.src);
+  function topic(button) {
+    const index = button ? Array.from(button.parentElement.children).indexOf(button) : 1;
+    tap.style.left = index % 2 ? '64%' : '36%';
+    tap.style.top = index < 2 ? '41%' : '54%';
+    play(graph, (button || document.querySelector('[aria-controls="chats-botany"]')).dataset.src,
+      false, button?.dataset.poster);
+  }
+  function preview(host, requested) {
+    if (host === graph) topic();
+    else play(host, host.dataset.src, requested, host.querySelector('img').dataset.end);
+  }
+  for (const [host, button] of replays) {
+    button.hidden = !supported;
+    button.dataset.label = button.textContent;
+    button.addEventListener('click', () => {
+      if (playing === host) stop(host);
+      else preview(host, true);
+    });
+  }
+
+  // Use the middle of the readable area below the header and sticky phone.
+  // Read layout only when it changes. Passing through a chapter while jumping
+  // to an anchor shouldn't download a movie.
+  document.documentElement.classList.add('enhanced');
+  const links = Array.from(document.querySelectorAll('#navigation a[href^="#"]'));
+  let starts, end, inset, step, autoplay;
+  function update() {
+    activate(scrollY >= end ? -1 : starts.findLastIndex(top => scrollY >= top));
+  }
+  function activate(next) {
+    if (step === next) return;
+    step = next;
+    clearTimeout(autoplay);
+    if (playing) stop(playing);
+    for (const link of links) {
+      if (link.hash === (step === 0 ? '#features' : '#' + chapters[step]?.id)) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+    const host = panels[step] || slides;
+    gallery.dataset.step = Math.max(0, step);
+    slides.inert = host !== slides;
+    for (const panel of panels.slice(1)) panel.classList.toggle('active', panel === host);
+    if (host === slides) return;
+    const still = host.querySelector('img');
+    if (!still.hasAttribute('src')) {
+      still.src = host === privateScreen && !enabled() ? still.dataset.end : still.dataset.poster;
+    }
+    autoplay = setTimeout(() => {
+      if (!seen.has(host) && enabled()) preview(host, false);
+    }, 220);
+  }
+  function measure() {
+    const bar = document.querySelector('.masthead').offsetHeight;
+    inset = bar + (compact.matches ? gallery.offsetHeight : 0);
+    const middle = (innerHeight + inset) / 2;
+    const top = gallery.parentElement.getBoundingClientRect().top + scrollY;
+    starts = chapters.map(section => top + section.offsetTop - middle);
+    end = top + gallery.parentElement.offsetHeight - bar;
+    update();
+  }
+  function focusChapter(index, target) {
+    // Moving a pressed control between pointerdown and click loses the tap.
+    // Keep keyboard focus clear of the header and sticky phone.
+    if (target.matches(':active')) return;
+    update();
+    const rect = target.getBoundingClientRect();
+    if (index !== step || rect.top < inset || rect.bottom > innerHeight) {
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      if (step !== index) {
+        const bottom = starts[index + 1] ?? end;
+        scrollTo({ top: Math.max(starts[index] + 1, Math.min(bottom - 1, scrollY)), behavior: 'instant' });
       }
-    }, { threshold: [0, .45] });
-    for (const host of [comparison, graph, chat, image]) observer.observe(host);
+      update();
+    }
   }
+  slides.addEventListener('focusin', () => {
+    if (step !== 0 || gallery.getBoundingClientRect().top > document.querySelector('.masthead').offsetHeight + 1) {
+      gallery.parentElement.scrollIntoView({ behavior: 'instant', block: 'start' });
+      update();
+    }
+  });
+  chapters.forEach((section, i) => {
+    section.addEventListener('focusin', event => focusChapter(i, event.target));
+    section.addEventListener('pointerdown', event => {
+      if (event.target.closest('button, input, [data-preview]')) activate(i);
+    });
+  });
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', measure);
+  window.addEventListener('pageshow', measure);
+  const layout = new ResizeObserver(measure);
+  for (const element of [hero, gallery, ...chapters]) layout.observe(element);
+  measure();
 
   // Coalesce scroll events during decoding. Once a seek finishes, go directly
   // to the newest requested frame, including when the reader reverses direction.
@@ -108,10 +218,11 @@ export function createPreviews(hero, reduced) {
     seek();
   }
   function pause() {
+    clearTimeout(autoplay);
     if (playing) stop(playing);
     travel(0);
   }
   reduced.addEventListener('change', pause);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  return { play, stop, travel, pause };
+  return { play, stop, topic, travel, pause };
 }

@@ -8,129 +8,138 @@
   pointer-events: none;
 }
 .slides a:focus-visible + .clip { visibility: hidden; }
+.play-downloads { min-width: min(11rem, 100%); }
 .play-creation { min-width: min(13rem, 100%); }
 
-/* Align the video with the same 354px square at (18, 206) as prepare.mjs. */
-.comparison .clip {
-  z-index: 2;
-  width: calc(100% * 390 / 354);
-  height: auto;
-  max-width: none;
-  left: calc(-100% * 18 / 354);
-  top: calc(-100% * 206 / 354);
-}
-
-/* The comparison labels sit on the same clipped planes as the two pictures. */
-.preview-label, .result-label {
-  position: absolute;
-  bottom: 1.2rem;
+/* Keep the phone in the document as each chapter passes it. The CSS slot
+   is also the stable destination for the phone flying out of the hero. */
+.tour { align-items: start; position: relative; }
+.enhanced .tour .gallery {
+  position: sticky;
+  top: var(--bar);
+  height: calc(100svh - var(--bar));
+  padding-block: 0;
   z-index: 1;
-  background: #151714ce;
-  color: var(--ink);
-  padding: .42rem .88rem;
-  border-radius: 2rem;
-  font-weight: 600;
-  font-size: .88rem;
-  pointer-events: none;
 }
-.preview-label { left: 1.2rem; }
-.result-label { right: 1.2rem; }
-.before { z-index: 1; }
-.before img { height: auto; }
-.handle { z-index: 2; }
-.comparison input { z-index: 3; }
-.handle::before { transition: transform 240ms var(--out), background-color 180ms; }
-.comparison:has(input:active) .handle::before { transform: scale(.9); }
+.chapters > section {
+  min-height: max(43rem, calc(100svh - var(--bar)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: clamp(3rem, 7svh, 6rem);
+}
+.chapters > section + section { border-top: 1px solid var(--line); }
+.chapters .actions { flex-wrap: wrap; gap: 1.3rem; }
+.chapters .link { align-self: flex-start; }
+.chapters noscript img { max-width: min(100%, 19rem); margin: 2rem auto; border-radius: 1.5rem; }
+.tour .halo { width: min(100%, 60svh); }
+.gallery[data-step="1"] .halo { background-color: #818eae; }
+.gallery[data-step="2"] .halo { background-color: #dc7854; }
+.gallery[data-step="3"] .halo { background-color: #9fae79; }
+.gallery[data-step="4"] .halo { background-color: #a78296; }
+.gallery[data-step="1"] .halo svg { rotate: 52deg; }
+.gallery[data-step="2"] .halo svg { rotate: 104deg; }
+.gallery[data-step="3"] .halo svg { rotate: 156deg; }
+.gallery[data-step="4"] .halo svg { rotate: 208deg; }
+.panel { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.panel.active { opacity: 1; }
+.slides[inert] { opacity: 0; }
+.kinetic .panel, .kinetic .slides { transition: opacity var(--status) var(--out); }
+.panel img, .panel .clip, .slides .clip { object-fit: fill; }
+.slides img, .screen .arrival { object-fit: fill; }
+.kinetic .gallery[data-step] .dock .handset { transition: rotate 500ms var(--out); }
+.kinetic .gallery[data-step="1"] .dock .handset { rotate: -3deg; }
+.kinetic .gallery[data-step="4"] .dock .handset { rotate: 3deg; }
+.kinetic .gallery .dock:focus-within .handset { rotate: 0deg; }
+@media (max-width: 759px) {
+  .tour { --slot: min(46svh, 26rem); display: block; }
+  .enhanced .tour .gallery {
+    height: var(--slot);
+    margin-inline: calc(-1 * var(--gutter));
+    background: var(--paper);
+    padding-block: 0;
+  }
+  .tour .gallery::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 1.2rem;
+    background: linear-gradient(var(--paper), transparent);
+    pointer-events: none;
+  }
+  .tour .dock { width: min(47vw, 19.5svh, 11.25rem); min-width: 0; }
+  .tour .halo { width: min(70vw, 33svh); }
+  .chapters > section {
+    min-height: calc(100svh - var(--bar) - var(--slot));
+    padding-block: 2.25rem 3rem;
+    justify-content: flex-start;
+  }
+  .enhanced .chapters :is(section, a, input, button, .topics, .catalog-stage, .comparison, .privacy-demo) { scroll-margin-top: calc(var(--slot) + 1rem); }
+  .chapters .actions { gap: .75rem 1rem; }
+  .chapters .copy p { margin-block: .9rem 1.2rem; }
+  .chapters h2 { font-size: clamp(2rem, 8.7vw, 3.2rem); }
+  .tour .choices { margin-top: .75rem; }
+  .chapters .computer { max-width: 30rem; }
+}
+@media (max-height: 640px) and (min-width: 760px) {
+  .tour .dock { min-width: 0; width: calc((100svh - var(--bar)) * .43); }
+}
 
-/* Topic controls frame the captured app. Provide the same chat list as text. */
-.connected {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  text-align: center;
-  background:
-    radial-gradient(ellipse at 74% 82%, #914d3259, transparent 47%),
-    radial-gradient(ellipse at 20% 54%, #73855a4d, transparent 44%), #20211f;
-}
-.connected::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url(./paper.webp);
-  opacity: .08;
-  z-index: -1;
-}
-.connected .copy p { margin-inline: auto; max-width: 49ch; }
-.connected h2 span { color: var(--sage); }
-.connected .link { margin-inline: auto; }
-.connected picture img { margin: 2rem auto; border-radius: 1.35rem; }
-.topics {
-  position: relative;
-  display: grid;
-  place-items: center;
-  max-width: 70rem;
-  margin: 2rem auto 1.5rem;
-  min-height: 25rem;
-}
-.branches { position: absolute; width: 100%; height: 100%; inset: 0; overflow: visible; }
-.branches path {
-  stroke: #e1ddc05e;
-  stroke-width: 1.35;
-  vector-effect: non-scaling-stroke;
-  transition: stroke 300ms, stroke-width 300ms;
-}
-.branches path.selected { stroke: var(--accent); stroke-width: 2.4; }
-.topic {
-  position: absolute;
-  display: grid;
-  justify-items: center;
-  width: 7.5rem;
-  gap: .2rem;
-  border-radius: 1rem;
-  translate: -50% -42%;
+/* Show the full workspace. Only the 354px artwork within the 390 × 756
+   capture changes when the reader moves the comparison slider. */
+.before { position: absolute; inset: 27.249% 4.615% auto; height: 46.825%; }
+.before img { border-radius: 7%; }
+.before::after { content: ""; position: absolute; inset: 0 auto 0 var(--cut); width: 2px; background: white; }
+.comparison {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
   color: var(--secondary);
-  font-size: 1.1rem;
+  margin-bottom: 1.25rem;
   font-weight: 600;
-  transition: color 200ms;
 }
-.topic:nth-child(1) { left: 14%; top: 19%; }
-.topic:nth-child(2) { left: 86%; top: 19%; }
-.topic:nth-child(3) { left: 10%; top: 75%; }
-.topic:nth-child(4) { left: 90%; top: 75%; }
-.topic svg {
-  width: 5.2rem;
-  overflow: visible;
-  filter: drop-shadow(0 .35rem .5rem #14121033);
-  transition: transform 440ms var(--out);
-}
-/* Small coral text sits over the lightest parts of these textured gradients. */
-.connected .link, .catalog .link, .topic[aria-pressed=true] { color: #ffa98c; }
-.topic[aria-pressed=true] { text-decoration: underline; text-underline-offset: .2em; }
-.topic[aria-pressed=true] svg { transform: translateY(-6px) rotate(-9deg) scale(1.12); }
-.topic-stack { position: relative; width: min(19rem, 42%); }
-.graph-screen {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.65rem;
-  border: .42rem solid #111210;
-  box-shadow: 0 0 0 1.5px #948f83, 0 24px 60px #100e0b66;
-  background: var(--paper);
-  aspect-ratio: 390 / 760;
-  box-sizing: content-box;
-}
-.graph-screen img { width: 100%; }
-.notes {
+.comparison input { min-width: 0; flex: 1; height: 2.75rem; margin: 0; accent-color: var(--accent); }
+.comparison input:focus-visible { outline-offset: 0; }
+
+/* The app overview remains in view until the recording taps a topic. */
+.topics { margin: 1rem 0 2rem; }
+.topics-controls { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .5rem; }
+.topic { display: grid; justify-items: center; gap: .5rem; border-radius: 1rem; color: var(--secondary); font-weight: 600; }
+.topic svg { width: min(85%, 4.8rem); overflow: visible; transition: transform 440ms var(--out); }
+.topic[aria-pressed=true] { color: #ffa98c; text-decoration: underline; text-underline-offset: .2em; }
+.topic[aria-pressed=true] svg { transform: translateY(-5px) rotate(-7deg) scale(1.08); }
+.notes { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tap {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  z-index: 1;
+  width: 10%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #fff9e777;
+  border: 1px solid white;
+  opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .kinetic .branches path { stroke-dasharray: 1; stroke-dashoffset: var(--trace, 0); }
   .kinetic .topic:not(:focus-visible) { opacity: var(--bloom, 1); scale: var(--size, 1); }
-  .kinetic .topic-stack { translate: 0 var(--stack-y, 0); }
 }
+
+/* Place the desktop catalog alongside the phone’s installed models. */
+.catalog h2 span, .connected h2 span { color: var(--accent); }
+.catalog-stage { perspective: 100rem; margin-bottom: 1.75rem; }
+.computer {
+  display: block;
+  overflow: hidden;
+  border: .38rem solid #111210;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 1.5px #817d74, 0 15px 36px #0005;
+  transform-origin: center bottom;
+}
+.computer img { width: 100%; }
+.kinetic .computer:not(:focus-visible) { transform: translateY(var(--desktop-y, 0%)) rotateX(var(--pitch, 0deg)); }
+.disk { color: var(--ink); }
+.privacy .disguise { align-self: start; max-width: 23rem; }
+.privacy .incognito { width: min(67%, 14rem); margin: 1rem auto; }
 
 /* Trying the switch only changes the example, never an app setting. */
 .disguise { width: 100%; justify-self: center; max-width: 32rem; }
@@ -203,19 +212,14 @@
   .privacy-demo button:hover { border-color: #ff805e99; }
   @media (prefers-reduced-motion: no-preference) {
     .topic:hover svg { transform: translateY(-8px) rotate(7deg) scale(1.13); }
-    .comparison:has(input:hover:not(:active)) .handle::before { transform: scale(1.12); }
     .incognito:hover .spy { transform: rotate(-6deg) translateY(-8px); }
     [data-private=false] .incognito:hover .spy { transform: rotate(5deg) translateY(-8px); }
   }
 }
 @media (max-width: 759px) {
   .connected picture img { max-width: min(100%, 18rem); }
-  .topics { margin: 2.6rem auto 2rem; gap: 1.8rem; }
   .topics-controls { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .35rem; }
-  .topic { position: static; width: auto; translate: none; font-size: clamp(.79rem, 3.6vw, 1rem); gap: .4rem; }
   .topic svg { width: min(13vw, 4.25rem); }
-  .branches { display: none; }
-  .topic-stack { width: min(78%, 16rem); }
   .disguise { max-width: 24rem; }
   .privacy-demo { gap: .6rem; }
   .privacy-demo button { padding: .65rem 1rem; gap: .75rem; }
@@ -236,9 +240,6 @@
 }
 @media (max-width: 759px) {
   .coda { width: 123%; left: -11.5%; height: 70%; top: auto; }
-  .preview-label, .result-label { bottom: .9rem; font-size: .78rem; padding: .34rem .66rem; }
-  .preview-label { left: .9rem; }
-  .result-label { right: .9rem; }
 }
 @media (max-width: 600px) {
   /* Keep bright stars clear of the wrapping headline and action labels. */
@@ -247,59 +248,7 @@
 @media (min-width: 375px) and (max-width: 759px) {
   .sound { display: block; width: 16%; }
 }
-@media (max-width: 360px) {
-  .preview-label { left: .65rem; }
-  .result-label { right: .65rem; }
-  .preview-label, .result-label { padding-inline: .55rem; }
-}
 
-/* Let the desktop app and the smaller Downloads screen share the same surface. */
-.catalog {
-  background: radial-gradient(ellipse 68% 70% at 58% 100%, #ff986744, transparent),
-    radial-gradient(ellipse 64% 76% at 24% 92%, #9ca97842, transparent), #232421;
-  overflow: clip;
-  padding-bottom: 0;
-}
-.catalog h2 span { color: var(--accent); }
-.catalog p { margin: 0 0 .55rem; }
-.catalog-stage {
-  position: relative;
-  width: min(96%, 72rem);
-  margin: clamp(3.5rem, 6vw, 6rem) auto 0;
-  padding-inline: 2% 11%;
-  perspective: 100rem;
-  aspect-ratio: 2.42;
-}
-.catalog-stage a {
-  display: block;
-  box-shadow: 0 0 0 2px #4b4b45, 0 0 0 3px #111, 0 24px 60px -4px #0e0e0d99;
-  overflow: hidden;
-  border: .58rem solid #111210;
-  position: absolute;
-  transform-origin: center bottom;
-}
-.catalog-stage img { width: 100%; }
-.computer { width: 84%; left: 1%; top: 0; border-radius: 1.75rem; }
-.catalog-stage .pocket {
-  width: 24%;
-  right: 1%;
-  top: 11%;
-  border-radius: 14% / 7%;
-  rotate: 5deg;
-  box-shadow: 0 0 0 1.4px #9e988a, 0 0 0 4px #181a17, -22px 18px 58px #11171466;
-}
-.kinetic .computer { transform: translateY(var(--desktop-y, 0%)) rotateX(var(--pitch, 0deg)); }
-.kinetic .pocket { transform: translateY(var(--phone-y, 0%)) rotate(var(--roll, 0deg)); }
-.catalog-stage:focus-within a { transform: none; }
-.disk { color: var(--ink); }
-@media (max-width: 759px) {
-  .catalog .split { gap: 1.25rem; }
-  .catalog h2 br { display: none; }
-  .catalog-stage { width: 100%; aspect-ratio: 1.65; margin-top: 2.3rem; }
-  .catalog-stage a { border-width: .3rem; }
-  .catalog-stage .computer { width: 112%; left: -2%; border-radius: .85rem; }
-  .catalog-stage .pocket { width: 35%; top: 7%; }
-}
 @media (prefers-reduced-motion: reduce) {
   .planner input:active { transform: none; }
 }

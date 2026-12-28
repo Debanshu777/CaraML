@@ -4,37 +4,31 @@ import { Topics } from "./Topics";
 
 export function Comparison() {
   return (
-    <section className="compare wrap split block">
-      <div className="copy">
-        <h2>Watch a picture take shape.</h2>
-        <p>A diffusion model turns your prompt into a picture on your device.<span className="drag-hint" hidden> Drag to compare the first preview and the final image.</span></p>
-        <blockquote>“A red lighthouse on a cliff above a blue sea, golden hour, travel poster”</blockquote>
-        <div className="actions">
-          <button type="button" className="button secondary play-creation" hidden>Play image creation</button>
-          <a className="link" href="getting-started/#5-generate-an-image">Generate an image <Icon name="arrow" /></a>
-        </div>
+    <section className="compare copy">
+      <h2>Watch a picture take shape.</h2>
+      <p>See the prompt, all four generation steps and the finished image in CaraML.<span className="drag-hint" hidden> Drag to compare the first preview and the result.</span></p>
+      <blockquote>“A red lighthouse on a cliff above a blue sea, golden hour, travel poster”</blockquote>
+      <div className="comparison" hidden>
+        <span>Result</span>
+        <input type="range" min="0" max="100" name="preview" defaultValue="0" aria-label="Portion showing the first image preview" />
+        <span>Preview</span>
       </div>
-      <div className="comparison">
-        <span className="result-label" aria-hidden="true">Result</span>
-        <img src="landing/chat-image-result-square.webp" width="354" height="354" alt="A red lighthouse on a sunlit cliff above a blue sea" loading="lazy" />
-        <div className="before" hidden>
-          <span className="preview-label" aria-hidden="true">Preview</span>
-          <img src="landing/chat-image-projection-square.webp" width="354" height="354" alt="An early, blurred preview of the coastline" loading="lazy" />
-        </div>
-        <div className="handle" hidden><Icon name="down" /><Icon name="down" /></div>
-        <input type="range" min="0" max="100" name="preview" defaultValue="38" aria-label="Portion showing the first image preview" hidden />
+      <div className="actions">
+        <button type="button" className="button secondary play-creation" hidden>Play image creation</button>
+        <a className="link" href="getting-started/#5-generate-an-image">Generate an image <Icon name="arrow" /></a>
       </div>
+      <noscript><img src="assets/screenshots/chat-image-result.png" loading="lazy" width="390" height="756" alt="The lighthouse result in CaraML’s Images workspace" /></noscript>
     </section>
   );
 }
 
 export function Connections() {
   return (
-    <section className="connected block">
-      <div className="wrap">
+    <section className="connected">
+      <div>
         <div className="copy">
           <h2>One idea leads <span>to another.</span></h2>
-          <p>Follow a topic back to an old chat. When a saved note helps answer a new question, open Source chat to check the original.<span className="graph-hint" hidden> Choose a topic to see its branch open and preview a saved chat.</span></p>
+          <p>The knowledge graph groups saved chats by topic.<span className="graph-hint" hidden> Watch Botany open into four chats, then follow Wildflowers. Choose another topic to explore its chats.</span></p>
         </div>
         <Topics />
         <noscript>
@@ -51,7 +45,7 @@ export function Connections() {
 
 export function Privacy() {
   return (
-    <section className="privacy block wrap split" id="privacy">
+    <section className="privacy" id="privacy">
       <div className="copy">
         <h2>Decide what stays.</h2>
         <p>Regular chats are saved in plain text on your device. Turn on Incognito for a temporary conversation that stays out of history and can’t draw on earlier chats.</p>

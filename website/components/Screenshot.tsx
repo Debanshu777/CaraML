@@ -2,8 +2,8 @@ import type { ComponentProps } from "react";
 import captures from "../screenshots.json";
 
 // The moving phone and the gallery share the same image at the handoff.
-// Account for the slight crop of wider screens inside the 376:740 frame.
-const gallerySizes = "(max-width: 759px) min(57vw, 16.25rem), (max-width: 1100px) clamp(14rem, 27.7vw, 18.5rem), clamp(14rem, 33.1svh, 18.5rem)";
+// Allow for the bezel around the smaller sticky phone on narrow screens.
+const gallerySizes = "(max-width: 759px) min(46vw, 19svh, 11rem), (max-width: 1100px) clamp(14rem, 27.7vw, 18.5rem), clamp(14rem, 33.1svh, 18.5rem)";
 
 type Props = Pick<ComponentProps<"img">, "className" | "decoding" | "fetchPriority" | "loading" | "sizes"> & {
   name: keyof typeof captures;

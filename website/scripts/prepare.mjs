@@ -44,13 +44,9 @@ for (const [name, { width, height, variants }] of Object.entries(captures)) {
   }
 }
 
-// The comparison shows only the square artwork, without the app controls.
-for (const stage of ["projection", "result"]) {
-  const name = "chat-image-" + stage;
-  await sharp(shots + name + ".png").extract({ left: 18, top: 206, width: 354, height: 354 })
-    .webp({ quality: stage === "result" ? 70 : 81, effort: 5, smartSubsample: true })
-    .toFile(`${outdir}/${name}-square.webp`);
-}
+// The slider changes only the artwork within the full app screen.
+await sharp(shots + "chat-image-projection.png").extract({ left: 18, top: 206, width: 354, height: 354 })
+  .webp({ quality: 80, effort: 5 }).toFile(outdir + "/chat-image-projection-square.webp");
 
 const settings = {
   entryPoints: { home: "client/home.js", main: "styles/main.css" },
