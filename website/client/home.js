@@ -1,26 +1,33 @@
 const header = document.querySelector('.masthead');
 const menu = document.querySelector('.menu');
+const navigation = document.querySelector('#navigation');
 const hero = document.querySelector('.hero');
 const motion = document.querySelector('.motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const compact = matchMedia('(max-width: 759px)');
 
 function setMenu(open) {
+  navigation.inert = compact.matches && !open;
   header.classList.toggle('expanded', open);
   menu.setAttribute('aria-expanded', String(open));
   menu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
 }
 
 function resizeMenu() {
+  const hadFocus = navigation.contains(document.activeElement) || menu === document.activeElement;
+  // Match the expanded menu's tab order to its position below the toggle.
+  if (compact.matches) menu.after(navigation);
+  else header.querySelector('.github').before(navigation);
   setMenu(false);
   menu.hidden = !compact.matches;
+  if (hadFocus) (compact.matches ? menu : navigation.querySelector('a')).focus();
 }
 resizeMenu();
 compact.addEventListener('change', resizeMenu);
 menu.addEventListener('click', () => {
   const open = !header.classList.contains('expanded');
   setMenu(open);
-  if (open) header.querySelector('nav a').focus({ preventScroll: true });
+  if (open) navigation.querySelector('a').focus({ preventScroll: true });
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && header.classList.contains('expanded')) {
@@ -78,11 +85,15 @@ const video = demo.querySelector('video');
 const watch = document.querySelector('#watch');
 if (typeof demo.showModal === 'function') {
   watch.setAttribute('aria-haspopup', 'dialog');
+  watch.setAttribute('aria-controls', demo.id);
   watch.addEventListener('click', event => {
     event.preventDefault();
     // WebKit can fetch a source even with preload="none". Set it once so
     // reopening the player also keeps the visitor's playback position.
-    if (!video.hasAttribute('src')) video.src = video.dataset.src;
+    if (!video.hasAttribute('src')) {
+      video.controls = true;
+      video.src = video.dataset.src;
+    }
     demo.showModal();
     // Playback can be denied by browser settings. Keep the native controls available.
     video.play().catch(() => {});
@@ -105,10 +116,17 @@ const slides = document.querySelector('.slides');
 const choices = Array.from(document.querySelectorAll('[data-preview]'));
 function selectScreen(index) {
   document.querySelector('.gallery').dataset.scene = choices[index].dataset.preview;
-  document.querySelector('.arrival').src = slides.children[index].querySelector('img').src;
+  const arrival = document.querySelector('.arrival');
+  const selected = slides.children[index].querySelector('img');
+  if (arrival.srcset !== selected.srcset) {
+    arrival.srcset = selected.srcset;
+    arrival.src = selected.src;
+  }
   choices.forEach((choice, i) => {
     const current = index === i;
     const frame = slides.children[i];
+    if (!current && frame.contains(document.activeElement)) slides.focus({ preventScroll: true });
+    choice.querySelector('.detail').setAttribute('aria-hidden', String(!current));
     if (current) choice.setAttribute('aria-current', 'true');
     else choice.removeAttribute('aria-current');
     frame.setAttribute('aria-hidden', String(!current));
@@ -123,6 +141,13 @@ function showScreen(index, animate) {
   });
 }
 choices.forEach((choice, index) => {
+  // Without scripts these are guide links. With previews enabled they act as buttons.
+  choice.setAttribute('role', 'button');
+  choice.addEventListener('keydown', event => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) choice.click();
+  });
   choice.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

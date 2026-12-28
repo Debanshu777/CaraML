@@ -74,7 +74,7 @@ export default function Home({ horizon, revision }: InferGetStaticPropsType<type
       </Head>
       <a className="skip" href="#main">Skip to content</a>
       <Header source={source} />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <div className="journey">
           <Hero horizon={horizon} />
           <Tour />

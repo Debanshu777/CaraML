@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { build, context } from "esbuild";
 import sharp from "sharp";
 import { compress } from "wawoff2";
+import captures from "../screenshots.json" with { type: "json" };
 
 const outdir = "public/landing";
 const shots = "../docs/assets/screenshots/";
@@ -28,13 +29,27 @@ for (const face of ["bricolage_grotesque_700", "dm_sans_400", "dm_sans_600"]) {
   await writeFile(outdir + "/" + face + ".woff2", await compress(data));
 }
 
-// Preserve the source PNGs for the guides. Only the square inside the two
-// diffusion captures is visible in the comparison.
-for (const name of ["chat-ribbon-welcome", "chat-markdown", "starter-images", "all-chats",
-  "app-models-wide", "app-downloads", "chat-image-projection", "chat-image-result"]) {
+// Encode each candidate from the original PNG. The guides keep the originals.
+for (const [name, { width, height, variants }] of Object.entries(captures)) {
   const image = sharp(shots + name + ".png");
-  if (name.startsWith("chat-image-")) image.extract({ left: 18, top: 206, width: 354, height: 354 });
-  await image.webp({ quality: name.startsWith("chat-image-") ? 81 : 87, effort: 5, smartSubsample: true }).toFile(outdir + "/" + name + ".webp");
+  const source = await image.metadata();
+  if (source.width !== width || source.height !== height) {
+    throw new Error(`Update screenshots.json for ${name} (${source.width}×${source.height})`);
+  }
+  const options = { quality: 87, effort: 5, smartSubsample: true };
+  await image.clone().webp(options).toFile(`${outdir}/${name}.webp`);
+  for (const size of variants) {
+    await image.clone().resize(size).sharpen({ sigma: 0.6, m1: 0.25, m2: 1.5 })
+      .webp({ ...options, quality: 84 }).toFile(`${outdir}/${name}-${size}.webp`);
+  }
+}
+
+// The comparison shows only the square artwork, without the app controls.
+for (const stage of ["projection", "result"]) {
+  const name = "chat-image-" + stage;
+  await sharp(shots + name + ".png").extract({ left: 18, top: 206, width: 354, height: 354 })
+    .webp({ quality: stage === "result" ? 70 : 81, effort: 5, smartSubsample: true })
+    .toFile(`${outdir}/${name}.webp`);
 }
 
 const settings = {

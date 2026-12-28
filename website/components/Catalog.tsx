@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { Screenshot } from "./Screenshot";
 
 export function Catalog() {
   return (
@@ -13,11 +14,13 @@ export function Catalog() {
         </div>
         <div className="catalog-stage">
           <a className="computer" href="assets/screenshots/app-models-wide.png">
-            <img width="1100" height="740" src="landing/app-models-wide.webp" loading="lazy" decoding="async"
+            <Screenshot name="app-models-wide" loading="lazy" decoding="async"
+              sizes="auto, (max-width: 759px) 98vw, (max-width: 1100px) calc(73vw - 1rem), min(69vw, 60rem)"
               alt="CaraML on desktop with the model catalog, memory guidance and search filters" />
           </a>
           <a className="pocket" href="assets/screenshots/app-downloads.png">
-            <img width="390" height="760" src="landing/app-downloads.webp" loading="lazy" decoding="async"
+            <Screenshot name="app-downloads" loading="lazy" decoding="async"
+              sizes="auto, (max-width: 759px) 31vw, (max-width: 1100px) calc(21vw - 1rem), min(20vw, 16.25rem)"
               alt="Downloads on a phone with transfer controls and space used by installed models" />
           </a>
         </div>

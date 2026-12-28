@@ -76,10 +76,10 @@ export function Planner() {
           <p>On Android and iOS, dictate a question with Whisper or listen to a reply in English. Try the voice options to see how much each adds to your download.</p>
           <a className="link" href="models/#android-and-ios-onboarding-models">Compare models <Icon name="arrow" /></a>
         </div>
-        <form className="planner" hidden>
-          <span>Mobile model download</span>
+        <form className="planner" aria-labelledby="planner-title" hidden>
+          <span id="planner-title">Mobile model download</span>
           <div className="tally">
-            <output aria-live="polite" htmlFor="dictation speech">209.2 MiB</output>
+            <output aria-label="Download size" aria-live="polite" htmlFor="dictation speech">209.2 MiB</output>
             <svg className="sound" viewBox="0 0 82 56" aria-hidden="true" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
               {[2, 5, 13, 7, 17, 24, 11, 6, 14, 8, 3].map((h, i) => (
                 <path key={i} d={`M${6 + i * 7} ${28 - h}v${h * 2}`} />

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 import { Stars, Ideas } from "./Artwork";
+import { Screenshot } from "./Screenshot";
 
 export function Device({ children }: { children: ReactNode }) {
   return (
@@ -66,8 +67,10 @@ export function Hero({ horizon }: { horizon: string }) {
           <Ideas />
           <div className="flight">
             <Device>
-              <img src="landing/chat-ribbon-welcome.webp" width="376" height="740" fetchPriority="high" alt="CaraML Chat with the coral mascot, Incognito switch, message field and starter ideas" />
-              <img className="arrival" fetchPriority="low" src="landing/chat-markdown.webp" alt="" width="390" height="740" decoding="async" />
+              <Screenshot name="chat-ribbon-welcome" fetchPriority="high"
+                sizes="(max-width: 759px) clamp(13rem, 54vw, 16.5rem), (max-width: 1100px) clamp(13.25rem, min(25.5vw, 31svh), 18rem), clamp(15rem, min(22.6vw, 34svh), 22rem)"
+                alt="CaraML Chat with the coral mascot, Incognito switch, message field and starter ideas" />
+              <Screenshot className="arrival" fetchPriority="low" name="chat-markdown" alt="" decoding="async" />
             </Device>
           </div>
         </div>
@@ -98,21 +101,7 @@ const screens = [
 
 export function Tour() {
   return (
-    <section id="features" className="wrap split block tour">
-      <div className="copy" id="what-works-today">
-        <h2>It starts with <br />an idea.</h2>
-        <div className="choices" aria-label="App previews" role="group">
-          {screens.map(({key, label, description, anchor}, i) => (
-            <a key={key} href={"demo/#" + anchor} data-preview={key}
-              aria-controls={"screen-" + key} aria-current={i === 0 ? "true" : undefined}>
-              <Icon name={key} />
-              <span><strong>{label}</strong><span className="detail"><span>{description}</span></span></span>
-              <Icon name="arrow" />
-            </a>
-          ))}
-        </div>
-        <a className="link" href="demo/">Take the full app tour <Icon name="arrow" /></a>
-      </div>
+    <section id="features" className="wrap split block tour" aria-labelledby="tour-heading">
       <div className="gallery" data-scene="chat">
         <div className="halo" aria-hidden="true">
           <svg viewBox="0 0 500 500" fill="none">
@@ -125,18 +114,34 @@ export function Tour() {
         </div>
         <div className="dock">
           <Device>
-            <div className="slides" tabIndex={0} role="region" aria-label="Sample app screens">
+            <div className="slides" tabIndex={0} role="region" aria-label="Sample app screens" aria-live="polite">
               {screens.map(({key, image, alt}, i) => (
                 <figure key={key} id={"screen-" + key} aria-hidden={i !== 0}>
                   <a href={"assets/screenshots/" + image + ".png"} tabIndex={i ? -1 : 0}>
-                    <img src={"landing/" + image + ".webp"} alt={alt} loading="lazy"
-                      width={key === "images" ? 376 : 390} height={key === "library" ? 768 : 740} />
+                    <Screenshot name={image} alt={alt} loading={i ? "lazy" : "eager"} fetchPriority="low" />
                   </a>
                 </figure>
               ))}
             </div>
           </Device>
         </div>
+      </div>
+      <div className="copy" id="what-works-today">
+        <h2 id="tour-heading">It starts with <br />an idea.</h2>
+        <div className="choices" aria-label="App previews" role="group">
+          {screens.map(({key, label, description, anchor}, i) => (
+            <a key={key} href={"demo/#" + anchor} data-preview={key}
+              aria-controls={"screen-" + key} aria-current={i === 0 ? "true" : undefined}>
+              <Icon name={key} />
+              <span>
+                <strong>{label}</strong>
+                <span className="detail" aria-hidden={i !== 0}><span>{description}</span></span>
+              </span>
+              <Icon name="arrow" />
+            </a>
+          ))}
+        </div>
+        <a className="link" href="demo/">Take the full app tour <Icon name="arrow" /></a>
       </div>
     </section>
   );

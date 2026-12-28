@@ -45,11 +45,29 @@ The build fails on missing Markdown targets and anchors. The site checker also c
 - At phone and desktop widths, follow **Get started**, **Docs**, the brand link back home, and the in-page menu links. Search for “Incognito” in the guides and test both guide palettes.
 - Verify that the homepage makes no MP4 request until you select **Watch demo**. Check captions and dismiss with Escape. Verify focus returns, playback pauses and reopening resumes from the paused position. Swipe through the screenshots, try the arrow keys with the gallery focused and move the image comparison with the keyboard.
 - Scroll from the hero to **Features**, reverse direction halfway, then resize and return. The phone should meet the gallery without a jump. Select a new screen, scroll back and make sure the same screen travels with the phone.
+- Check the Network panel at standard and high pixel densities. The moving phone and the selected slide should use the same WebP file. Update `website/screenshots.json` if a replacement PNG has different dimensions. The guides and screenshot links keep the originals.
 - Drag the lighthouse comparison, scroll away and return. The reader’s position should hold. Try each topic and switch the Incognito preview with Space. The examples only change the webpage.
 - Compare all four mobile sizes with the [model guide](models.md#android-and-ios-onboarding-models). No model or app download should start.
 - Check large type, reduced motion and the hero pause control. Pointer tilt is limited to fine pointers. Reduced motion and pause keep the phone frames in place, with the gallery and comparison still interactive. With scripts disabled, check the guide links and the graph screenshot.
 
 The pinned Material for MkDocs release announces maintenance through 5 May 2027. Review its maintained successor before that date; keep the generated-site checks when changing themes or generators. Dependabot tracks the Python tooling as well as Actions.
+
+### Homepage accessibility review
+
+Run Lighthouse in a clean browser profile and check the page at phone and desktop widths. [Lighthouse scoring](https://developer.chrome.com/docs/lighthouse/accessibility/scoring) excludes manual checks. Record the results separately. A rule can be inapplicable to the initial page and relevant after you open a menu or dialog.
+
+| Check | What to verify |
+| --- | --- |
+| Keyboard access | Use Tab and Shift+Tab. Confirm each control has a visible focus indicator, including the image slider. |
+| Purpose and state | Toggle Incognito and model options. Check the text, switch position, check marks and totals. |
+| Tab order | Follow the header, phone, preview controls and footer. Leave the open mobile menu in both directions. |
+| Reading order | Compare the accessibility tree with the visible sequence, including the phone and its controls. |
+| Focus traps | Tab through the page and dismiss the menu and video with Escape. |
+| Focus changes | Open the menu and player. Check the first link, close button and return to the trigger. |
+| Landmarks | Follow **Skip to content** and identify the header, named navigation areas, main content, model form and footer. |
+| Hidden content | Verify the collapsed menu, closed player, inactive slides and hidden topic lists stay out of keyboard navigation and the accessibility tree. |
+| Control names | Inspect the names of icon buttons, preview choices, slider, switch and checkboxes. |
+| Control roles | Check the roles and current values in the accessibility tree while operating the controls. |
 
 ## GitHub Pages
 

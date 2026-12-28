@@ -20,6 +20,67 @@ async function center(page: Page, selector: string) {
   await page.locator(selector).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
 }
 
+// macOS WebKit uses Option+Tab for full keyboard navigation, including links.
+function tabKey(browserName: string) {
+  return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+}
+
+test("the tour reuses the selected responsive image and exposes only the active screen", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 979, height: 850 });
+  const screenshots: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/landing/chat-markdown")) screenshots.push(request.url());
+  });
+  await page.goto("./");
+  await center(page, ".gallery");
+  await expect(page.locator(".tour")).toHaveClass(/landed/);
+  const gallery = page.getByRole("region", { name: "Sample app screens" });
+  await expect(gallery.getByRole("link")).toHaveCount(1);
+  await expect(gallery.getByRole("img")).toHaveAccessibleName(/formatted reply/);
+  expect(screenshots).toHaveLength(1);
+  expect(screenshots[0]).toMatch(/chat-markdown-272\.webp$/);
+  await gallery.focus();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(gallery.getByRole("link")).toBeFocused();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(page.getByRole("button", { name: "Ask a question" })).toBeFocused();
+  const images = page.getByRole("button", { name: "Create an image" });
+  await images.press("Space");
+  await expect(images).toBeFocused();
+  await expect(images).toHaveAttribute("aria-current", "true");
+  await expect(gallery.getByRole("link")).toHaveCount(1);
+  await expect(gallery.getByRole("img")).toHaveAccessibleName(/Images workspace/);
+  await expect.poll(() => page.locator(".arrival").evaluate((el: HTMLImageElement) => el.currentSrc))
+    .toMatch(/starter-images-272\.webp$/);
+  await expect(page.locator("#screen-chat a")).toHaveAttribute("tabindex", "-1");
+});
+
+test("skip link, navigation and collapsed menu keep a logical focus order", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
+  await expect(page.getByRole("form", { name: "Mobile model download" })).toBeVisible();
+  await page.getByRole("link", { name: "Skip to content" }).press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  const menu = page.getByRole("button", { name: /menu/i });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav).toHaveCount(0);
+  await menu.press("Enter");
+  await expect(nav.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Shift+" + tabKey(browserName));
+  await expect(menu).toBeFocused();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(nav.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(nav).toHaveCount(0);
+  await menu.press("Space");
+  await nav.getByRole("link").last().press(tabKey(browserName));
+  await expect(page.locator(".pitch .primary")).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the phone arrives, accepts keyboard input and returns on reverse scroll", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", request => requests.push(request.url()));
@@ -121,8 +182,10 @@ test("the video returns focus and the searchable guides return home", async ({ p
   await page.goto("./");
   const player = page.locator("dialog video");
   await expect(player).not.toHaveAttribute("src");
-  await page.locator("#watch").click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.locator("#watch").press("Enter");
+  await expect(page.getByRole("dialog", { name: "Inside CaraML" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close demo" })).toBeFocused();
+  await expect(player).toHaveJSProperty("controls", true);
   await expect(player).toHaveAttribute("src", "assets/caraml-tour.mp4");
   await expect(page.locator("video track")).toHaveAttribute("kind", "captions");
   await page.keyboard.press("Escape");

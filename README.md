@@ -166,7 +166,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- The [Next.js website](website/README.md) uses GSAP for its phone tour and loads the video only when you open it. The Pages workflow tests the site and [searchable guides](docs/docs.md) in Chromium and WebKit before publishing.
+- The [website](website/README.md) serves screenshots sized for your display and keeps the phone tour and mobile menu in keyboard order. The Pages workflow checks both the homepage and [searchable guides](docs/docs.md) in Chromium and WebKit.
 - Download tests now wait for the client to record partial transfers before the test server continues.
 - The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
