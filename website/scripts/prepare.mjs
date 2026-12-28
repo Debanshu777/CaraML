@@ -38,9 +38,10 @@ for (const [name, { width, height, variants }] of Object.entries(captures)) {
   }
   const options = { quality: 87, effort: 5, smartSubsample: true };
   await image.clone().webp(options).toFile(`${outdir}/${name}.webp`);
+  const quality = name === "chat-image-result" ? 78 : 84;
   for (const size of variants) {
     await image.clone().resize(size).sharpen({ sigma: 0.6, m1: 0.25, m2: 1.5 })
-      .webp({ ...options, quality: 84 }).toFile(`${outdir}/${name}-${size}.webp`);
+      .webp({ ...options, quality }).toFile(`${outdir}/${name}-${size}.webp`);
   }
 }
 

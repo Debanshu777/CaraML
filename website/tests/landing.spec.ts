@@ -256,6 +256,8 @@ test("one phone follows Downloads, full image creation, graph and Incognito in b
 test("image playback yields to the slider and each topic selects its own recording", async ({ page }) => {
   await openAnimatedHome(page);
   await center(page, ".comparison");
+  await expect(page.locator(".screen img:not([width][height])")).toHaveCount(0);
+  await expect(page.locator(".creation-screen > img")).toHaveCSS("object-fit", "cover");
   const replay = page.locator(".play-creation");
   const supported = await replay.isVisible();
   if (supported) {
@@ -265,8 +267,11 @@ test("image playback yields to the slider and each topic selects its own recordi
     await replay.press("Enter");
     await expect(replay).toHaveText("Stop image preview");
   }
-  await page.getByRole("slider").press("Home");
+  await page.getByRole("slider").press("End");
   await expect(page.locator(".creation-screen video")).toHaveCount(0);
+  const preview = await page.locator(".creation-screen .before").boundingBox();
+  expect(preview!.width).toBeCloseTo(preview!.height, 0);
+  await page.getByRole("slider").press("Home");
   await center(page, ".topics");
   for (const topic of ["botany", "cinema", "space", "ocean"]) {
     const button = page.locator('[aria-controls="chats-' + topic + '"]');

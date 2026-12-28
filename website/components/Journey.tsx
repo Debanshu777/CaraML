@@ -127,20 +127,20 @@ export function Tour({ children }: { children: ReactNode }) {
               ))}
             </div>
             <div className="panel pocket" data-src="assets/previews/downloads.mp4" aria-hidden="true">
-              <img data-poster="assets/previews/downloads.webp" data-end="assets/previews/downloads-end.webp" alt="" />
+              <img data-poster="assets/previews/downloads.webp" data-end="assets/previews/downloads-end.webp" width={376} height={740} alt="" />
             </div>
             <div className="panel creation-screen" aria-hidden="true">
               <Screenshot name="chat-image-result" alt="" loading="lazy" />
               <div className="before" hidden>
-                <img src="landing/chat-image-projection-square.webp" alt="" loading="lazy" />
+                <img src="landing/chat-image-projection-square.webp" width={354} height={354} alt="" loading="lazy" />
               </div>
             </div>
             <div className="panel graph-screen" aria-hidden="true">
-              <img data-poster="assets/previews/overview.webp" alt="" />
+              <img data-poster="assets/previews/overview.webp" width={390} height={760} alt="" />
               <span className="tap" />
             </div>
             <div className="panel private-screen" data-src="assets/previews/incognito.mp4" aria-hidden="true">
-              <img data-poster="assets/previews/incognito.webp" data-end="assets/previews/incognito-end.webp" alt="" />
+              <img data-poster="assets/previews/incognito.webp" data-end="assets/previews/incognito-end.webp" width={376} height={740} alt="" />
             </div>
           </Device>
         </div>

@@ -13,7 +13,7 @@ Scroll down the [homepage](index.md) to follow one phone through CaraML. The ope
 
 - [Pixel 9 chat](assets/previews/reply.mp4) · Start on the default Chat screen, turn on Incognito and ask SmolLM2 135M to write a haiku about the moon.
 - [Downloads](assets/previews/downloads.mp4) · See the installed models, then search for SmolLM2. Compare the phone with the desktop catalog for macOS and Linux.
-- [Image creation](assets/previews/lighthouse.mp4) · Follow a lighthouse prompt through four SD-Turbo steps in the Images workspace. [Download the lighthouse GIF](assets/previews/lighthouse.gif) to share it.
+- [Image creation](assets/previews/lighthouse.mp4) · Follow a lighthouse prompt through four SD-Turbo steps in the Images workspace. Drag the slider to compare the square preview with the finished image. [Download the lighthouse GIF](assets/previews/lighthouse.gif) to share it.
 - [Knowledge graph](assets/previews/botany.mp4) · The overview opens into Botany and then Wildflowers automatically. Choose Ocean, Botany, Space or Cinema to explore the sample chats.
 - [Incognito](assets/previews/incognito.mp4) · Watch a temporary chat start. The preview switch on the website leaves your app settings alone.
 

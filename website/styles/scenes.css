@@ -45,8 +45,6 @@
 .panel.active { opacity: 1; }
 .slides[inert] { opacity: 0; }
 .kinetic .panel, .kinetic .slides { transition: opacity var(--status) var(--out); }
-.panel img, .panel .clip, .slides .clip { object-fit: fill; }
-.slides img, .screen .arrival { object-fit: fill; }
 .kinetic .gallery[data-step] .dock .handset { transition: rotate 500ms var(--out); }
 .kinetic .gallery[data-step="1"] .dock .handset { rotate: -3deg; }
 .kinetic .gallery[data-step="4"] .dock .handset { rotate: 3deg; }
@@ -87,7 +85,16 @@
 
 /* Show the full workspace. Only the 354px artwork within the 390 × 756
    capture changes when the reader moves the comparison slider. */
-.before { position: absolute; inset: 27.249% 4.615% auto; height: 46.825%; }
+/* The Images capture fills the phone by height. Center the 354px square
+   at its original offset, 206px from the top of the 756px screen. */
+.before {
+  position: absolute;
+  top: 27.249%;
+  left: 50%;
+  translate: -50% 0;
+  height: 46.825%;
+  aspect-ratio: 1;
+}
 .before img { border-radius: 7%; }
 .before::after { content: ""; position: absolute; inset: 0 auto 0 var(--cut); width: 2px; background: white; }
 .comparison {
