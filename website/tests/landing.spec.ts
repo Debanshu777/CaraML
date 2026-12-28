@@ -20,6 +20,18 @@ async function center(page: Page, selector: string) {
   await page.locator(selector).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
 }
 
+async function openAnimatedHome(page: Page) {
+  await page.goto("./");
+  // The motion module loads independently of the document, even on a cold visit.
+  await expect(page.locator("html")).toHaveClass(/kinetic/);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function scrollToTour(page: Page) {
+  // The gallery is sticky. Its parent is the stable destination of #features.
+  await page.locator("#features").evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+}
+
 // macOS WebKit uses Option+Tab for full keyboard navigation, including links.
 function tabKey(browserName: string) {
   return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -31,9 +43,17 @@ test("the tour reuses the selected responsive image and exposes only the active 
   page.on("request", request => {
     if (request.url().includes("/landing/chat-moon")) screenshots.push(request.url());
   });
-  await page.goto("./");
-  await center(page, ".gallery");
+  await openAnimatedHome(page);
+  await page.getByRole("link", { name: "Explore features" }).press("Enter");
+  await expect(page).toHaveURL(/#features$/);
   await expect(page.locator(".tour")).toHaveClass(/landed/);
+  // A scroll anchor adjustment can move the page back on the next paint.
+  const gap = await page.locator("#features").evaluate(async tour => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return tour.getBoundingClientRect().top - document.querySelector(".masthead")!.getBoundingClientRect().bottom;
+  });
+  expect(Math.abs(gap)).toBeLessThanOrEqual(2);
+  await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
   const gallery = page.getByRole("region", { name: "Sample app screens" });
   await expect(gallery.getByRole("link")).toHaveCount(1);
   await expect(gallery.getByRole("img")).toHaveAccessibleName(/Pixel 9 chat/);
@@ -99,16 +119,12 @@ test("skip link, navigation and collapsed menu keep a logical focus order", asyn
 test("the phone arrives, accepts keyboard input and returns on reverse scroll", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", request => requests.push(request.url()));
-  await page.goto("./");
-  await expect(page.locator("html")).toHaveClass(/kinetic/);
+  await openAnimatedHome(page);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "0");
   // Let WebKit finish its initial navigation and the phone's CSS entrance
   // before measuring the two frames. Their positions depend on the viewport.
   const flight = page.locator(".flight");
-  await flight.evaluate(async el => {
-    await document.fonts.ready;
-    await Promise.all(el.getAnimations().map(animation => animation.finished));
-  });
+  await flight.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   expect(requests.filter(url => url.endsWith(".mp4") || url.endsWith(".gif"))).toEqual([]);
   const halfway = await page.locator("#features").evaluate(el =>
     (el.getBoundingClientRect().top + scrollY - document.querySelector(".masthead")!.clientHeight) / 2
@@ -126,11 +142,11 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
     return Math.abs(progress - 0.5);
   }), { message: "The phone should be between its two frames at mid-scroll" }).toBeLessThan(0.25);
   await expect(flight).toBeInViewport();
-  await center(page, ".gallery");
+  await scrollToTour(page);
   await expect(page.locator(".tour")).toHaveClass(/landed/);
   await expect(flight).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  await center(page, ".gallery");
+  await scrollToTour(page);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
   await page.locator(".slides").focus();
   await page.keyboard.press("ArrowRight");
@@ -146,9 +162,7 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
 });
 
 test("the Pixel recording seeks with scroll and can be replayed in the gallery", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("html")).toHaveClass(/kinetic/);
-  await page.evaluate(() => document.fonts.ready);
+  await openAnimatedHome(page);
   const travel = (fraction: number) => page.evaluate(fraction => {
     const top = document.querySelector("#features")!.getBoundingClientRect().top + scrollY;
     scrollTo({ top: fraction * (top - document.querySelector(".masthead")!.clientHeight), behavior: "instant" });
@@ -164,7 +178,7 @@ test("the Pixel recording seeks with scroll and can be replayed in the gallery",
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.seeking ? 5 : v.currentTime)).toBeLessThan(2);
     await expect(video).toHaveJSProperty("paused", true);
   }
-  await center(page, ".gallery");
+  await scrollToTour(page);
   await expect(page.locator(".tour")).toHaveClass(/landed/);
   await page.locator("[data-preview=chat]").press("Space");
   if (supported) await expect(page.locator("#screen-chat video")).toHaveCSS("opacity", "1");
@@ -181,9 +195,7 @@ test("one phone follows Downloads, full image creation, graph and Incognito in b
     if (request.url().endsWith(".mp4")) clips.push(request.url().split("/").at(-1)!);
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("./");
-  await expect(page.locator("html")).toHaveClass(/kinetic/);
-  await page.evaluate(() => document.fonts.ready);
+  await openAnimatedHome(page);
   const phone = page.locator(".dock");
   const visit = async (selector: string, panel: string) => {
     await page.locator(selector).evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -238,7 +250,7 @@ test("one phone follows Downloads, full image creation, graph and Incognito in b
 });
 
 test("image playback yields to the slider and each topic selects its own recording", async ({ page }) => {
-  await page.goto("./");
+  await openAnimatedHome(page);
   await center(page, ".comparison");
   const replay = page.locator(".play-creation");
   const supported = await replay.isVisible();

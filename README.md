@@ -166,7 +166,7 @@ Dependencies and model weights keep their own licenses. See [third-party notices
 
 ## Recent Changes
 
-- Follow one phone through [the website tour](https://debanshu777.github.io/CaraML/) from the opening Chat screen to Downloads, image creation, the knowledge graph and Incognito. See the desktop catalog alongside the phone or [watch the individual clips](docs/demo.md#homepage-previews).
+- Follow one phone through [the website tour](https://debanshu777.github.io/CaraML/#features) from Chat to Downloads, image creation, the knowledge graph and Incognito. **Explore features** now keeps the phone in place as the heading appears. You can also [watch the individual clips](docs/demo.md#homepage-previews).
 - Download tests now wait for the client to record partial transfers before the test server continues.
 - The iOS speech build verifies the arm64 archive with the argument order required by Xcode 16.
 - **Edit in a new chat** protects unsent drafts. Stopped replies keep their source links, and reduced image dimensions or video frame counts require confirmation.
