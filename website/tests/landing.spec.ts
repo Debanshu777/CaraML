@@ -27,6 +27,10 @@ async function openAnimatedHome(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+async function waitForEntrance(page: Page) {
+  await page.locator(".flight").evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+}
+
 async function scrollToTour(page: Page) {
   // The gallery is sticky. Its parent is the stable destination of #features.
   await page.locator("#features").evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
@@ -44,15 +48,15 @@ test("the tour reuses the selected responsive image and exposes only the active 
     if (request.url().includes("/landing/chat-moon")) screenshots.push(request.url());
   });
   await openAnimatedHome(page);
+  await waitForEntrance(page);
   await page.getByRole("link", { name: "Explore features" }).press("Enter");
   await expect(page).toHaveURL(/#features$/);
-  await expect(page.locator(".tour")).toHaveClass(/landed/);
-  // A scroll anchor adjustment can move the page back on the next paint.
-  const gap = await page.locator("#features").evaluate(async tour => {
+  // Verify the actual resting position, including adjustments on the next paint.
+  await expect.poll(() => page.locator("#features").evaluate(async tour => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    return tour.getBoundingClientRect().top - document.querySelector(".masthead")!.getBoundingClientRect().bottom;
-  });
-  expect(Math.abs(gap)).toBeLessThanOrEqual(2);
+    return Math.abs(tour.getBoundingClientRect().top - document.querySelector(".masthead")!.getBoundingClientRect().bottom);
+  })).toBeLessThanOrEqual(2);
+  await expect(page.locator(".tour")).toHaveClass(/landed/);
   await expect(page.locator(".dock")).toHaveCSS("opacity", "1");
   const gallery = page.getByRole("region", { name: "Sample app screens" });
   await expect(gallery.getByRole("link")).toHaveCount(1);
@@ -124,7 +128,7 @@ test("the phone arrives, accepts keyboard input and returns on reverse scroll", 
   // Let WebKit finish its initial navigation and the phone's CSS entrance
   // before measuring the two frames. Their positions depend on the viewport.
   const flight = page.locator(".flight");
-  await flight.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+  await waitForEntrance(page);
   expect(requests.filter(url => url.endsWith(".mp4") || url.endsWith(".gif"))).toEqual([]);
   const halfway = await page.locator("#features").evaluate(el =>
     (el.getBoundingClientRect().top + scrollY - document.querySelector(".masthead")!.clientHeight) / 2

@@ -41,4 +41,4 @@ Open [the assembled site](http://127.0.0.1:8765/CaraML/). The tests start their 
 
 ## Recent Changes
 
-The opening still and reply come from the same recording with an sRGB transfer curve. The same phone shows Downloads before and after a search, the full Images workspace, the graph overview opening into Botany and the Incognito switch. The desktop catalog appears beside Downloads on wide screens. Browser tests check that **Explore features** lands below the header without a jump and that closing the mobile menu immediately hides its links from assistive technology.
+The opening still and reply come from the same recording with an sRGB transfer curve. The tour heading fades in place as the phone arrives below the header. The same phone shows Downloads before and after a search, the full Images workspace, the graph overview opening into Botany and the Incognito switch. The desktop catalog appears beside Downloads on wide screens. Browser tests check the landing position and confirm that closing the mobile menu immediately hides its links from assistive technology.

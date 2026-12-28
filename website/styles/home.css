@@ -368,9 +368,8 @@ h2 { font-size: clamp(2.75rem, 4.45vw, 4.25rem); letter-spacing: -.048em; line-h
 .kinetic .hero.exiting .pitch:not(:focus-within), .kinetic .hero.exiting .more { pointer-events: none; }
 .kinetic .more:not(:focus-visible) { opacity: var(--hint, 1); }
 .kinetic .pitch:not(:focus-within) { opacity: var(--headline, 1); translate: 0 var(--lift, 0); }
-/* Anchoring to the moving heading can undo the last part of a jump to #features. */
-.kinetic .tour .introduction { overflow-anchor: none; }
-.kinetic .tour .introduction:not(:focus-within) { opacity: var(--read, 1); translate: 0 var(--rise, 0); }
+/* Fade in place so a jump to #features always has a stationary scroll target. */
+.kinetic .tour .introduction:not(:focus-within) { opacity: var(--read, 1); }
 .kinetic .tour:not(.landed) .dock { opacity: 0; pointer-events: none; }
 .kinetic .journey:has(.landed) .flight { visibility: hidden; }
 

@@ -117,7 +117,6 @@ export function startMotion({ header, hero, motion, reduced, compact, topics, pl
     halo.style.transform = 'scale(' + (.48 + .52 * show) + ') rotate(' + (show - 1) * 46 + 'deg)';
     halo.style.opacity = show;
     tour.style.setProperty('--read', read);
-    tour.style.setProperty('--rise', (1 - read) * 70 + 'px');
     hero.style.setProperty('--hint', state.hint);
     sky.style.opacity = 1 - state.fade;
     ribbon.style.transform = 'translateY(' + t * 22 + '%) scale(' + (1 + .28 * t) + ')';
